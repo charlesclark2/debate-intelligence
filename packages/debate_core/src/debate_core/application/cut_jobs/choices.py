@@ -22,11 +22,12 @@ from debate_core.application.cut_jobs.model_company import ModelCompany, company
 from debate_core.application.cut_jobs.topics_in_season import topics_in_season
 from debate_core.application.structured_output import PromptCatalog
 from debate_core.domain.argument_taxonomy import ArgumentTaxonomy
+from debate_core.domain.caselist.values import Event
 from debate_core.domain.landscape import TopicMap
 from debate_core.domain.model_contracts import ModelProvider
 from debate_core.evidence.card_types import CardType
 
-__all__ = ["CutChoices", "TopicChoice", "card_type_name", "what_a_card_type_shows"]
+__all__ = ["CutChoices", "TopicChoice", "card_type_name", "event_name", "what_a_card_type_shows"]
 
 _NAMES: Final = {
     CardType.UNIQUENESS: "Uniqueness",
@@ -48,6 +49,11 @@ _SHOWS: Final = {
 
 _EVENTS: Final = {"POLICY": "Policy"}
 """How an event is written for a reader, where that is not its own value."""
+
+
+def event_name(event: Event) -> str:
+    """`event` as a reader is shown it: `Policy`, `LD`."""
+    return _EVENTS.get(event.value, event.value)
 
 
 def card_type_name(card_type: CardType) -> str:
@@ -91,7 +97,7 @@ class CutChoices:
             topics=tuple(
                 TopicChoice(
                     topic.id,
-                    f"{_EVENTS.get(topic.format.value, topic.format.value)}: {topic.variables['topic']}",
+                    f"{event_name(topic.format)}: {topic.variables['topic']}",
                 )
                 for topic in topics_in_season(taxonomy.topics, dates, day)
             ),

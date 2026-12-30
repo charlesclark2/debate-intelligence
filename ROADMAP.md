@@ -69,7 +69,7 @@ v2.3's extension work.
 | [v1.6](plan_specs/releases/v1.6.yaml) | Public team website | 3 | 37 | 31 | 183 |
 | [v1.7](plan_specs/releases/v1.7.yaml) | Team evidence search pilot | 1 | 41 | 33 | 137 |
 | [v1.8](plan_specs/releases/v1.8.yaml) | Weekly caselist run in the cloud | 2 | 104 | 68 | 218 |
-| [v1.9](plan_specs/releases/v1.9.yaml) | Students cut a card on the tub | 1 | 40 | 16 | 232 |
+| [v1.9](plan_specs/releases/v1.9.yaml) | Students cut a card on the tub | 1 | 40 | 17 | 232 |
 | [v1.10](plan_specs/releases/v1.10.yaml) | Finds measured from sentence to card | 1 | 12 | 0 | 72 |
 | [v2.0](plan_specs/releases/v2.0.yaml) | Cloud platform foundation | 3 | 17 | 0 | 164 |
 | [v2.1](plan_specs/releases/v2.1.yaml) | Web app, debate tub & async jobs | 3 | 18 | 0 | 198 |
@@ -961,7 +961,7 @@ Debaters cut their own cards on the tub: a signed-in student pastes an argument 
 | [A cut from a sentence goes on to the next article when one is too long for its limit](plan_specs/v1/e42-student-web-card-cutting/t34-a-sentences-cut-tries-the-next-article-after-one-too-long.yaml) `v1-e42-t34-a-sentences-cut-tries-the-next-article-after-one-too-long` | Pending | 1 | 6.0 |
 | [The coach reads messages written for the coach, not for a student](plan_specs/v1/e42-student-web-card-cutting/t35-the-coach-reads-messages-written-for-the-coach.yaml) `v1-e42-t35-the-coach-reads-messages-written-for-the-coach` | Pending | 1 | 6.0 |
 | [The cut form offers only the topics in season](plan_specs/v1/e42-student-web-card-cutting/t36-the-cut-form-offers-the-topics-in-season.yaml) `v1-e42-t36-the-cut-form-offers-the-topics-in-season` | Succeeded | 1 | 6.0 |
-| [A debater who has just set up the authenticator sees Cut a card at once](plan_specs/v1/e42-student-web-card-cutting/t37-a-new-debater-sees-cut-a-card-at-once.yaml) `v1-e42-t37-a-new-debater-sees-cut-a-card-at-once` | Pending | 1 | 6.0 |
+| [A debater who has just set up the authenticator sees Cut a card at once](plan_specs/v1/e42-student-web-card-cutting/t37-a-new-debater-sees-cut-a-card-at-once.yaml) `v1-e42-t37-a-new-debater-sees-cut-a-card-at-once` | Succeeded | 1 | 6.0 |
 | [The spending page says when cutting is off](plan_specs/v1/e42-student-web-card-cutting/t38-the-spending-page-says-when-cutting-is-off.yaml) `v1-e42-t38-the-spending-page-says-when-cutting-is-off` | Pending | 1 | 6.0 |
 | [The dev journey says plainly when it meets a page it doesn't expect](plan_specs/v1/e42-student-web-card-cutting/t39-the-dev-journey-knows-the-authenticator-page.yaml) `v1-e42-t39-the-dev-journey-knows-the-authenticator-page` | Pending | 1 | 6.0 |
 | [The cut worker refuses an older card.select version once a newer one is pinned](plan_specs/v1/e42-student-web-card-cutting/t40-the-cut-worker-refuses-an-older-pin.yaml) `v1-e42-t40-the-cut-worker-refuses-an-older-pin` | Pending | 2 | 6.0 |
@@ -986,7 +986,7 @@ The path from a sentence to a card is measured: whether the right article is fou
 | [A find tells the cutter which type of card the sentence wants](plan_specs/v1/e43-finds-measured-from-sentence-to-card/t09-a-find-says-which-card-type-it-wants.yaml) `v1-e43-t09-a-find-says-which-card-type-it-wants` | Pending | 2 | 6.0 |
 | [A student's cut can find news](plan_specs/v1/e43-finds-measured-from-sentence-to-card/t10-students-cuts-can-find-news.yaml) `v1-e43-t10-students-cuts-can-find-news` | Pending | 2 | 6.0 |
 | [A find's sentence is read into its claim, warrants and conditions](plan_specs/v1/e43-finds-measured-from-sentence-to-card/t11-the-sentence-is-read-into-its-parts.yaml) `v1-e43-t11-the-sentence-is-read-into-its-parts` | Pending | 2 | 6.0 |
-| [Why Semantic Scholar and Crossref fail over half their calls in a find is found and stopped](plan_specs/v1/e43-finds-measured-from-sentence-to-card/t12-two-sources-fail-over-half-their-calls-in-a-find.yaml) `v1-e43-t12-two-sources-fail-over-half-their-calls-in-a-find` | Pending | 1 | 6.0 |
+| [Why Semantic Scholar and Crossref fail over half their calls in a find is found and stopped](plan_specs/v1/e43-finds-measured-from-sentence-to-card/t12-two-sources-fail-over-half-their-calls-in-a-find.yaml) `v1-e43-t12-two-sources-fail-over-half-their-calls-in-a-find` | InProgress | 1 | 6.0 |
 
 
 ## V2

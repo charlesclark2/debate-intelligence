@@ -1,7 +1,6 @@
-{% extends "base.html" %}
+{% extends "landscape_page.html" %}
 {% block title %}{{ bundle.caselist }} landscape · Team evidence search{% endblock %}
-{% block main %}
-<nav class="back-link" aria-label="Back"><a href="/landscape">All landscape reports</a>{% if bundle.school_view is not none %} · <a href="/landscape/{{ bundle.caselist }}/schools">Positions by school</a>{% endif %}</nav>
+{% block landscape_page %}<nav class="back-link" aria-label="Back"><a href="/landscape">All landscape reports</a>{% if bundle.school_view is not none %} · <a href="{{ bundle.address }}/schools">Positions by school</a>{% endif %}</nav>
 <h1>{{ report.title or "Argument landscape" }}</h1>
 {% if report.contents %}<nav class="landscape-contents" aria-labelledby="contents-heading">
 <h2 id="contents-heading">Contents</h2>

@@ -20,7 +20,7 @@ import os
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import timedelta
-from typing import Any
+from typing import Any, Final
 
 import pytest
 from fastapi.routing import APIRoute
@@ -55,6 +55,10 @@ class RouteRequest:
 def _script_url(world: Any) -> str:
     return world.app.state.pilot.app_script.path
 
+
+TOPIC_ROUTE: Final = "/landscape/{caselist}/topics/{topic}"
+EARLIER_TOPIC: Final = "/landscape/madeupld26/topics/ld-2026-nov-dec-comets"
+"""An earlier topic's last report (`v1-e39-t39`), made up in `conftest.py`."""
 
 ROUTE_REQUESTS: list[RouteRequest] = [
     RouteRequest("GET", "/healthz", "/healthz"),
@@ -94,6 +98,15 @@ ROUTE_REQUESTS: list[RouteRequest] = [
         "GET",
         "/landscape/{caselist}/positions/{position_id}/{number}",
         "/landscape/synthpolicy26/positions/invented-da/2",
+    ),
+    RouteRequest("GET", TOPIC_ROUTE, EARLIER_TOPIC),
+    RouteRequest("GET", f"{TOPIC_ROUTE}/report/{{part}}", f"{EARLIER_TOPIC}/report/affirmative"),
+    RouteRequest("GET", f"{TOPIC_ROUTE}/schools", f"{EARLIER_TOPIC}/schools"),
+    RouteRequest("GET", f"{TOPIC_ROUTE}/schools/{{school}}", f"{EARLIER_TOPIC}/schools/larkspur"),
+    RouteRequest("GET", f"{TOPIC_ROUTE}/schools/{{school}}/{{team}}", f"{EARLIER_TOPIC}/schools/larkspur/qx"),
+    RouteRequest("GET", f"{TOPIC_ROUTE}/positions/{{position_id}}", f"{EARLIER_TOPIC}/positions/comet-aff"),
+    RouteRequest(
+        "GET", f"{TOPIC_ROUTE}/positions/{{position_id}}/{{number}}", f"{EARLIER_TOPIC}/positions/comet-aff/2"
     ),
     RouteRequest("GET", "/coach", "/coach"),
     RouteRequest("GET", "/coach/cuts", "/coach/cuts"),

@@ -948,19 +948,21 @@ async def test_the_public_pool_sends_one_request_at_a_time_and_one_a_second() ->
     assert starts == [0.0, 1.5, 3.0]
 
 
-async def test_the_polite_pool_sends_three_at_a_time_a_third_of_a_second_apart() -> None:
+async def test_the_polite_pool_sends_one_at_a_time_and_no_faster_than_three_a_second() -> None:
+    """Answers in a tenth of a second, so the pool's rate spaces the starts (v1-e43-t12). What a slow answer
+    does is `test_refused_queries_asked_again.py`'s."""
     time = VirtualTime()
     starts: list[float] = []
 
     async def answer(request: httpx.Request) -> httpx.Response:
         starts.append(round(time.seconds_since(), 3))
-        await time.sleep(1.5)
+        await time.sleep(0.1)
         return httpx.Response(200, json=works())
 
     provider = build_over(httpx.MockTransport(answer), time=time)
     await time.run(asyncio.gather(*(provider.search(CARBON_CAPTURE) for _ in range(5))))
 
-    assert starts == [0.0, 0.333, 0.667, 1.5, 1.833]
+    assert starts == [0.0, 0.333, 0.667, 1.0, 1.333]
 
 
 @pytest.mark.parametrize(
@@ -1008,25 +1010,32 @@ async def test_the_reserve_follows_the_median_of_the_answers_seen() -> None:
 
 
 async def test_a_query_waiting_when_an_answer_moves_the_reserve_keeps_to_the_new_deadline() -> None:
-    """The second query starts waiting at 0 with the 2 s reserve, a deadline of 8 s. The first is
-    answered at 6 s, which makes the reserve 5 s and the second query's deadline 5 s, already past:
-    it is not asked at 6 s, rather than sent then to be answered at 12 s."""
+    """The third query starts waiting at 0 with the 2 s reserve, a deadline of 13 s in a search of 15. The
+    first is answered at 5.5 s, which makes the reserve 5 s, half the timeout, and the third query's
+    deadline 10 s: it is given up then, rather than sent at 11 s to be answered at 16.5 s."""
     time = VirtualTime()
     starts: list[float] = []
 
     async def answer(request: httpx.Request) -> httpx.Response:
         starts.append(time.seconds_since())
-        await time.sleep(6.0)
+        await time.sleep(5.5)
         return httpx.Response(200, json=works())
 
     provider = build_over(httpx.MockTransport(answer), contact_email=None, time=time)
-    first, second = await time.run(
-        asyncio.gather(provider.search(CARBON_CAPTURE), provider.search(CARBON_CAPTURE))
+    gave_up_at: list[float] = []
+
+    async def third() -> ProviderResponse:
+        response = await provider.search(CARBON_CAPTURE)
+        gave_up_at.append(time.seconds_since())
+        return response
+
+    answers = await time.run(
+        asyncio.gather(provider.search(CARBON_CAPTURE), provider.search(CARBON_CAPTURE), third())
     )
 
-    assert starts == [0.0]
-    assert (first.partial, second.partial, second.error) == (False, True, NOT_ASKED_PUBLIC)
-    assert time.seconds_since() == 6.0
+    assert starts == [0.0, 5.5]
+    assert [response.error for response in answers] == [None, None, NOT_ASKED_PUBLIC]
+    assert gave_up_at == [10.0]
 
 
 async def test_a_query_cancelled_while_waiting_gives_up_its_turn() -> None:
@@ -1100,14 +1109,14 @@ def fan_out(
 
 @pytest.mark.parametrize(
     ("answer_seconds", "asked_count"),
-    [(0.5, 9), (1.5, 6), (2.5, 3)],
-    ids=["answers in 0.5 s", "answers in 1.5 s", "answers in 2.5 s"],
+    [(1.5, 9), (2.5, 5)],
+    ids=["answers in 1.5 s", "answers in 2.5 s"],
 )
 async def test_eleven_queries_on_the_public_pool_send_what_fits_and_leave_the_breaker_closed(
     answer_seconds: float, asked_count: int
 ) -> None:
-    """Every query starts its 10 s at once; one a second, one at a time, each sent only while its
-    answer can still come back in time (the reserve), and the rest answered "not asked" in order."""
+    """One a second, one at a time, each sent only while its answer can still come before the search's 15 s
+    are over (the reserve), and the rest answered "not asked" in order."""
     time = VirtualTime()
     asked: list[str] = []
     registry = wrapped_over(time, answer_seconds, contact_email=None, asked=asked)
@@ -1171,11 +1180,10 @@ def on_the_loops_virtual_time(
 @pytest.mark.parametrize(
     ("answer_seconds", "answered_at", "not_asked_at"),
     [
-        (0.5, [500, 1500, 2500, 3500, 4500, 5500, 6500, 7500, 8500], 9000),
-        (1.5, [1500, 3000, 4500, 6000, 7500, 9000], 8500),
-        (2.5, [2500, 5000, 7500], 7500),
+        (1.5, [1500, 3000, 4500, 6000, 7500, 9000, 10500, 12000, 13500], 13500),
+        (2.5, [2500, 5000, 7500, 10000, 12500], 12500),
     ],
-    ids=["answers in 0.5 s", "answers in 1.5 s", "answers in 2.5 s"],
+    ids=["answers in 1.5 s", "answers in 2.5 s"],
 )
 def test_the_public_pool_case_on_the_loops_virtual_time_keeps_its_results_footer_and_not_asked_answers(
     answer_seconds: float, answered_at: list[int], not_asked_at: int
@@ -1184,8 +1192,8 @@ def test_the_public_pool_case_on_the_loops_virtual_time_keeps_its_results_footer
 
     Written by hand: one start a second, one at a time, so query k starts when the one before it is
     answered or a second after the one before it started, whichever is later. A query is sent only
-    before the timeout less the reserve, and the reserve is the median answer time clamped to at
-    least 1 s, so the deadline is 9 s, 8.5 s and 7.5 s. Every query still waiting is answered "not
+    before the search's 15 s less the reserve, and the reserve is the median answer time, so the
+    deadline is 13.5 s and 12.5 s. Every query still waiting is answered "not
     asked" at that deadline. The footer is made from exactly these statuses: each one's outcome,
     whether it is partial, its error and its results.
     """
@@ -1216,9 +1224,7 @@ def test_the_public_pool_case_on_the_loops_virtual_time_keeps_its_results_footer
     assert (health.error_count, health.consecutive_failures, health.last_error) == (0, 0, None)
 
 
-@pytest.mark.parametrize(
-    ("answer_seconds", "sent"), [(0.5, 9), (1.5, 6), (2.5, 3)], ids=["0.5 s", "1.5 s", "2.5 s"]
-)
+@pytest.mark.parametrize(("answer_seconds", "sent"), [(1.5, 9), (2.5, 5)], ids=["1.5 s", "2.5 s"])
 def test_the_public_pool_case_counts_not_asked_answers_apart_and_its_latency_from_answers_only(
     answer_seconds: float, sent: int
 ) -> None:
@@ -1233,8 +1239,8 @@ def test_a_query_released_late_that_runs_slow_is_still_a_timeout_cut_off_by_the_
     """Five answers in 1.2 s each, so the sixth query is released at 6 s, and it never answers. Its
     10 s timeout counts from its release, to 16 s, so the search's 15 s deadline cuts it off first:
     a timeout in the footer, but no failure for the breaker, because the wrapper's call was
-    cancelled rather than timed out. The other five wait for the slot until 10 s less the 1.2 s
-    reserve and are not asked at 8.8 s."""
+    cancelled rather than timed out. The other five wait for the slot until 15 s less the 1.2 s
+    reserve and are not asked at 13.8 s."""
     state, health = run_in_virtual_time(on_the_loops_virtual_time([1.2] * 5 + [3600.0], asked=[]))
 
     statuses = state.provider_statuses
@@ -1246,15 +1252,16 @@ def test_a_query_released_late_that_runs_slow_is_still_a_timeout_cut_off_by_the_
     assert [status.response.error for status in statuses[6:] if status.response is not None] == [
         NOT_ASKED_PUBLIC
     ] * 5
-    assert [round(status.elapsed_ms) for status in statuses[6:]] == [8800] * 5
+    assert [round(status.elapsed_ms) for status in statuses[6:]] == [13800] * 5
     assert (health.success_count, health.not_asked_count, health.error_count) == (5, 5, 0)
     assert health.state is BreakerState.CLOSED
 
 
-async def test_eleven_queries_on_the_polite_pool_are_all_answered_at_one_and_a_half_seconds() -> None:
+async def test_eleven_queries_on_the_polite_pool_are_all_answered_at_one_second() -> None:
+    """One at a time, so in 11 s (v1-e43-t12; three at a time took 1.5 s answers in 6.3 s)."""
     time = VirtualTime()
     asked: list[str] = []
-    registry = wrapped_over(time, 1.5, contact_email=CONTACT_EMAIL, asked=asked)
+    registry = wrapped_over(time, 1.0, contact_email=CONTACT_EMAIL, asked=asked)
 
     state = await time.run(fan_out(registry, time, ELEVEN))
 
@@ -1263,7 +1270,7 @@ async def test_eleven_queries_on_the_polite_pool_are_all_answered_at_one_and_a_h
         status.response is not None and not status.response.partial for status in state.provider_statuses
     )
     assert search_status(state.provider_statuses) is SearchStatus.COMPLETE
-    assert time.seconds_since() == pytest.approx(6.333, abs=0.001)
+    assert time.seconds_since() == pytest.approx(11.0, abs=0.001)
 
 
 async def test_a_query_not_asked_on_the_polite_pool_names_its_rate_and_no_cure() -> None:
@@ -1399,6 +1406,7 @@ def registry_over(
 
 
 async def test_a_429_holds_crossref_for_its_retry_after_and_one_without_for_the_first_backoff() -> None:
+    """A search of 3 s leaves no time for a second try after a 2 s hold (v1-e43-t12), so each asks once."""
     clock = FixedClock()
     held, replayed = registry_over("works_rate_limited", clock)
     with pytest.raises(ProviderRateLimited):
@@ -1407,7 +1415,10 @@ async def test_a_429_holds_crossref_for_its_retry_after_and_one_without_for_the_
     assert health.rate_limited_until == clock.now() + timedelta(seconds=30)
 
     cooled, replayed = registry_over(
-        "works_rate_limited_without_retry_after", clock, breaker_cooldown_seconds=600
+        "works_rate_limited_without_retry_after",
+        clock,
+        breaker_cooldown_seconds=600,
+        search_deadline_seconds=3,
     )
     with pytest.raises(ProviderRateLimited):
         await replayed.provider.search(CARBON_CAPTURE)

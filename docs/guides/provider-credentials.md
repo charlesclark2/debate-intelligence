@@ -12,8 +12,9 @@ of them work better, or at all, with a credential of your own:
 | `DEBATE_PROVIDERS__SEMANTIC_SCHOLAR_API_KEY` | Semantic Scholar is not asked. Each student needs a key of their own, because Semantic Scholar throttles requests without one. Both profiles enable Semantic Scholar, so without a key a search names it `not configured` with the cure, request a key through the form on Semantic Scholar's API page (semanticscholar.org/product/api), and does not count it as partial. A search that names it with `--providers` gives the same cure and is partial; one that has no other provider to ask exits `1`, and its message names Semantic Scholar with the cure too (`v1-e07-t23`), with no hint after it telling you to enable a provider that is already enabled (`v1-e07-t24`). See [Semantic Scholar: your own key](#semantic-scholar-your-own-key). |
 
 **When a provider is held.** A provider that answers `429` is asking us to slow down, and a search
-then holds it back (`v1-e07-t22`): its queries still waiting are skipped, never sent, the footer
-names it `rate limited`, and the search is partial (exit `6`), or failed (`3`) when no other
+then holds it back (`v1-e07-t22`). Crossref and Semantic Scholar are asked a refused query once more when
+the hold ends in time (`v1-e43-t12`). When a query stays unanswered, the footer
+names the provider `rate limited`, and the search is partial (exit `6`), or failed (`3`) when no other
 provider answered. The hold lasts as long as the provider's `Retry-After` says, or else 2 seconds,
 doubling with each `429` in a row up to a minute; a search a little later asks it again.
 
@@ -112,14 +113,15 @@ and prod since `v1-e07-t26`. It is asked only with a key, and each student needs
 
   Then `doctor --providers`, run as in [Checking which credentials are used](#checking-which-credentials-are-used),
   reads `Semantic Scholar | API key set (user-env:~/.debate-research/dev.env): asked at one request
-  every 1.1 seconds`.
-* **What a key gives: one request a second, asked a little under it.** One request a second, across all
+  every 2 seconds`.
+* **What a key gives: one request a second, asked at half that.** One request a second, across all
   of Semantic Scholar's endpoints, is the rate it publishes for a key. Going over it can get a key
-  suspended, so this tool asks one query every 1.1 seconds, one at a time, over HTTPS (`v1-e07-t25`). The
-  tenth of a second keeps two requests from reaching Semantic Scholar inside one second when the network
-  delays the first. A search of one query is asked at once. An expanded search asks its queries 1.1
-  seconds apart, and any it cannot send before its timeout come back not asked: the footer then names
-  Semantic Scholar `partial`, with `not asked: the pace is 1 query every 1.1 seconds`, and the search
+  suspended, so this tool asks one query every 2 seconds, one at a time, over HTTPS (`v1-e43-t12`). At
+  one every 1.1 seconds Semantic Scholar refused more than half of a find's queries, and why is not known
+  yet. A search of one query is asked at once. An expanded search asks its queries 2
+  seconds apart, and any whose answer could not come before the search's 15 seconds are over come back not
+  asked: the footer then names
+  Semantic Scholar `partial`, with `not asked: the pace is 1 query every 2 seconds`, and the search
   exits `6`. Those are the expanded search's later queries; what Semantic Scholar answered for the
   earlier ones is kept. A `429` with a key is held, as above.
 

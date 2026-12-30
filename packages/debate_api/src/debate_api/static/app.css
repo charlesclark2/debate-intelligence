@@ -487,5 +487,10 @@ figure svg { display: block; max-width: 100%; height: auto; }
 
   main:has(.in-part) > .landscape-body { grid-row: 4; }
 
+  /* An earlier topic's part has the line that it has ended above all that (v1-e39-t39). */
+  main:has(.in-part):has(> .notice) { grid-template-rows: repeat(4, auto) 1fr; }
+
+  main:has(.in-part) > .notice ~ :is(.in-part, .landscape-body) { grid-row: 5; }
+
   .in-part ul { display: block; position: sticky; top: 1rem; max-height: calc(100vh - 2rem); overflow-y: auto; padding: 5px 5px 5px 1rem; border-left: 1px solid var(--line); }
 }

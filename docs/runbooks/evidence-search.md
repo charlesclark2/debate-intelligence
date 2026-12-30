@@ -2716,7 +2716,8 @@ fetch ceiling, in proportion.
 
 `v1-e39-t17`, under data-use policy 1.16 and the E39 gate's item 11. A signed-in member, student or
 coach, opens **Landscape** in the menu and reads each caselist's newest landscape report and its
-school view, rendered on the server from the bundle's own `report.md` and `schools.md`.
+school view, rendered on the server from the bundle's own `report.md` and `schools.md`. Since `v1-e39-t39`,
+under policy 1.28, the page also lists each earlier topic, with the last report on it.
 
 - **What it reads.** At most every five minutes, before answering, an environment lists
   `reports/landscape/` (the role's one listing, limited to that prefix by `s3:prefix`), takes each
@@ -2725,6 +2726,18 @@ school view, rendered on the server from the bundle's own `report.md` and `schoo
   removal that deletes a school view (`v1-e32-t13`), a republished report or a newer snapshot shows
   within five minutes, and an older snapshot's view is never shown in place of a deleted one. If the
   bucket does not answer after five minutes, the pages answer `503` rather than an older copy.
+- **Earlier topics.** A report's topic is the `Topic` row of its own table of facts. The site reads the
+  first 8 KB of each older report for it, six at a time, and again only when that file changes. A topic's
+  last report is its latest snapshot by date, and its school view is that snapshot's or none. An earlier
+  report is read when somebody opens it, served for five minutes from that read, and then read again; at
+  most four are held. If these reads fail, `/landscape` and the earlier topics answer `503` and every
+  newest report still opens. Once a later season's caselist with the same letters has a report, all of the
+  past season's topics are earlier ones.
+- **After a removal, or the annual purge,** an earlier topic's school view is not made again. The page says
+  that its positions by school have been deleted.
+- **A topic's name** comes from its preset in `config/argument_taxonomy.yaml`, which the image carries. A
+  topic with no preset is shown by its id. A newest report whose `Topic` row can't be read is listed under
+  its caselist's name, and that caselist then lists no earlier topics.
 - **The pages.** `/landscape`; `/landscape/<caselist>`, the report's header and its contents list;
   `/landscape/<caselist>/report/<part>`, one page per `#` part (Affirmative, Negative, Neither side),
   by its heading's anchor; `/landscape/<caselist>/schools`, the view's front page listing every
@@ -2733,6 +2746,8 @@ school view, rendered on the server from the bundle's own `report.md` and `schoo
   would send more than 115,200 bytes is on several (`v1-e32-t71`):
   `/landscape/<caselist>/positions/<position id>` is the first, and `/2`, `/3` and on under that address
   are the rest. The site cuts them when it reads the bundle, so a deploy changes every stored report.
+  An earlier topic has the same pages under `/landscape/<caselist>/topics/<topic id>`, and each says at the
+  top that the topic has ended. An address without `/topics/` always means the caselist's newest report.
   The site's header, Search link and cart included, is the same as on every page; the reports
   themselves offer no search, download or share link. The only links out are the view's team pages
   on openCaselist, each checked at render.
@@ -2798,13 +2813,16 @@ Success looks like four lines ending `302 private, no-store`.
 
 Then signed in as the coach, in a browser on `https://tub.dev.wfbdebate.com/`:
 
-1. **Landscape** in the menu lists `hspolicy26` with its newest snapshot's date, a link to
-   the report and one to positions by school.
+1. **Landscape** in the menu lists `Policy: National health insurance (hspolicy26)` under **Current topics**
+   with its newest snapshot's date, a link to the report and one to positions by school. **Earlier topics**
+   lists each topic that has ended, and is not there when none has.
 2. **The report** shows its title, its header and one contents list (`Affirmative`, `Negative`,
    `Neither side` with their sections, once the bundle is in `v1-e32-t20`'s shape). Each part's link
    opens that part's page, and each section's link opens its part at the section.
 3. **Positions by school** lists the schools and the positions by kind. One school's page shows
    its table; one position's page shows its teams, and a team page opens openCaselist in a new tab.
+4. **An earlier topic**, if one is listed, opens its last report. Every page of it says at the top that the
+   topic has ended, with the report's date, and its links stay on that topic.
 
 Then the audit records those views wrote, which name no school, team code or position:
 

@@ -19,7 +19,8 @@ carries it masked, and no message this module writes names it.
 
 **The pace.** Crossref limits list and query requests per pool, and since 2025-12-01 the limits
 are 1 a second with 1 at a time on the public pool and 3 a second with 3 at a time on the polite
-pool (crossref.org/blog/announcing-changes-to-rest-api-rate-limits, read 2026-11-02; the older
+pool (crossref.org/blog/announcing-changes-to-rest-api-rate-limits, read 2026-11-02 and unchanged when
+the PM looked them up on 2026-12-29; the older
 figures of 5 and 10 on
 crossref.org/documentation/retrieve-metadata/rest-api/access-and-authentication are its
 single-record limits). Each answer also states limits in `x-rate-limit-limit`,
@@ -27,30 +28,46 @@ single-record limits). Each answer also states limits in `x-rate-limit-limit`,
 :func:`advertised_limits` tightens the pace to them, never loosening it past the documented ones.
 The adapter queues its queries on the shared
 :class:`~debate_core.integrations.discovery.pace.Pacer` (v1-e07-t10), at the pool's :attr:`PoolLimits.pace`:
-first come, first served, one interval/limit apart and no more at once than the concurrency allows.
+first come, first served, and one interval/limit apart.
 
-A federated search sends every query at once, so on the public pool a search of eleven queries
-cannot send its eleventh before ten seconds. A query therefore waits for its turn only while its
-answer could still come back within `providers.timeout_seconds` of when it was asked: until the
-timeout less a **reserve**, the median time Crossref has taken to answer in this process, clamped
-to at least 1 second and at most half the timeout, and 2 seconds before any answer
-(:func:`~debate_core.integrations.discovery.pace.answer_reserve_seconds`, shared with Semantic
-Scholar since v1-e07-t04; this module still exports it and its two constants by name). A query
+**One at a time, below the documented three** (v1-e43-t12, the PM's ruling of 2026-12-29). Crossref's forum
+says that some callers with a contact address are now refused below the documented limits, two requests
+within a few milliseconds being one trigger, and that a caller should wait a short while after a 429 and try
+again (community.crossref.org/t/rest-api-polite-pool-rate-limits/17015, read by the PM 2026-12-29). In the
+coach's five saved finds all six of its 429s went to a request sent while another was open. In the
+operator's check of 2026-12-29 it answered all 10 requests sent alone and both sent with one other open, and
+refused both sent with two others open, while stating 3 at once. So the polite pool is asked one query at a
+time, and a second goes beside it only when it has had no answer for :data:`SECOND_AFTER_SECONDS`; never a
+third. No second goes once an answer has stated a limit of one at once, and none on the public pool.
+
+A federated search sends every query at once, so the last ones wait. A query waits for its turn only while
+its answer could still come before the search ends: until `providers.search_deadline_seconds` less a
+**reserve**, the median time Crossref has taken to answer in this process, clamped to at least 1 second and
+at most half of one call's timeout, and 2 seconds before any answer. A 429 comes back faster than an answer,
+so it is not counted in that median. Until v1-e43-t12 the limit was one call's timeout, and
+at 6 seconds an answer two of a find's four queries were never sent. The rule is
+:func:`~debate_core.integrations.discovery.pace.answer_reserve_seconds`, shared with Semantic
+Scholar since v1-e07-t04; this module still exports it and its two constants by name. A query
 still waiting then is never sent. It is answered at its deadline with no results, marked partial,
 and an error naming the pool's rate (and, on the public pool, the cure: a contact email). The
 search is PARTIAL and says why (PM rulings of 2026-11-02). The wrapper hears from the pacer that
 the query was queued and never sent, so it counts the answer as "not asked", neither a failure nor
 a latency sample, and counts no queued time towards a sent query's timeout or latency: a query that
 was sent and runs slow still times out `providers.timeout_seconds` after its pace released it. A
-query whose turn comes while the wrapper holds Crossref after a 429, or after its breaker has opened,
-is refused at its turn and never sent (v1-e07-t22).
+query whose turn comes while the wrapper holds Crossref after a first 429 waits the hold out
+(v1-e08-t32); one whose turn comes after two in a row, or after its breaker has opened, is refused at its
+turn and never sent (v1-e07-t22).
+
+**A second try** (v1-e43-t12). The wrapper asks a query answered 429 once more, last in line, because this
+adapter says so (:attr:`CrossrefProvider.second_try_within_seconds`).
 
 **Refusals** go through :func:`~debate_core.integrations.discovery.http_failures.provider_error_for_status`:
 a `429` is :class:`~debate_core.application.errors.ProviderRateLimited`, held for its `Retry-After`
 when Crossref sends one and for the wrapper's exponential backoff when it does not (Crossref
-documents none; v1-e07-t22);
+documents none; v1-e07-t22). Its message says what the request was sent beside and which limits the answer
+stated (:func:`~debate_core.integrations.discovery.http_failures.rate_limit_facts`);
 a `403`, Crossref's answer to a caller it has blocked by hand, is a refusal, `ProviderUnavailable`,
-and like every request here is never retried.
+and is never asked again.
 
 **The mapping** reads an item through the DOI client's own mapping,
 :func:`~debate_core.integrations.crossref_doi.work_from_message`, so titles, venues, names and date
@@ -103,7 +120,11 @@ from debate_core.domain.article import ArticleIdentifiers
 from debate_core.domain.discovery import CandidateResult, DatePrecision, ProviderQuery, ProviderResponse
 from debate_core.domain.enums import SourceType
 from debate_core.integrations.crossref_doi import work_from_message
-from debate_core.integrations.discovery.http_failures import provider_error_for_status
+from debate_core.integrations.discovery.http_failures import (
+    provider_error_for_status,
+    rate_limit_facts,
+    stated_limits,
+)
 from debate_core.integrations.discovery.pace import (
     DEFAULT_RESERVE_SECONDS,
     MIN_RESERVE_SECONDS,
@@ -122,6 +143,7 @@ __all__ = [
     "POLITE_POOL",
     "PROVIDER_NAME",
     "PUBLIC_POOL",
+    "SECOND_AFTER_SECONDS",
     "SELECTED_FIELDS",
     "SOURCE_TYPE_BY_WORK_TYPE",
     "CrossrefProvider",
@@ -210,7 +232,6 @@ _OPEN_COPY_USES: Final = frozenset({"text-mining", "unspecified"})
 _JATS_HEADING: Final = re.compile(r"<jats:title\b[^>]*>.*?</jats:title>", re.IGNORECASE | re.DOTALL)
 _JATS_BLOCK: Final = re.compile(r"</?jats:(?:p|sec|list|list-item|disp-quote)\b[^>]*>", re.IGNORECASE)
 _ANY_TAG: Final = re.compile(r"<[^>]+>")
-_INTERVAL: Final = re.compile(r"(\d+(?:\.\d+)?)s?")
 
 
 def source_type_for(work_type: object) -> SourceType:
@@ -422,9 +443,14 @@ class PoolLimits:
 
     @property
     def pace(self) -> Pace:
-        """These limits as the shared pacer keeps them: evenly spaced starts, `concurrency` at a time."""
+        """These limits as the shared pacer keeps them: evenly spaced starts, one at a time, and where
+        `concurrency` allows it a second beside one with no answer for :data:`SECOND_AFTER_SECONDS`."""
+        alone = self.concurrency == 1
         return Pace(
-            requests=self.requests, interval_seconds=self.interval_seconds, concurrency=self.concurrency
+            requests=self.requests,
+            interval_seconds=self.interval_seconds,
+            concurrency=1 if alone else 2,
+            overlap_after_seconds=None if alone else SECOND_AFTER_SECONDS,
         )
 
     def rate_phrase(self) -> str:
@@ -433,6 +459,10 @@ class PoolLimits:
         every = "a second" if self.interval_seconds == 1 else f"every {self.interval_seconds:g} seconds"
         return f"{self.requests} {noun} {every}"
 
+
+SECOND_AFTER_SECONDS: Final = 2.0
+"""How long the one open query must have had no answer before a second is sent beside it (the PM's ruling
+of 2026-12-29 on v1-e43-t12)."""
 
 PUBLIC_POOL: Final = PoolLimits(pool="public", requests=1, interval_seconds=1.0, concurrency=1)
 """Crossref's documented list-request limits without a contact email, since 2025-12-01."""
@@ -448,10 +478,9 @@ def advertised_limits(documented: PoolLimits, headers: Mapping[str, str]) -> Poo
     (a positive whole number, and positive seconds, `1s` or `1`) and slower than the documented
     one; `x-concurrency-limit` counts when it is a positive whole number below the documented one.
     """
-    found = {key.lower(): value.strip() for key, value in headers.items()}
+    stated = stated_limits(headers)
     limits = documented
-    requests = _positive_int(found.get("x-rate-limit-limit"))
-    interval = _interval_seconds(found.get("x-rate-limit-interval"))
+    requests, interval = stated.requests, stated.interval_seconds
     slower = (
         requests is not None
         and interval is not None
@@ -459,23 +488,10 @@ def advertised_limits(documented: PoolLimits, headers: Mapping[str, str]) -> Poo
     )
     if slower:
         limits = replace(limits, requests=requests, interval_seconds=interval)
-    concurrency = _positive_int(found.get("x-concurrency-limit"))
+    concurrency = stated.concurrency
     if concurrency is not None and concurrency < documented.concurrency:
         limits = replace(limits, concurrency=concurrency)
     return limits
-
-
-def _positive_int(value: str | None) -> int | None:
-    if value is None or not value.isdigit() or int(value) < 1:
-        return None
-    return int(value)
-
-
-def _interval_seconds(value: str | None) -> float | None:
-    matched = _INTERVAL.fullmatch(value) if value is not None else None
-    if matched is None or float(matched.group(1)) <= 0:
-        return None
-    return float(matched.group(1))
 
 
 # --------------------------------------------------------------------------------------------
@@ -486,8 +502,8 @@ def _interval_seconds(value: str | None) -> float | None:
 class CrossrefProvider:
     """Searches Crossref's works; a :class:`~debate_core.application.ports.providers.SearchProvider`.
 
-    Sends at most one request per search, at the pool's pace, and never retries it: the wrapper
-    decides what happens after a failure. Owns `client`; close it with :meth:`aclose`.
+    Sends at most one request per call, at the pool's pace: the wrapper decides what happens after a
+    failure. Owns `client`; close it with :meth:`aclose`.
     """
 
     def __init__(
@@ -496,6 +512,7 @@ class CrossrefProvider:
         *,
         contact_email: SecretStr | None,
         timeout_seconds: float,
+        search_deadline_seconds: float,
         clock: Clock,
         sleep: Sleep = asyncio.sleep,
     ) -> None:
@@ -508,7 +525,9 @@ class CrossrefProvider:
             protect_logs((self._contact_email,))
         self._documented = POLITE_POOL if self._contact_email is not None else PUBLIC_POOL
         self._limits = self._documented
-        self._timeout_seconds = timeout_seconds
+        self._shortest_limit_seconds = min(timeout_seconds, search_deadline_seconds)
+        self._search_deadline_seconds = search_deadline_seconds
+        self._stated_one_at_a_time = False
         self._pacer = Pacer(self._documented.pace, clock=clock, sleep=sleep)
         self._answer_times = AnswerTimes()
 
@@ -524,7 +543,12 @@ class CrossrefProvider:
     @property
     def reserve_seconds(self) -> float:
         """The time a query keeps back for its answer when deciding whether it is too late to send."""
-        return self._answer_times.reserve_seconds(self._timeout_seconds)
+        return self._answer_times.reserve_seconds(self._shortest_limit_seconds)
+
+    @property
+    def second_try_within_seconds(self) -> float:
+        """How long after a query was first asked the wrapper may ask it again after a 429 (v1-e43-t12)."""
+        return self._send_within()
 
     def __repr__(self) -> str:
         contact = "configured" if self._contact_email is not None else "none"
@@ -536,7 +560,8 @@ class CrossrefProvider:
 
     async def search(self, query: ProviderQuery) -> ProviderResponse:
         started = time.perf_counter()
-        async with self._pacer.turn(within=self._send_within) as sent:
+        turn = self._pacer.turn(within=self._send_within)
+        async with turn as sent:
             if not sent:
                 return self._not_asked(started)
             sent_at = self._clock.now()
@@ -548,9 +573,19 @@ class CrossrefProvider:
                 raise ProviderUnavailable(self.name, "timed out") from error
             except httpx.HTTPError as error:
                 raise ProviderUnavailable(self.name, f"transport failure: {type(error).__name__}") from error
-            self._answered((self._clock.now() - sent_at).total_seconds(), response.headers)
+            self._pace_to(response.headers)
+            refused = response.status_code == 429
+            if not refused:
+                self._answer_times.answered((self._clock.now() - sent_at).total_seconds())
+        facts = (
+            rate_limit_facts(
+                response.headers, others_open=turn.others_open, seconds_since_last=turn.seconds_since_last
+            )
+            if refused
+            else None
+        )
         failure = provider_error_for_status(
-            self.name, response.status_code, response.headers, now=self._clock.now()
+            self.name, response.status_code, response.headers, now=self._clock.now(), facts=facts
         )
         if failure is not None:
             raise failure
@@ -559,14 +594,15 @@ class CrossrefProvider:
         return ProviderResponse(provider=self.name, results=results, elapsed_ms=elapsed_ms)
 
     def _send_within(self) -> float:
-        """How long after a query arrives it may still be sent: the timeout less the reserve."""
-        return self._timeout_seconds - self.reserve_seconds
+        """How long after a query was asked it may still be sent: the search's deadline less the reserve."""
+        return self._search_deadline_seconds - self.reserve_seconds
 
-    def _answered(self, seconds: float, headers: Mapping[str, str]) -> None:
-        """An answer came back after `seconds`: keep its time, and pace to the limits it advertised."""
-        self._answer_times.answered(seconds)
+    def _pace_to(self, headers: Mapping[str, str]) -> None:
+        """Pace to the limits an answer advertised, and one at a time for good once one said so."""
         self._limits = advertised_limits(self._documented, headers)
-        self._pacer.retune(self._limits.pace)
+        self._stated_one_at_a_time = self._stated_one_at_a_time or self._limits.concurrency == 1
+        kept = replace(self._limits, concurrency=1) if self._stated_one_at_a_time else self._limits
+        self._pacer.retune(kept.pace)
 
     def _not_asked(self, started: float) -> ProviderResponse:
         limits = self._limits
@@ -611,7 +647,8 @@ def crossref_factory(
     The client identifies the platform as the article fetcher does, with the contact email added
     when one is set, keeps no cookies and reads nothing from the environment (no `~/.netrc`, no
     proxy). Its own timeouts are the HTTP settings'; the wrapper's `providers.timeout_seconds`
-    bounds the whole call, and the pacer reads it to know when a query is too late to send.
+    bounds the whole call, and the pacer reads `providers.search_deadline_seconds` to know when a query is
+    too late to send.
     `sleep` and `transport` are for tests, which pass virtual time and a mock.
     """
 
@@ -631,6 +668,7 @@ def crossref_factory(
             client,
             contact_email=settings.contact_email,
             timeout_seconds=settings.timeout_seconds,
+            search_deadline_seconds=settings.search_deadline_seconds,
             clock=clock,
             sleep=sleep,
         )

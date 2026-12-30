@@ -77,7 +77,7 @@ spec:
         `tub cutting on` without its flag names no card.select version, asks for the runbook's
         check to end in OK, and still changes nothing, by a test shown failing first.
 status:
-  phase: Pending
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

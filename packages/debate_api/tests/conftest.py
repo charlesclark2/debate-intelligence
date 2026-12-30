@@ -473,11 +473,79 @@ def landscape_fixture_objects() -> dict[str, bytes]:
     }
 
 
-class InMemoryLandscapeObjects(LandscapeObjects):
+TOPIC_NAMES: Final = {
+    "ld-2026-sep-oct-tides": "LD: Tides",
+    "ld-2026-nov-dec-comets": "LD: Comets",
+    "ld-2027-jan-feb-lanterns": "LD: Lanterns",
+    "policy-2026-27-bridges": "Policy: Bridges",
+}
+"""Invented topics, named as `landscape_topic_names` names the real ones."""
+
+
+def landscape_report_on(topic: str | None, caselist: str, snapshot: str, words: str = "Invented") -> bytes:
+    """A made-up `report.md` whose table of facts names `topic`, or has no `Topic` row."""
+    row = "" if topic is None else f"| Topic | {topic} |\n"
+    return (
+        f"# Argument landscape: {caselist} through {snapshot}\n\n## Contents\n\n"
+        "- [Affirmative](#affirmative)\n\n"
+        f"## About this report\n\n| | |\n|---|---|\n| Caselist | {caselist} |\n"
+        f"{row}| Taxonomy version | 1.0.0 |\n\n"
+        f"{words} report of {snapshot}.\n\n"
+        "# Affirmative\n\n## Affirmative positions\n\n| Position | Rounds |\n|---|---|\n"
+        "| Comet aff (`comet-aff`) | 3 |\n\n## Overviews\n\nNone.\n\n"
+        "# Neither side\n\n## Unclassified\n\nNothing here.\n"
+    ).encode()
+
+
+def landscape_school_view_on(
+    topic: str, caselist: str, snapshot: str, *, school: str = "Larkspur", rows: int = 1
+) -> bytes:
+    """A made-up `schools.md`: `school`, its team QX with a page of its own, and a position whose table has
+    `rows` other schools' rows, enough of which put it on several pages (`v1-e32-t71`)."""
+    link = f"[openCaselist](https://opencaselist.com/{caselist}/{school}/QX)"
+    others = "".join(f"| Fernhollow{n:04d} | ZT | aff | 1 | none |\n" for n in range(rows))
+    return (
+        f"# Positions by school: {caselist} through {snapshot}\n\n| | |\n|---|---|\n| Topic | {topic} |\n\n"
+        f"## By school\n\n### {school}\n\n| Team code | Side | Position | Rounds |\n|---|---|---|---|\n"
+        "| QX | aff | `comet-aff` | 3 |\n\nEach team's rounds, on a page of its own:\n\n"
+        f"- QX: [round by round](#qx), {link}\n\n#### QX\n\n- `comet-aff`\n"
+        "  - Imaginary Classic, R1, aff, reads\n\n"
+        "## By position\n\n### Affirmative side: Affs\n\n#### `comet-aff`\n\n"
+        "| School | Team code | Side | Rounds | Team page |\n|---|---|---|---|---|\n"
+        f"| {school} | QX | aff | 3 | {link} |\n{others}"
+    ).encode()
+
+
+def earlier_topic_objects(
+    *, rows: int = 1, ld: str = "synthld26", policy: str = "synthpolicy26"
+) -> dict[str, bytes]:
+    """Made-up bundles of three topics in `ld` and one in `policy` (`v1-e39-t39`).
+
+    `ld` is on Lanterns now. Comets has two reports, the last of 2026-12-01 with a school view whose
+    position has `rows` rows, and Tides one.
+    """
+    weeks = (
+        (ld, "2026-10-20", "ld-2026-sep-oct-tides", "Tidewell", 1),
+        (ld, "2026-11-24", "ld-2026-nov-dec-comets", "Oldmarsh", 1),
+        (ld, "2026-12-01", "ld-2026-nov-dec-comets", "Larkspur", rows),
+        (ld, "2026-12-22", "ld-2027-jan-feb-lanterns", "Newmoor", 1),
+        (policy, "2026-12-15", "policy-2026-27-bridges", "Quarryfield", 1),
+    )
+    return {
+        f"reports/landscape/{caselist}/{snapshot}/{name}": content
+        for caselist, snapshot, topic, school, count in weeks
+        for name, content in (
+            ("report.md", landscape_report_on(topic, caselist, snapshot)),
+            ("schools.md", landscape_school_view_on(topic, caselist, snapshot, school=school, rows=count)),
+        )
+    }
+
+
+class InMemoryLandscapeObjects:
     """The bucket's `reports/landscape/` in memory: listed and read as `S3EvidenceObjectStore` does.
 
-    `reads` counts each listing and each file read, and `failing` makes every call raise as an
-    unreachable bucket would.
+    `reads` counts each listing and each file read, `first_reads` each read of a file's first bytes, and
+    `failing` makes every call raise as an unreachable bucket would, `failing_first_bytes` those reads alone.
     """
 
     def __init__(self, objects: Mapping[str, bytes] | None = None) -> None:
@@ -487,7 +555,9 @@ class InMemoryLandscapeObjects(LandscapeObjects):
         }
         self.listings = 0
         self.reads: list[str] = []
+        self.first_reads: list[str] = []
         self.failing = False
+        self.failing_first_bytes = False
 
     def put(self, key: str, content: bytes, at: datetime) -> None:
         self.objects[key] = (content, at)
@@ -514,6 +584,14 @@ class InMemoryLandscapeObjects(LandscapeObjects):
         content, at = self.objects[key]
         destination.write_bytes(content)
         return ObjectInfo(key=key, size=len(content), last_modified=at)
+
+    async def first_bytes(self, key: ObjectKey, count: int) -> bytes:
+        if self.failing or self.failing_first_bytes:
+            raise StoreUnavailable("GetObject", key, "synthetic outage")
+        if key not in self.objects:
+            raise NotFound("evidence object", key)
+        self.first_reads.append(key)
+        return self.objects[key][0][:count]
 
 
 # --------------------------------------------------------------------------------------------
@@ -1106,6 +1184,11 @@ def _no_document_size(content: bytes) -> int | None:
 # --------------------------------------------------------------------------------------------
 
 
+def _landscape_shelf(objects: Any, clock: MutableClock) -> LandscapeShelf[RenderedBundle]:
+    """The shelf with one fake for both its reads of the bucket."""
+    return LandscapeShelf(objects, earlier=objects, prepare=render_bundle, clock=clock)
+
+
 class PilotWorld:
     """The app over the fakes, a browser for it, and helpers to sign in or plant a session.
 
@@ -1122,6 +1205,8 @@ class PilotWorld:
     good_authenticator_code = GOOD_AUTHENTICATOR_CODE
     good_email_code = GOOD_EMAIL_CODE
     authenticator_secret = AUTHENTICATOR_SECRET
+    landscape_names: Mapping[str, str] = {}
+    """What the landscape pages call each topic, by its id (`v1-e39-t39`); none, so by its id."""
 
     def __init__(self, *, openev_camp_words: Mapping[str, str] | None = None) -> None:
         self.clock = MutableClock()
@@ -1168,6 +1253,7 @@ class PilotWorld:
             access_audit=access_audit,
             card_download=self._card_download(search_index, access_audit),
             landscape=self._landscape(),
+            landscape_topic_names=lambda: self.landscape_names,
             openev_camp_words={} if openev_camp_words is None else openev_camp_words,
             clock=self.clock,
             seasons=self.seasons,
@@ -1215,7 +1301,7 @@ class PilotWorld:
         )
 
     def _landscape(self) -> LandscapeShelf[RenderedBundle]:
-        return LandscapeShelf(InMemoryLandscapeObjects({}), prepare=render_bundle, clock=self.clock)
+        return _landscape_shelf(InMemoryLandscapeObjects({}), self.clock)
 
     # Browsers and accounts -------------------------------------------------------------------
 
@@ -1537,12 +1623,14 @@ class DownloadWorld(SearchWorld):
 class LandscapeWorld(PilotWorld):
     """Sign-in and the landscape pages, over the bundles under `fixtures/landscape/` unless given others."""
 
+    landscape_names = TOPIC_NAMES
+
     def __init__(self, *, landscape_objects: LandscapeObjects | None = None, **rest: Any) -> None:
         self.landscape_objects = landscape_objects or InMemoryLandscapeObjects()
         super().__init__(**rest)
 
     def _landscape(self) -> LandscapeShelf[RenderedBundle]:
-        return LandscapeShelf(self.landscape_objects, prepare=render_bundle, clock=self.clock)
+        return _landscape_shelf(self.landscape_objects, self.clock)
 
 
 class EverySurfaceWorld(DownloadWorld, LandscapeWorld):
@@ -1805,9 +1893,24 @@ def every_surface_world(
         cards=CARDS,
         sources=download_sources,
         parser=download_parser,
+        landscape_objects=InMemoryLandscapeObjects(
+            {**earlier_topic_objects(ld="madeupld26", policy="madeuppolicy26"), **landscape_fixture_objects()}
+        ),
     )
     yield made
     made.services.search_index.close()
+
+
+@pytest.fixture
+def earlier_topic_files() -> Callable[..., dict[str, bytes]]:
+    """:func:`earlier_topic_objects`, by bucket key (`v1-e39-t39`)."""
+    return earlier_topic_objects
+
+
+@pytest.fixture
+def landscape_report_text() -> Callable[..., bytes]:
+    """:func:`landscape_report_on`."""
+    return landscape_report_on
 
 
 @pytest.fixture

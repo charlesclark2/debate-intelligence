@@ -36,6 +36,7 @@ from debate_core.application.ports.tub import (
     AuditSink,
     CodeRefused,
     IdentityProvider,
+    IssuedTokens,
     TokenRefused,
 )
 from debate_core.application.tub.audit import AuditAction, AuditRecord
@@ -190,10 +191,15 @@ class AccountPageService:
             secret=secret, uri=authenticator_uri(secret, issuer=self._issuer, username=enrolment.username)
         )
 
-    def confirm_authenticator(self, enrolment: PendingEnrolment, raw_code: str) -> None:
-        """Confirm the new secret with a code from it, and turn the factor on."""
+    def confirm_authenticator(self, enrolment: PendingEnrolment, raw_code: str) -> frozenset[str]:
+        """Confirm the new secret with a code from it, and turn the factor on.
+
+        Returns the account's groups as they are now, for :meth:`SignInService.finish_enrolment`: the
+        refresh that gives the access token names them, so knowing them asks AWS for nothing more.
+        """
         code = _one_time_code(raw_code, "authenticator")
-        access_token = self._access_token(enrolment.refresh_token)
+        tokens = self._redeemed(enrolment.refresh_token)
+        access_token = tokens.access_token
         self._self_service.confirm_authenticator(access_token, code)
         standing = self._self_service.standing(access_token)
         self._self_service.set_second_factors(
@@ -202,13 +208,17 @@ class AccountPageService:
             email=standing.email is not None and standing.email_verified,
         )
         self._record(AuditAction.AUTHENTICATOR_REGISTERED, enrolment)
+        return tokens.identity.groups
 
     def _standing(self, refresh_token: str) -> AccountStanding:
         return self._self_service.standing(self._access_token(refresh_token))
 
     def _access_token(self, refresh_token: str) -> str:
+        return self._redeemed(refresh_token).access_token
+
+    def _redeemed(self, refresh_token: str) -> IssuedTokens:
         try:
-            return self._identity_provider.refresh(refresh_token).access_token
+            return self._identity_provider.refresh(refresh_token)
         except TokenRefused as refused:
             raise SessionEnded("the account was signed out, disabled or removed") from refused
 

@@ -26,13 +26,15 @@ from debate_core.application.batch_cut_service import (
 )
 from debate_core.application.budget import BudgetExceededError
 from debate_core.application.card_types import CutRequest, CutResult, EvidenceDoesNotSupportNeed
+from debate_core.application.errors import ProviderUnavailable
 from debate_core.domain import AccessStatus, VerificationStatus
 from debate_core.testing.virtual_time import run_in_virtual_time
 
 SHORT: Final = 2500
 NO_SUPPORT, VERIFIED, UNVERIFIED, REFUSED = "no support", "verified", "unverified", "refused"
 SHORT_NO_SUPPORT, SHORT_UNVERIFIED, NO_MONEY = "short, no support", "short, unverified", "no money"
-TEXT_CHARACTERS: Final = {SHORT_NO_SUPPORT: SHORT - 1, SHORT_UNVERIFIED: 600}
+SHORT_NO_ANSWER = "short, and the model did not answer"
+TEXT_CHARACTERS: Final = {SHORT_NO_SUPPORT: SHORT - 1, SHORT_UNVERIFIED: 600, SHORT_NO_ANSWER: 600}
 """Every other article is exactly as long as an article must be."""
 
 
@@ -62,6 +64,8 @@ class Articles:
         article = self._articles[int(request.snapshot_id) - 1]
         if article in (NO_SUPPORT, SHORT_NO_SUPPORT):
             raise EvidenceDoesNotSupportNeed
+        if article == SHORT_NO_ANSWER:
+            raise ProviderUnavailable("bedrock", "no answer")
         if article == NO_MONEY:
             raise BudgetExceededError(
                 limit_name="per-run", limit_usd=0.05, spent_usd=0.04, ceiling_usd=0.02, model_id="a-model"
@@ -102,8 +106,8 @@ def walk(
 
 
 def test_only_an_article_that_was_read_takes_a_place() -> None:
-    """A short page takes none unless it gives a card; one just long enough takes one all the same."""
-    articles = [REFUSED, SHORT_NO_SUPPORT, SHORT_UNVERIFIED, NO_SUPPORT, REFUSED, UNVERIFIED, VERIFIED]
+    """A short page takes none when it supports nothing, and only then; one just long enough takes one."""
+    articles = [REFUSED, SHORT_NO_SUPPORT, SHORT_UNVERIFIED, NO_SUPPORT, REFUSED, SHORT_NO_ANSWER, VERIFIED]
 
     report, asked = walk(articles, reads=3)
 

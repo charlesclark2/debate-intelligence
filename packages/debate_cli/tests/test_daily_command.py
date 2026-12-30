@@ -1178,6 +1178,7 @@ def test_auto_cut_with_no_new_results_is_short_and_writes_no_bundle(cutting: Sea
     report = json.loads((tmp_path / DIGESTS / "politics-2026-09-18.report.json").read_text(encoding="utf-8"))
     assert report["entries"] == []
     assert "articles" not in report, "a digest's cut has no reading limits (v1-e43-t13)"
+    assert "Articles:" not in result.stdout
 
 
 def test_auto_cut_under_the_replay_default_reports_each_refused_cut_with_the_live_mode_hint(

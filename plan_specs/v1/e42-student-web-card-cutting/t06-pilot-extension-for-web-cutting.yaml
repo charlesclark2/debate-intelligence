@@ -126,9 +126,9 @@ spec:
     waits for the school.
     **Still left before the first grant,** beside the tasks this one names: the build and its permissions on prod, the
     landscape report on prod (ac6), the page on students and AI published (v1-e37-t20), and the
-    policy's E42 gate recorded item by item. Item 6 of that gate needs the coach's word first: it
-    asks the page to say that an outside company may keep a request for up to 30 days, and with
-    this version nothing goes to that company, so the page rightly says that Amazon keeps nothing.
+    policy's E42 gate recorded item by item. Item 6 of that gate asks the page to name the company
+    that receives a cut and to say how long it keeps it (policy version 1.34, which the coach
+    approved on 2026-12-29). For this version that is Amazon, which keeps nothing.
   priority: 2
   constraints:
     packages:

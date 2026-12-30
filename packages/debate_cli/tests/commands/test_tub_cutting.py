@@ -174,10 +174,10 @@ def test_cutting_is_not_turned_on_until_the_coach_says_the_worker_was_checked(
         "docs/runbooks/cut-worker.md, 'Which commit the deployed worker is from'",
         "v1-e42-t03",
         "v1-e09-t43",
-        "In prod, or before any student has cutting, it must also select as v1-e42-t11 requires, "
-        "never with card.select 1.1.0",
+        "In prod, or before any student has cutting, that check must also end in OK",
     ):
         assert part in message
+    assert "card.select" not in message
     assert message.endswith(
         f"debate-research tub cutting on --env {environment} --profile 'another profile' --worker-checked"
     )

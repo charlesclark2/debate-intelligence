@@ -41,7 +41,7 @@ polite pool; the public-pool binding removes it.
   (1 request every 2 seconds, 1 at a time). It must be `ProviderRateLimited` for 30 seconds.
 * `works_rate_limited_without_retry_after.json` is a `429` with the rate-limit headers and no
   `Retry-After`, as Crossref documents it. It must be `ProviderRateLimited` with no stated wait, so
-  the wrapper holds Crossref for its cool-down.
+  the wrapper holds Crossref for its first backoff.
 * `works_blocked.json` is a `403`, Crossref's answer to a caller it has blocked by hand. It must be
   `ProviderUnavailable` and is not retried.
 * `works_errors.expected.json` is the empty list the failures expect.

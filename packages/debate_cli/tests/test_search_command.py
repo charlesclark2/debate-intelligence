@@ -704,8 +704,9 @@ def test_presenter_json_puts_only_the_envelope_on_stdout_and_progress_on_stderr(
 def crossref_refuses_once(
     seams: Seams, on_virtual_time: None, monkeypatch: pytest.MonkeyPatch
 ) -> PacedProviders:
-    """Crossref and Semantic Scholar on virtual time, Crossref's first answer a 429 (v1-e08-t32)."""
-    paced = PacedProviders(crossref_statuses=[429])
+    """Crossref and Semantic Scholar on virtual time, Crossref's first answer a 429 (v1-e08-t32) whose
+    30 seconds leave no time for a second try (v1-e43-t12)."""
+    paced = PacedProviders(crossref_statuses=[429], retry_after="30")
     paced.install(seams, monkeypatch)
     return paced
 
@@ -1943,24 +1944,23 @@ def test_on_the_committed_profile_without_a_contact_email_crossref_names_the_pub
     committed_profile: Seams, monkeypatch: pytest.MonkeyPatch, on_virtual_time: None
 ) -> None:
     """An expanded search's queries all reach Crossref at once, and the public pool sends one a second, so
-    the ones it cannot send before their timeout less a reserve come back not asked, named in the footer
-    with the cure (v1-e07-t03). With the profiles' 10 seconds, the same search sends nine (the
-    before-and-after measurement in v1-e07-t13's report).
+    the ones it cannot send before the search's deadline less a reserve come back not asked, named in the
+    footer with the cure (v1-e07-t03). With the profiles' 15 seconds, the same search sends fourteen.
 
     The pacer runs on the test's time (:class:`PacerTime`), handed to it through `crossref_factory`'s own
     `clock` and `sleep`, which the container leaves at the wall clock and `asyncio.sleep`. On the wall
     clock a busy runner let the second query arrive after the first was sent, and then its turn came
     inside its deadline: two requests (`v1-e32-t49`, PM ruling of 2026-11-05). The command's own loop runs on
-    virtual time too (`on_virtual_time`), so the wrapper's 2-second timeout and the search's deadline are not
+    virtual time too (`on_virtual_time`), so the wrapper's timeout and the search's 2-second deadline are not
     the wall clock's either: a runner busy for 2 seconds while the queries waited timed one out
     (`v1-e07-t16`, PM ruling of 2026-11-05).
 
     Worked by hand, the same under the dev and the prod profile (neither sets a contact email, so both
-    are on the public pool, and the environment's 2 seconds replace both profiles' timeout):
+    are on the public pool, and the environment's 2 seconds replace both profiles' search deadline):
 
     * The public pool sends 1 query a second, 1 at a time, so a query's turn is 1 second after the one
       before it started.
-    * The reserve is the median answer time clamped to at least 1 second and at most half the timeout:
+    * The reserve is the median answer time clamped to at least 1 second and at most half of that:
       half of 2 is 1, so it is 1 whatever Crossref's answers take.
     * All 37 NHI link queries (v1-e08-t16's crossing) arrive at the start, before the timeline moves,
       so every query's deadline is the start plus 2 less 1: the start plus 1 second.
@@ -1970,7 +1970,7 @@ def test_on_the_committed_profile_without_a_contact_email_crossref_names_the_pub
     One request, its one recorded result, 36 not asked; the timeline moves once, by the second's
     one-second wait.
     """
-    monkeypatch.setenv("DEBATE_PROVIDERS__TIMEOUT_SECONDS", "2")
+    monkeypatch.setenv("DEBATE_PROVIDERS__SEARCH_DEADLINE_SECONDS", "2")
     pacer_time = PacerTime(NOW)
     build = crossref_discovery.crossref_factory
 

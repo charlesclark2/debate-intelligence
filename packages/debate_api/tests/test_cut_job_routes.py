@@ -20,7 +20,7 @@ from fastapi.routing import APIRoute
 import debate_api.container as container
 from debate_api.access import Access, RouteAccess
 from debate_api.app import PRIVATE_NO_STORE, create_app
-from debate_api.cookies import SESSION_COOKIE, session_payload
+from debate_api.cookies import ENROLMENT_COOKIE, SESSION_COOKIE, session_payload
 from debate_api.cutting import Cutting, may_cut
 from debate_api.routes import ROUTE_ACCESS
 from debate_api.state import PilotServices
@@ -577,6 +577,88 @@ def test_a_web_cut_given_or_taken_away_takes_effect_within_five_minutes(cutting:
     assert finds_the_page()
     groups.discard("card-cutting")
     assert not finds_the_page()
+
+
+def on_the_authenticator_page(cutting: OpenCutting, *, granted: bool) -> set[str]:
+    """A new debater signed in as far as the site's own authenticator page. Returns the account's groups."""
+    groups = ["student", *(["card-cutting"] if granted else [])]
+    account = cutting.world.login.add_account("debater.new", *groups, has_authenticator=False)
+    cutting.world.sign_in("debater.new")
+    assert cutting.world.browser.get("/account/authenticator").status_code == 200
+    return cast(set[str], account.groups)
+
+
+def finish_the_authenticator_page(cutting: OpenCutting) -> None:
+    world = cutting.world
+    enrolment = world.sealer.open(ENROLMENT_COOKIE, world.browser.cookies.get(ENROLMENT_COOKIE))
+    code = {"code": world.good_authenticator_code}
+    answer = world.post("/account/authenticator", code, csrf_token=enrolment["csrf_token"])
+    assert answer.status_code == 200
+
+
+@pytest.mark.parametrize(
+    ("at_sign_in", "at_the_end"),
+    [(True, True), (False, False), (True, False), (False, True)],
+    ids=["given", "never-given", "taken-back-on-the-page", "given-on-the-page"],
+)
+def test_an_enrolment_ends_with_the_web_cuts_the_account_has_then(
+    cutting: OpenCutting, at_sign_in: bool, at_the_end: bool
+) -> None:
+    groups = on_the_authenticator_page(cutting, granted=at_sign_in)
+    (groups.add if at_the_end else groups.discard)("card-cutting")
+    asked_before = len(cutting.world.login.token_requests)
+
+    finish_the_authenticator_page(cutting)
+
+    # The right is read from the one answer that finishing the page always asked for.
+    assert len(cutting.world.login.token_requests) == asked_before + 1
+    assert cutting.world.browser.get("/cut").status_code == (200 if at_the_end else 404)
+    assert ('href="/cut"' in cutting.world.browser.get("/account").text) is at_the_end
+
+
+def test_web_cuts_taken_away_after_an_enrolment_are_gone_five_minutes_after_it(cutting: OpenCutting) -> None:
+    groups = on_the_authenticator_page(cutting, granted=True)
+    cutting.world.clock.advance(timedelta(minutes=10))
+    finish_the_authenticator_page(cutting)
+    groups.discard("card-cutting")
+
+    cutting.world.clock.advance(timedelta(minutes=4, seconds=59))
+    assert cutting.world.browser.get("/cut").status_code == 200
+    cutting.world.clock.advance(timedelta(seconds=1))
+    assert cutting.world.browser.get("/cut").status_code == 404
+
+
+@pytest.mark.parametrize("more", [{}, {"card_cutting": True}], ids=["from-before", "claiming-the-right"])
+def test_an_enrolment_cookie_opens_the_page_and_gives_no_web_cuts_by_itself(
+    cutting: OpenCutting, more: dict[str, object]
+) -> None:
+    world = cutting.world
+    account = world.login.add_account("debater.new", "student", has_authenticator=False)
+    # Written out, so that a field the app comes to need cannot slip in: what the cookie held before.
+    held = {
+        "subject": account.subject,
+        "username": "debater.new",
+        "role": "student",
+        "email_second_factor": False,
+        "started_at": world.clock().timestamp(),
+        "return_to": "/",
+        "csrf_token": "synthetic-csrf-token",
+        "refresh_token": world.login.issue_refresh_token("debater.new"),
+        **more,
+    }
+    sealed = world.sealer.seal(ENROLMENT_COOKIE, held)
+    changed = sealed[:-4] + ("A" if sealed[-4] != "A" else "B") + sealed[-3:]
+
+    world.browser.cookies.set(ENROLMENT_COOKIE, changed, domain="tub.example.test")
+    refused = world.browser.get("/account/authenticator")
+    assert refused.status_code == 302 and refused.headers["location"].startswith(world.authorize_url)
+
+    world.browser.cookies.clear()
+    world.browser.cookies.set(ENROLMENT_COOKIE, sealed, domain="tub.example.test")
+    assert world.browser.get("/account/authenticator").status_code == 200
+    finish_the_authenticator_page(cutting)
+    assert world.browser.get("/account").status_code == 200
+    assert world.browser.get("/cut").status_code == 404
 
 
 @pytest.mark.parametrize("granted", [True, False])

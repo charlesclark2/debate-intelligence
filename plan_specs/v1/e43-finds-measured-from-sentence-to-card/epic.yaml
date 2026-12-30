@@ -82,6 +82,14 @@ spec:
       inputs:
         goalRef: v1-e42-t18-the-coach-may-go-past-the-coachs-own-daily-limit
         specRef: plan_specs/v1/e42-student-web-card-cutting/t18-the-coach-may-go-past-the-coachs-own-daily-limit.yaml
+    - id: ext-v1-e08-t31-one-sentence-finds-and-cuts-the-card
+      kind: External
+      name: 'Prerequisite from E08: One sentence saying what the card should prove is searched and its best cards cut'
+      description: >-
+        Cross-epic prerequisite owned by v1-e08-research-workflows.
+      inputs:
+        goalRef: v1-e08-t31-one-sentence-finds-and-cuts-the-card
+        specRef: plan_specs/v1/e08-research-workflows/t31-one-sentence-finds-and-cuts-the-card.yaml
     - id: ext-v1-e09-t70-a-page-with-no-article-text-is-refused-before-a-model-is-asked
       kind: External
       name: 'Prerequisite from E09: A page with no article text is refused before a model is asked, and an answer that does not support the need is no card'
@@ -357,5 +365,25 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e43-t12-two-sources-fail-over-half-their-calls-in-a-find
+    - id: t13
+      kind: Task
+      name: 'An article that can''t be read takes no place in a find'
+      description: >-
+        A find goes on down its ranked results until 20 articles were really read, inside limits
+        on tries, time and money, instead of stopping after the first 20 it was given.
+      inputs:
+        specRef: plan_specs/v1/e43-finds-measured-from-sentence-to-card/t13-an-article-that-cant-be-read-takes-no-place-in-a-find.yaml
+        goalRef: v1-e43-t13-an-article-that-cant-be-read-takes-no-place-in-a-find
+      dependsOn:
+      - ext-v1-e08-t31-one-sentence-finds-and-cuts-the-card
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e43-t13-an-article-that-cant-be-read-takes-no-place-in-a-find reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e43-t13-an-article-that-cant-be-read-takes-no-place-in-a-find
 status:
   phase: Pending

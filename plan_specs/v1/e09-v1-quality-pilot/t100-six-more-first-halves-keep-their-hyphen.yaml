@@ -1,0 +1,95 @@
+# TASK v1-e09-t100-six-more-first-halves-keep-their-hyphen - Six more first halves keep their hyphen in a PDF
+# Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e09-t100-six-more-first-halves-keep-their-hyphen
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+  annotations:
+    debate/title: "Six more first halves keep their hyphen in a PDF"
+spec:
+  # Filed by the PM, 2026-12-29, from the PM review of v1-e09-t95.
+  description: >-
+    **Why.** v1-e09-t95 joins a word that a PDF breaks at a line's end, and keeps the hyphen
+    after a first half that takes one. Its PM review found six such first halves that no list
+    holds. A wrong join there drops a hyphen. It never makes another word, so this is no gate.
+    **What is built.** (1) "aero", "anglo", "ethno", "nano", "narco" and "petro" join
+    `COMBINING_PARTS` in `retrieval/broken_words.py`. (2) The optional pre-commit hooks for
+    trailing spaces, the end of a file and large files skip the three files of the word list, so
+    that no commit can change them and break their checksum. (3) A test row for a first half of
+    one letter, such as "e-mail", that holds what happens today. (4) A new layout version, so
+    that a PDF read before is told from one read after.
+    **When.** After v1-e09-t95. No student's access waits for it. It never runs beside
+    v1-e09-t80, t93, t96, t98 or t99, which change the same reader.
+  priority: 3
+  constraints:
+    packages:
+      - debate_core.retrieval
+      - packages/debate_core/tests
+      - .pre-commit-config.yaml
+    forbidden:
+      - "A word of the word list added, removed or edited"
+      - "A title, a link or a word of a stored article in the repository"
+      - "A golden snapshot remade"
+      - "A live model call or a live request by a session or a test"
+  context:
+    - kind: TaskRef
+      name: v1-e09-t95-a-word-broken-at-a-lines-end-is-read-whole
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        For each of the six, a word broken at its own hyphen keeps it, and a word that only
+        begins with those letters is still joined, by tests shown failing first.
+    - id: ac2
+      description: >-
+        A one-letter first half behaves as it does today, by test.
+    - id: ac3
+      description: >-
+        The hooks leave the three word-list files alone, by test of the config, and their
+        checksum still matches.
+    - id: ac4
+      description: >-
+        The report counts, over the stored dev PDFs, how many words change, and the golden
+        cards' scores are the same.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e09-t100-six-more-first-halves-keep-their-hyphen-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+spec:
+  description: >-
+    A word such as "petro-state" that a PDF breaks at its own hyphen keeps it, for six more
+    first halves, and no hook can change the word list's files.
+  goalRef:
+    name: v1-e09-t100-six-more-first-halves-keep-their-hyphen
+  graph:
+    nodes:
+      - id: six-more-first-halves
+        kind: Task
+        name: Six more first halves
+        description: >-
+          A word such as "petro-state" that a PDF breaks at its own hyphen keeps it, for six
+          more first halves, and no hook can change the word list's files.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Six more first halves checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, -k, broken_words or layout or pdf]
+status:
+  phase: Pending

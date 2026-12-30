@@ -33,7 +33,7 @@ spec:
     says so. The coach reads the answers under "Requests and reviews" and can delete one. From
     this task on, that section's approved line is used whole: "Requests and reviews. What
     debaters asked for, and what they think of the site."
-    **Where reviews are kept.** In v1-e42-t31's table, which the cut worker can't read, for one
+    **Where reviews are kept.** Beside the requests, in v1-e42-t30's table, which the cut worker can't read, for one
     year or until a coach deletes them. The table also holds, for each account, the days of use
     up to three, and when it was last asked. `tub users remove` erases all of it. A review is
     escaped on the page, and no log, audit record or model gets its words. The site doesn't post

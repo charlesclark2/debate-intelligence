@@ -10,7 +10,7 @@ import json
 import logging
 import re
 from dataclasses import replace
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from io import StringIO
 from pathlib import Path
 from typing import Any
@@ -51,6 +51,7 @@ from .cut_worker_world import (
     EVERY_WORD,
     JOB_ID,
     NEWS_PAGE,
+    NOW,
     OPENALEX_KEY,
     OPENALEX_PARAMETER,
     PAYWALLED_PAGE,
@@ -449,6 +450,14 @@ def test_a_cut_job_asks_its_topics_providers_with_the_keys_from_parameter_store(
     assert OPENALEX_KEY in sent["api.openalex.org"]
     assert API_DATA_GOV_KEY in sent["api.govinfo.gov"]
     assert "mailto" not in "".join(sent.values())
+
+
+def test_a_cut_job_on_a_topic_the_form_no_longer_offers_is_finished(cut_world: CutWorkerWorld) -> None:
+    """De-extinction's last day is 2026-12-21. The form follows the dates (`v1-e42-t36`), the worker none."""
+    cut_world.passed = datetime(2027, 1, 20, tzinfo=UTC) - NOW
+    cut_world.queue(topic_id="ld-2026-nov-dec-de-extinction")
+
+    assert cut_world.run().state is CutState.DONE
 
 
 def everything_in(request: httpx.Request) -> str:

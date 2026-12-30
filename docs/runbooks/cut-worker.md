@@ -29,13 +29,11 @@ never gives back what a job did not spend, so every cut would count at $0.75.
 **That build must also have `v1-e09-t43`,** which joins a cut's passages. An older image can leave text out
 between a card's first and last words, which NSDA and WDCA rules do not allow.
 
-**Before a student gets cutting in either environment, and before it is turned on in prod, the worker must also
-select with what `v1-e09-t56` finds, never with `card.select` 1.1.0** (the PM's rulings and the coach's answer of
-2026-12-25). Many 1.1.0 cuts come out far too long to use, 1.1.1 failed the promotion gate, and
-[`v1-e42-t11`](../../plan_specs/v1/e42-student-web-card-cutting/t11-the-cut-worker-selects-with-a-newer-prompt.yaml)
-brings the one that passes. There is no date for it. Until then the coach alone may turn cutting on in dev to try it,
-on a build that has `v1-e09-t43`, with nobody in the `card-cutting` group. Those cards are a check, not cards to use.
-Turn it off after.
+**What the worker selects with** (the coach, 2026-12-29). LD debaters start on `card.select` 1.1.0, the version both
+environments have. This replaces the coach's choice of 2026-12-25 to wait for a newer one. About 1 cut in 5 joined two
+separate passages in testing, and a debater can't save such a card (`v1-e42-t22`). It is weaker on Policy, and the site can't
+hold an account to one event, so the coach tells debaters which cards to cut. Another version needs the coach's word first.
+The choice turns nothing on: [the order of the deploys](#the-order-of-the-deploys) still ends with the PM's word.
 
 ## What this builds
 
@@ -1363,7 +1361,7 @@ The same in dev and in prod (the PM's ruling of 2026-12-27). Do one environment 
 3. **The worker,** from the same commit: [A new image, later](#a-new-image-later).
 4. **The check:** [which commit the worker is from, and what it selects with](#which-commit-the-deployed-worker-is-from).
 5. **Cutting on,** only when the PM says so: [`tub cutting on`](#turning-cutting-on-and-off). Otherwise it stays off.
-   **In prod it stays off until `v1-e42-t11` is done.**
+   **In prod it stays off until `v1-e42-t06` says that everything before the first grant is met.**
 
 **Why cutting is off first.** Neither function can safely go first while students are cutting. An old tub may not be able
 to read the record a new worker writes, and an old worker refuses a card type that a new tub offers. With cutting off, no
@@ -1383,8 +1381,8 @@ had the permission. [Prod's read of dev](#what-cuts-cost-and-how-many-cards-v1-e
 - **`v1-e42-t03`.** An older image does not read the switch, so `off` would not stop its running cuts, and every
   cut would count at the full $0.75.
 - **`v1-e09-t43`.** An older image can leave text out of a card's middle.
-- **In prod, and in dev before any student has cutting, what `v1-e42-t11` requires,** never `card.select` 1.1.0
-  alone. No build has it yet, so the answer today is no.
+- **The `card.select` version the coach chose for students:** 1.1.0, for LD debaters, since 2026-12-29. An older one is
+  refused in prod.
 
 The deploy script tags each image with the commit it was built from. This reads the digest the function runs,
 finds its tag, and looks in that commit for the code the first two added. Then it reads, from the same commit, the
@@ -1412,8 +1410,9 @@ cut_worker_commit() (
   if [ "$typed" = None ]; then for_a_type="has no version for a cut with a card type"; else for_a_type="with ${typed} for a cut with a card type"; fi
   echo "It selects with card.select ${select} on ${model}, and ${for_a_type}"
   case "${select} ${typed}" in
-    "1.0.0 None" | "1.1.0 None") if [ "$1" = prod ]; then echo "STOP: card.select ${select} is not for students, so cutting stays off in prod"; exit 1; else echo "NOT FOR STUDENTS: the coach alone may try card.select ${select}, in dev, with nobody in the card-cutting group"; fi ;;
-    *) echo "OK: that is not card.select 1.1.0 alone. Send the PM the line above, and wait for the PM's word" ;;
+    "1.1.0 None") echo "OK: the coach chose card.select 1.1.0 for LD debaters on 2026-12-29. Send the PM the line above, and wait for the PM's word" ;;
+    "1.0.0 None") if [ "$1" = prod ]; then echo "STOP: card.select ${select} is not for students, so cutting stays off in prod"; exit 1; else echo "NOT FOR STUDENTS: the coach alone may try card.select ${select}, in dev, with nobody in the card-cutting group"; fi ;;
+    *) echo "NEW VERSION: the coach has not chosen this one for students yet. Send the PM the line above, and wait for the PM's word" ;;
   esac
 )
 cut_worker_commit dev
@@ -1422,10 +1421,9 @@ Success looks like `debate-dev-tub-cut runs an image built from <commit>`, `OK: 
 `OK: that commit holds v1-e09-t43`, the line that starts `It selects with`, and an `OK:` line. For prod, run
 `cut_worker_commit prod` in the same terminal.
 
-**Today it ends without that last `OK:`.** The line reads `It selects with card.select 1.1.0 on
-anthropic.claude-sonnet-4-6, and has no version for a cut with a card type`. In dev the next one starts
-`NOT FOR STUDENTS:`, which is enough for [the coach's trial cut](#a-trial-cut-in-dev) and nothing more. In prod it is a
-`STOP:`, and cutting stays off.
+**Today the line reads** `It selects with card.select 1.1.0 on anthropic.claude-sonnet-4-6, and has no version for a cut
+with a card type`, and the last one starts `OK: the coach chose card.select 1.1.0`. A last line that starts
+`NEW VERSION:` or `NOT FOR STUDENTS:` is not an `OK:`, and no student has cutting while it says so.
 
 At `STOP: that commit is older`, deploy the worker again ([A new image, later](#a-new-image-later)) and check
 again. Dev's first image, from `d17cd2cc`, holds `v1-e42-t03` and not `v1-e09-t43`.
@@ -1577,7 +1575,7 @@ takes it off the student's list, and still sees it as the coach. **Not on a Wedn
 
 **The account is made up and held by the coach alone.** No debater signs in to it, its sentence is one the coach made up, and it is
 removed at the end. While the check runs it is the only account in dev's `card-cutting` group: the rule that nobody is in that
-group until `v1-e42-t11` is about debaters, and this check's cut is not a card to use.
+group before `v1-e42-t06`'s first grant is about debaters, and this check's cut is not a card to use.
 
 **1. Make the account, and turn cutting on.**
 
@@ -1795,8 +1793,8 @@ This image holds `v1-e42-t03`, so it settles its jobs and reads the switch. It d
 | The roles | 14 `ok` lines of 14 |
 | The provider keys | Not stored: both parameters still hold Terraform's placeholder. The worker runs without them |
 
-**Cutting stays off in prod until `v1-e42-t11`.** This image selects with `card.select` 1.1.0 and does not hold
-`v1-e09-t43`, so it is replaced before cutting is ever turned on.
+**Cutting stays off in prod until `v1-e42-t11`.** This image does not hold `v1-e09-t43`, so it is replaced before cutting is
+ever turned on.
 
 For `v1-e42-t09`, in each environment: the date, the plan's `Plan:` line and who read it, the apply's last line,
 and the read-back's three lines. Before cutting is turned on: every line of the check, with the commit the worker runs and
@@ -1833,6 +1831,25 @@ worker is deployed for `v1-e42-t11`, in [one plan with the Anthropic key's and t
 | The key | Not made. The parameter holds Terraform's placeholder, and every route is Bedrock's |
 | Cutting | Not turned on |
 | Not done yet | The limits, the key, its check from the worker and the count of `ok` lines, which wait for a route that is Anthropic's |
+
+**Dev, 2026-12-29: the tub, `v1-e42-t23`'s 90 days, then the worker,** all from `f7016e6`. The PM read the full plan before the
+apply. Cutting was off until the journey.
+
+| What | Outcome |
+|---|---|
+| The tub | Deployed first, from `f7016e6` |
+| Plan, the 90 days | `Plan: 0 to add, 2 to change, 0 to destroy.`, the two changes expected and no other |
+| Apply | Done the same day |
+| The roles | 16 `ok` lines of 16 |
+| The worker | Deployed from `f7016e6`, digest `sha256:0cf92c545b7ec45dcebc56b8e2cf370f0a85f2c77b099ad14e8fcc5605ca7455`; read-back `{"outcome": "not-claimed"}` |
+| It selects with | `card.select` 1.1.0, and no version for a cut with a card type |
+| The made-up student's journey | Every step passed: [the record](../data/web-cutting-dev-journey.md) |
+| The coach's own three cuts | Each gave a card. One lacked its date, and the coach filled it in |
+| The day's cuts, by `tub cutting usage` | 6, for $0.5249: the student's three and the coach's three. None was past the limit |
+| The switch, afterwards | Off |
+| Not done yet | The check past the coach's own daily limit (`v1-e42-t18`) and the arXiv cut (`v1-e42-t33`) |
+
+From this day the policy's 90 days hold in dev.
 
 **`v1-e42-t04`, dev, 2026-12-26.** The PM read the full plan before the apply.
 

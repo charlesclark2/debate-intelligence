@@ -2,7 +2,7 @@
 # The find test set
 
 This set says how well `debate-research find` turns a sentence into the articles a card could be cut from
-(`v1-e43-t01`). **No baseline yet:** nothing has been recorded or graded. The scores go in
+(`v1-e43-t01`). **No baseline yet:** the split is committed, and nothing has been recorded or graded. The scores go in
 [Scores](#scores) once the coach has graded the set.
 
 The sentences, the articles and each row's grade are the coach's and are private. This page holds counts,
@@ -31,8 +31,14 @@ recorded or scored unless the private sentences match it, as the last commit hol
 `find`'s own search, and stops there: no page is opened and nothing is cut.
 
 - **The search as it ran** is kept whole, with every source's full answer.
-- **The completed search** is the same with each failed call asked up to three more times. It gives the main
+- **The completed search** is the same with each unanswered call asked up to three more times. It gives the main
   score, so the set does not measure which source was busy that minute.
+- **An unanswered call** is one that failed, or that was never sent because its turn came too late. The rule is
+  the application's own (`debate_core/application/skipped_queries.py`). An answer that is partial for another
+  reason, such as one feed that failed, counts as an answer.
+- **A later run fills what is still missing** in the sentences already saved, up to three more tries a call, with
+  no model call, until the grading page is built. It adds answers, each with the time it came, and changes
+  nothing else. The recorder and `build-page` print how many calls each source still misses.
 - **A replay** hands the kept answers to the search's own dedupe and ranking, at the time the search was made.
   It asks nobody anything.
 

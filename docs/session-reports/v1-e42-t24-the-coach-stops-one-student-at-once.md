@@ -6,7 +6,7 @@
 | Spec | [`plan_specs/v1/e42-student-web-card-cutting/t24-the-coach-stops-one-student-at-once.yaml`](../../plan_specs/v1/e42-student-web-card-cutting/t24-the-coach-stops-one-student-at-once.yaml) |
 | Epic / release | `v1-e42-student-web-card-cutting` / `v1.9` |
 | Branch | `task/v1-e42-t24-the-coach-stops-one-student-at-once` |
-| Session status | PARTIAL: ac1 to ac3 pass; ac4, the coach's approval and the try in dev, is still to come <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | PARTIAL: ac1 to ac3 pass; the coach has approved the words; ac4's try in dev comes after the deploy <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
@@ -14,8 +14,8 @@
 student's cutting*, with *Stop cutting* and *Give cutting back*. The stop is checked inside the one write that starts a cut, so two requests
 at the same moment are both refused. It has no end date.
 
-**ac1 to ac3 pass. ac4 is NOT RUN:** the coach approves [the words](#every-new-sentence-for-the-coach) before the merge, and tries the button in dev after
-it. So the Goal stays `InProgress` and the task merges `--partial`.
+**ac1 to ac3 pass. ac4 is half done:** the coach approved [the words](#every-new-sentence-for-the-coach) and the [sample pages](#sample-pages) on 2026-12-30, and
+tries the button in dev after the merge. So the Goal stays `InProgress` and the task merges `--partial`.
 
 **No new permission is needed,** and [the tub alone is deployed](#operator-follow-ups). There is [one question for the PM](#one-question-for-the-pm). Nothing was deployed, planned
 or applied, and no AWS or model call was made.
@@ -92,7 +92,9 @@ security policy, no sideways scroll, and accessibility.
 
 ## Every new sentence, for the coach
 
-No approved word changed. **On the coach's page of one cut:**
+**The coach approved these on 2026-12-30, in this session:** "I approve the new sentences and sample pages as the coach."
+
+No word approved before changed. **On the coach's page of one cut:**
 
 | Words | Where |
 |---|---|
@@ -142,7 +144,7 @@ The guide, [`evidence-search-accounts.md`](../guides/evidence-search-accounts.md
 | ac1: the next request is refused in the write that starts a cut, and a second one can't slip past | PASS | Shown failing first, with `create` blind to the stop: 21 failed, 275 passed, and one of the two simultaneous cuts started. With the check, `test_cut_job_adapters.py`: 296 passed. The race is `test_two_web_cuts_asked_for_as_the_coach_stops_the_student_are_both_refused` |
 | ac2: only a coach stops or gives back, both are audited without a sentence, title or username, and a student is refused | PASS | `test_coach_cut_pages.py`, the authorization matrix and the audit schema: a student gets 403 on both paths, nothing changes and no record is written. Both records hold the two opaque ids and roles |
 | ac3: no end date, a running cut finishes, search works, the command line and the page never disagree | PASS | `test_a_coachs_stop_is_one_item_that_no_time_ends`, `test_a_cut_job_that_is_running_when_its_account_is_stopped_finishes_and_lifts_no_stop`, `test_a_coach_stops_a_student_who_is_signed_in_and_only_a_coach_gives_it_back` (search), `test_tub_cutting.py` (the command line) |
-| ac4: the coach approved the words and used the button in dev | NOT RUN | The coach's, before the merge for the words and after dev's deploy for the button |
+| ac4: the coach approved the words and used the button in dev | NOT RUN | The words: approved by the coach on 2026-12-30, with the sample pages. The button in dev: not yet, since it needs the merge and dev's deploy |
 | Node: `pytest packages/debate_core/tests packages/debate_api/tests -k cut` | PASS | debate_core 1,425 passed in 64 s, debate_api 542 passed in 15 s |
 
 **Other checks:**
@@ -198,7 +200,7 @@ grant shouldn't undo it unseen. The command says that the stop stands and how to
 
 ## Operator follow-ups
 
-**This task needs the tub alone: no Terraform apply of its own, and no worker.** The coach approves the words before the merge. After the merge, in this order, never on a Wednesday:
+**This task needs the tub alone: no Terraform apply of its own, and no worker.** The coach has approved the words. After the merge, in this order, never on a Wednesday:
 
 1. **Dev's command line and tub, from one commit.** This task needs the tub alone, but the next deploy of dev carries more than this task. Dev's tub and worker were last
    recorded as deployed from `f7016e6`, on 2026-12-29, and `dev` has since gained `v1-e42-t30`, whose apply goes before the tub, and tasks that change the worker's code. So follow

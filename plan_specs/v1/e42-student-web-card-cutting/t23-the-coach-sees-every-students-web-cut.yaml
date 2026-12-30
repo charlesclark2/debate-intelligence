@@ -124,6 +124,9 @@ spec:
     others that day, and v1-e42-t26 builds them, because it changes the same pages. **What is
     left here** is each environment's plan and apply (ac6) and the check with a made-up student
     in dev (ac7).
+    (PM record, 2026-12-29.) **Dev is done.** The PM read dev's plan and the operator applied it
+    that day: 0 to add, 2 to change, 0 to destroy. The made-up student's journey passed every
+    step, so ac7 is met. **Only prod's plan and apply are left** (ac6).
   priority: 1
   constraints:
     packages:

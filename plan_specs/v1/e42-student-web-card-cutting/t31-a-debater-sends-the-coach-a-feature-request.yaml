@@ -47,9 +47,11 @@ spec:
     stand-in, so that nothing but a coach's press in prod ever posts publicly. GitHub is a new
     outside service for the tub, so ADR-0019 gets a dated line: one fixed address and a short
     wait. The runbook says how to make, renew and withdraw the key.
-    **Where requests are kept** (PM ruling, 2026-12-28). In a table of their own, for requests
-    and v1-e42-t32's reviews. The cut worker can read every item of the table of cuts, and must
-    not be able to read what debaters write here. A request is kept for one year, or until a
+    **Where requests are kept** (PM rulings, 2026-12-28 and 2026-12-29). In the table that
+    v1-e42-t30 makes, `debate-<env>-tub-activity`, and v1-e42-t32's reviews go there too. This
+    task adds its own kinds of item and the permissions for them, and no second table. The cut
+    worker can read every item of the table of cuts, and must not be able to read what debaters
+    write here. A request is kept for one year, or until a
     coach deletes it. `tub users remove` erases an account's requests, which needs a permission
     in both environments.
     **A request is a stranger's text.** It is escaped on every page. No model reads it. A
@@ -62,10 +64,10 @@ spec:
     by itself. A coach may read and edit the request and then have the site post it on GitHub,
     without the student's name or anything that shows who asked." The closing sentence on
     removing an account then names requests too, and so does the draft Students and AI page.
-    **When.** After v1-e42-t28. **No student's access waits for it:** it is not a condition of
+    **When.** After v1-e42-t30, whose table it uses. **No student's access waits for it:** it is not a condition of
     v1-e42-t06. It never runs beside v1-e42-t18, v1-e42-t21, v1-e42-t24, v1-e42-t25, v1-e42-t27,
     v1-e42-t28, v1-e42-t29, v1-e42-t30 or v1-e42-t32, which change the same pages or store. It
-    starts with a short proposal: the table and its keys, the permissions in each environment,
+    starts with a short proposal: the keys of its items, the permissions in each environment,
     and how a post is made safe against a second press and a lost answer. The PM rules on it
     before any code. The PM reads each Terraform plan before the operator applies it, the same
     day, and never on a Wednesday.
@@ -106,6 +108,9 @@ spec:
     - kind: TaskRef
       name: v1-e42-t28-the-coach-page-lists-cuts-by-debater
       relation: dependsOn
+    - kind: TaskRef
+      name: v1-e42-t30-the-coach-page-shows-how-the-site-is-used
+      relation: dependsOn
   acceptanceCriteria:
     - id: ac1
       description: >-
@@ -129,7 +134,7 @@ spec:
         in a request is shown as text on every page, by test.
     - id: ac6
       description: >-
-        Requests are in a table of their own that the cut worker's role can't read. Only the tub
+        Requests are in v1-e42-t30's table, which the cut worker's role can't read. Only the tub
         can read the key, by the infrastructure tests.
     - id: ac7
       description: >-

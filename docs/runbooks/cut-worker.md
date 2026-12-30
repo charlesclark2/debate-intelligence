@@ -1834,6 +1834,24 @@ worker is deployed for `v1-e42-t11`, in [one plan with the Anthropic key's and t
 | Cutting | Not turned on |
 | Not done yet | The limits, the key, its check from the worker and the count of `ok` lines, which wait for a route that is Anthropic's |
 
+**Dev, 2026-12-29: the tub, `v1-e42-t23`'s 90 days, then the worker,** all from `f7016e6`. The PM read the full plan before the
+apply. Cutting was off until the journey.
+
+| What | Outcome |
+|---|---|
+| The tub | Deployed first, from `f7016e6` |
+| Plan, the 90 days | `Plan: 0 to add, 2 to change, 0 to destroy.`, the two changes expected and no other |
+| Apply | Done the same day |
+| The roles | 16 `ok` lines of 16 |
+| The worker | Deployed from `f7016e6`, digest `sha256:0cf92c545b7ec45dcebc56b8e2cf370f0a85f2c77b099ad14e8fcc5605ca7455`; read-back `{"outcome": "not-claimed"}` |
+| It selects with | `card.select` 1.1.0, and no version for a cut with a card type |
+| The made-up student's journey | Every step passed: [the record](../data/web-cutting-dev-journey.md) |
+| The coach's own three cuts | Each gave a card. One lacked its date, and the coach filled it in |
+| The switch, afterwards | Off |
+| Not done yet | The check past the coach's own daily limit (`v1-e42-t18`) and the arXiv cut (`v1-e42-t33`) |
+
+From this day the policy's 90 days hold in dev.
+
 **`v1-e42-t04`, dev, 2026-12-26.** The PM read the full plan before the apply.
 
 | What | Outcome |

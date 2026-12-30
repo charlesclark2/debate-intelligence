@@ -212,8 +212,10 @@ def why_no_usable_answer(entry: BatchEntry) -> str:
 # The line
 # ------------------------------------------------------------------------------------------------
 
-type Code = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_.:@/+-]{1,120}$")]
-"""A code, a version, or an id from the config. It has no space, so it is never a sentence or a title."""
+type Code = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_.:+-]{1,120}$")]
+"""A version, or an id from the config. With no space and no slash, it is never a title, a link or a path."""
+type EndCode = Annotated[str, StringConstraints(pattern=r"^[A-Z_]{1,80}$")]
+type ReasonCode = Annotated[str, StringConstraints(pattern=r"^[a-z0-9_]{1,80}$")]
 
 type FindCommand = Literal["find", "search --auto-cut", "web"]
 
@@ -241,7 +243,7 @@ class ArticleCounts(_Record):
     """The pages read that were whole articles."""
     short_pages_read: NonNegativeInt
     not_opened: dict[ArticleStage, NonNegativeInt]
-    no_usable_answer: dict[Code, NonNegativeInt]
+    no_usable_answer: dict[ReasonCode, NonNegativeInt]
     """:attr:`ArticleStage.NO_USABLE_ANSWER`'s articles, by reason."""
     read: dict[ArticleStage, ReadCount]
     second_way_of_reading: NonNegativeInt
@@ -290,9 +292,9 @@ class FindLine(_Record):
     """The topic's id."""
     tool: Code
     """The tool's version."""
-    ended: Code
+    ended: EndCode
     """Why the find ended: the walk's own reason, or one it can't say."""
-    outcome: Code | None = None
+    outcome: EndCode | None = None
     """A web job's outcome, as its record has it."""
     articles: ArticleCounts | Literal["not recorded"]
     seconds: Parts[float] | Literal["not recorded"]

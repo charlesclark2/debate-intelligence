@@ -64,6 +64,7 @@ repository. The deploy script pushes the image, and a second apply creates the f
 | [The coach sees students' cuts](#the-coach-sees-students-cuts-v1-e42-t23) | Later, once in dev, **after** the new tub: one plan the PM reads, its apply and its read-back. Prod gets it with the Anthropic key's plan, **before** its tub | `debate-admin` |
 | [The Anthropic key](#the-anthropic-key-v1-e42-t14) | Later, once each in dev and prod: one plan the PM reads, its apply, the spending limits, the key and its check | `debate-admin`, the coach in the Claude Console, then `debate-<env>-tub-deployer` |
 | [What cuts cost](#what-cuts-cost-and-how-many-cards-v1-e42-t29) | Later, in both: the check after the deploys. Prod's apply is in the next row's plan | the coach, `debate-admin` |
+| [Where finds end](#where-finds-end-and-what-they-take-v1-e43-t02) | Later, in both: the web's lines of counts, saved at least every four weeks | `debate-admin` |
 | [How the site is used](#how-the-site-is-used-v1-e42-t30) | Later, once each in dev and prod, **before** the new tub: one plan the PM reads and its apply. Then the check, in dev | `debate-admin`, `debate-dev-tub-accounts` |
 | [The order of the deploys](#the-order-of-the-deploys) | Later, in each environment, every time the tub or the worker is deployed for web cutting | the coach, `debate-<env>-tub-deployer`, `debate-admin` |
 | [Which commit is deployed](#which-commit-the-deployed-worker-is-from), and what it selects with | Before cutting is turned on, every time | `debate-admin` |
@@ -962,6 +963,50 @@ aws logs filter-log-events --profile debate-admin --region us-east-1 --log-group
 ```
 Success looks like one JSON line with `"action":"cut-spending-viewed"`, the coach's id and role, and no figure and no name. Record
 these in [What to record](#what-to-record).
+
+## Where finds end, and what they take (`v1-e43-t02`)
+
+As a job ends, the worker logs one line of counts, `cut job <id>: stages: {…}`: how many articles were found, tried and opened,
+the stage each one ended in, the seconds and dollars of each part, and why the job ended. It holds counts, codes, versions, dates
+and ids from the config, and none of a debater's words. The job's record and the card's files are as they were, so **no tub reads
+it, an older tub works as before, and it needs no Terraform apply.** It reaches the log with the next
+[worker deploy](#a-new-image-later), which keeps [the usual order](#the-order-of-the-deploys), because a new image carries everything
+else on `dev` too.
+
+`find` and `search --auto-cut` add the same line to a file on your Mac, `~/.debate-research/dev/find-stages/<month>.jsonl`, and
+to the report they write.
+
+### Save the web's lines
+
+**At least every four weeks,** because the log keeps its lines for 30 days and then deletes them. This saves the last 29 days in a
+file of today's date. Files that overlap are fine: each job is counted once.
+
+**Operator command** (expected runtime ~1 min; read-only in AWS)
+Where: your Mac, anywhere
+```bash
+mkdir -p "$HOME/.debate-research/dev/find-stages/web"
+SAVED="$HOME/.debate-research/dev/find-stages/web/dev-$(date +%F).json"
+aws logs filter-log-events --profile debate-admin --region us-east-1 --no-cli-pager --log-group-name debate-dev-tub-cut \
+  --start-time $(( ($(date +%s) - 29 * 86400) * 1000 )) --filter-pattern '"stages:"' --output json > "$SAVED" \
+  && echo "saved: $(grep -c 'stages: ' "$SAVED") lines" || echo "STOP: nothing was saved. Sign in, then paste this again"
+```
+Success looks like `saved:` and one line for each cut of the last 29 days. `saved: 0 lines` is right when nobody cut, or when the
+deployed worker is older than `v1-e43-t02`. For prod's cuts, put `debate-prod-tub-cut` in place of `debate-dev-tub-cut`, and `prod-`
+in place of `dev-` in the file's name.
+
+### Add them up
+
+**Operator command** (expected runtime seconds; reads those files alone)
+Where: `$WT`
+```bash
+cd "$WT"
+find "$HOME/.debate-research/dev/find-stages" -type f \( -name '*.jsonl' -o -name '*.json' \) -exec uv run scripts/add_up_finds.py {} +
+```
+Success looks like a page with two columns, `command line` and `web`, that starts with how many finds each has. What it prints has
+no sentence, link, title or name, so it may be sent to the PM. To add up only the finds since a day, put `--since 2027-01-04`
+after `add_up_finds.py`. A line that starts `Could not read` names a file by its place in the list, and the others are added up
+all the same. An older report can be given too: add its path at the end of a command of your own. What it does not hold is
+`not recorded`, never 0.
 
 ## How the site is used (`v1-e42-t30`)
 

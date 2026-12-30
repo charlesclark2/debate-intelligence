@@ -8,6 +8,7 @@ fetch and its cut do. The seconds are virtual time's. That a real find's dollars
 from __future__ import annotations
 
 import asyncio
+import itertools
 import re
 from collections.abc import Callable, Sequence
 from contextlib import nullcontext
@@ -409,12 +410,18 @@ def broken_clock() -> float:
     raise RuntimeError("made up")
 
 
-def clock_that_breaks_later() -> Callable[[], float]:
-    ticks = iter([0.0, 1.0, 2.0])
-    return lambda: next(ticks)
+def clock_that_breaks_once() -> Callable[[], float]:
+    """It is right again long before the find ends, whose figures lack the moment it was not."""
+    ticks = itertools.count()
+
+    def read() -> float:
+        now = next(ticks)
+        return broken_clock() if now == 2 else float(now)
+
+    return read
 
 
-@pytest.mark.parametrize("clock", [broken_clock, clock_that_breaks_later()], ids=["at once", "later"])
+@pytest.mark.parametrize("clock", [broken_clock, clock_that_breaks_once()], ids=["always", "once"])
 def test_a_find_is_the_same_measured_or_not_and_when_the_measuring_fails(clock: Callable[[], float]) -> None:
     """Real cuts, two at once: the same entries, cards, model calls and errors passed through."""
 

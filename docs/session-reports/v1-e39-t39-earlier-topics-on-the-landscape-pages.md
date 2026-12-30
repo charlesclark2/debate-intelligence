@@ -18,12 +18,13 @@ the annual purge or need a new grant. The topics' names can come from a file the
 **Look first at:**
 
 1. **The task needs two more packages**, `debate_core.arguments` and `debate_core.integrations` (question 2).
-2. **Prod may never show de-extinction.** The new copy command refuses reports made before `v1-e32-t69`, and
-   de-extinction's were, unless published again since (question 7).
+2. **De-extinction's last stored report is an early one, and prod has none.** Dev's is the week of 2026-12-01, and the
+   topic ran to 2026-12-21. The copy command refuses that report. One new report in dev would mend both (question 7).
 3. **Any removal that touches a caselist deletes the school views of its earlier topics too**, and only the newest
    is made again (question 6).
 
-The Goal stays `InProgress`. What each bucket holds is not known yet: the listing is the operator's.
+The Goal stays `InProgress`, waiting for the ruling. The operator ran the listing on 2026-12-29: dev holds 7 reports and
+prod none ([what each bucket holds](#what-each-bucket-holds)).
 
 ## The proposal
 
@@ -61,6 +62,8 @@ No record says how long S3 takes to answer the function, so I used two guesses, 
 * **Opening an earlier topic** reads and renders that one report, about 1.3 s for a made-up LD report. It is dropped
   at the next five-minute check, so no old report is held longer than that.
 
+* **Today's real number is small.** Dev holds 7 reports, so a first load would add 5 small reads. Prod holds none.
+
 **Details of the rule**
 
 * **8 KB is enough.** In a made-up header with every notice present and long, the row starts at byte 2,480.
@@ -97,7 +100,8 @@ same way.
 * **This topic** is the topic of the caselist's newest report. So a topic whose dates are over stays there until the
   next topic's first report is published.
 * **A week when two topics overlap** has one report for each caselist, on one topic, and its `Topic` row says which.
-  LD's 2026-12-22 is such a week. If its report is on military AI, de-extinction's last report is an earlier week's.
+  LD's 2026-12-22 is such a week. Its report was written on 2026-12-26, so it is most likely on military AI.
+  De-extinction's last report is then the one of 2026-12-01.
 * **A topic that comes back** is This topic again, and is not also listed as earlier. When it ends again, its last
   report is the new one.
 
@@ -146,11 +150,9 @@ as on today's pages. Neither a removal nor the annual purge deletes that file.
 **An earlier topic's report in prod is found the same way.** The copy sends all eight files byte for byte, so the
 `Topic` row goes with them, and `report.md` goes last. Prod's site has the same grants.
 
-**But prod lists only what was published there.** Its last report on a topic can be an earlier week than dev's, and the
-page gives the date. The copy command also refuses a report without the "What it argues" lines, which `v1-e32-t69`
-added on 2026-12-26. De-extinction's last report was made before that, unless it has been published again since, so the
-command can't bring it to prod as it is.
-Whether prod already has one is for the listing to say.
+**But prod lists only what was published there, and today that is nothing.** The copy command can't bring dev's
+de-extinction report over as it is: that report was written on 2026-12-03, and the command refuses one without the
+"What it argues" lines, which `v1-e32-t69` added on 2026-12-26. Question 7 has the way round it.
 
 ### 7. The words, as drafts for the coach
 
@@ -158,10 +160,10 @@ Whether prod already has one is for the listing to say.
 |---|---|
 | First heading | This topic |
 | Second heading | Earlier topics |
-| A line in either list | LD: De-extinction (hsld26), through 2026-12-15: the report, positions by school |
-| The same line, school view deleted | LD: De-extinction (hsld26), through 2026-12-15: the report. Its positions by school have been deleted. |
-| Top of every page of an earlier topic | This topic has ended. This is the last report on it, through 2026-12-15. |
-| The school view's page, once deleted | **Positions by school are gone.** The positions by school in this report, through 2026-12-15, have been deleted. An older week's are not shown in their place. |
+| A line in either list | LD: De-extinction (hsld26), through 2026-12-01: the report, positions by school |
+| The same line, school view deleted | LD: De-extinction (hsld26), through 2026-12-01: the report. Its positions by school have been deleted. |
+| Top of every page of an earlier topic | This topic has ended. This is the last report on it, through 2026-12-01. |
+| The school view's page, once deleted | **Positions by school are gone.** The positions by school in this report, through 2026-12-01, have been deleted. An older week's are not shown in their place. |
 | A page that is not in that report | That is not in this topic's last report |
 
 With Policy and LD both listed, "Current topics" may read better than "This topic". The list says when a school view is
@@ -192,8 +194,11 @@ deleted because no link would lead to the page that says so.
    report. Its address does not change.
 6. **After a removal, are the school views of earlier topics made again?** I recommend no. The removal's plan names only
    the newest report to publish again, so the older ones stay deleted and the page says so.
-7. **If prod has no de-extinction report, is it brought there?** I recommend no. Prod would keep each topic from military
-   AI on. The other way is to make the old report again in dev with today's build, then copy it.
+7. **Is a de-extinction report of 2026-12-15 made in dev and copied to prod?** I recommend yes, if the coach still wants
+   the topic. Dev's last one is of 2026-12-01, and 2026-12-15 is the last week wholly on it. A report made with today's
+   build has the lines the copy needs, and prod's record says that it holds the weeks to 2026-12-15. It is an operator's
+   step with the existing runbooks, and the build does not wait for it. Without it, dev shows 2026-12-01 and prod shows
+   no de-extinction.
 8. **What is the limit for the first load?** `ac4` points to `v1-e39-t17`, which recorded 494 ms but set no limit in
    seconds. I recommend this: with 60 stored reports and 30 ms a request, the topics add at most 1 second.
 9. **Does the coach approve the words in section 7?** I recommend "Current topics" for the first heading, and the rest
@@ -209,7 +214,7 @@ deleted because no link would lead to the page that says so.
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| ac1: stored snapshots by caselist and environment, the first load measured, an answer to each question, ruled on | NOT RUN | The first load is measured and each question has an answer. The operator's listing and the PM's ruling are open |
+| ac1: stored snapshots by caselist and environment, the first load measured, an answer to each question, ruled on | NOT RUN | The listing is in, the first load is measured and each question has an answer. The PM's ruling is open |
 | ac2: two topics listed by name, today's paths the newest, the earlier topic its last bundle | NOT RUN | After the ruling |
 | ac3: sessions refused on every new route, a purged view said to be gone, the audit record | NOT RUN | After the ruling |
 | ac4: first load and page weights within the limits | NOT RUN | After the ruling. Question 8 asks for the limit |
@@ -253,6 +258,23 @@ This report only.
 
 ### What each bucket holds
 
+**Done.** The operator ran the block below on 2026-12-29:
+
+| Bucket | Caselist | Snapshot | Report written | School view | Files |
+|---|---|---|---|---|---|
+| Dev | hsld26 | 2026-12-01 | 2026-12-03 | Yes | 8 |
+| Dev | hsld26 | 2026-12-22 | 2026-12-26 | Yes | 8 |
+| Dev | hspolicy26 | 2026-10-20 | 2026-10-27 | Yes | 7 |
+| Dev | hspolicy26 | 2026-10-27 | 2026-10-31 | Yes | 7 |
+| Dev | hspolicy26 | 2026-11-03 | 2026-11-06 | Yes | 8 |
+| Dev | hspolicy26 | 2026-11-10 | 2026-11-12 | Yes | 8 |
+| Dev | hspolicy26 | 2026-12-15 | 2026-12-17 | Yes | 8 |
+| Prod | none | | | | |
+
+No other key is under the prefix in either. The 7-file weeks are from before `school_rounds.csv` was added, and the
+pages don't read that file. **Weeks are missing:** hsld26 has none of 2026-12-08 or 2026-12-15, and hspolicy26 none
+from 2026-11-17 to 2026-12-08. The listing doesn't say why.
+
 It lists the stored snapshots in dev and then prod, by caselist, and changes nothing. It prints dates, counts and
 whether each week has its report and school view: no school, team or account number. A bucket that can't be read gives a
 `STOP` line and the other is still read. I ran it here under zsh with a made-up `aws` command, not against a bucket.
@@ -295,7 +317,8 @@ Success looks like `== dev` and `== prod`, each with a line for every caselist, 
 last line that begins `caselists:`. `caselists: 0` in prod means that no landscape report is stored there. Send the PM
 all the lines.
 
-The listing can't say which topic a week is on, because only the report itself does. The build does not need to know.
+The listing can't say which topic a week is on, because only the report itself does. That 2026-12-01 is on de-extinction
+comes from the record in `v1-e40-t19`'s report, and that 2026-12-22 is on military AI is inferred from its date.
 
 ## Follow-up work
 

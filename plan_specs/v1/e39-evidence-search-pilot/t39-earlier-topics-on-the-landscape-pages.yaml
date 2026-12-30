@@ -92,7 +92,7 @@ spec:
         In dev, a signed-in coach opens an earlier topic's last report after the operator's
         deploy (operator).
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

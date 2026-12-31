@@ -10,20 +10,112 @@
 
 ## Summary
 
-**This is a proposal. No code was written and no model was called.** The PM rules on the [questions](#questions-for-the-pm) first.
+**Part A is built. Part B, the Bedrock prices, is stopped by the PM's own rule and needs [one ruling](#question-7-for-the-pm).**
 
-**Recommendation: build only a small version of [part 3](#3-counting-cached-tokens-on-its-own), then close the task.** Caching works,
-but it would save too little:
+* **A, count and warn: done.** Bedrock's router now counts cached tokens as input, and both routers warn once for each model.
+* **B, the prices: nothing changed.** The PM's figures match AWS's price list, all twelve of them. But a check compares committed reports with
+  today's prices, and the ruling says to stop there. With the new prices, a committed report that reproduces today no longer does.
+* **How many:** 33 of the 60 card span reports listed as reproducing used Sonnet 4.6 on Bedrock, the one `config/promoted.yaml` names among
+  them. I replayed one of the 33 both ways. The other 32 are inferred.
+* **Recommended:** leave dollars out of that comparison. Token counts stay in it, so a changed call still shows.
 
-* **The last ten recordings cost $13.72. Caching would have saved at most $1.42** (counted).
-* **Everything recorded so far, 53 recordings in 26 days, cost $83.99. The most it could have saved is $5.81** (counted).
-* **The next two months: about $1.70** (estimated), or about $4.40 if the task on hold also runs. Both are under the $5 line.
-* **No provider caches our calls unasked today,** by their documentation and by our own saved calls. So part 3 is a guard against a
-  later change. It fixes no loss happening now.
+The new figures for ADR-0021 and the tests are worked out [below](#part-b-ready-but-not-applied), so B is short once ruled.
 
-**Look first at** [what the spec has wrong](#deviations-from-the-spec), and at question 6: our Bedrock price for Sonnet 4.6 may be 10% too low.
+The [proposal](#proposal) stands as it was at `977355b`. In it, "counted" means added up from saved calls or committed reports, and
+"estimated" means worked out from an average or an assumption.
 
-"Counted" means added up from saved calls or committed reports. "Estimated" means worked out from an average or an assumption.
+## PM rulings, 2026-12-31
+
+On the proposal at `977355b`, answering its [six questions](#questions-for-the-pm):
+
+> 1. Yes: only 3A, count and warn.
+> 2. Yes, a warning is enough for an unasked write priced low.
+> 3. Yes: caching reopens when approved recordings for the next two months would save over $5 between them.
+> 4. No article-first prompt, and no task for it.
+> 5. Yes, if it is ever ruled in: Claude only, five minutes, card.select first.
+> 6. Answered, and it joins this build. The operator reads nothing.
+
+**A, count and warn.** Bedrock's router counts cache reads and writes as input. A missing field counts as 0, and a missing `inputTokens` stays
+None. Both routers warn once for each model in a process, naming the model and the counts and no word of the request. The Claude router's
+comment is corrected. The usage line's fields and the price file's format do not change.
+
+**B, the Bedrock prices.** Our routes use `us.` profiles, which AWS charges at its regional price, 10% above the global one. The five Claude
+entries on Bedrock take that price, and ADR-0021's four lengths are worked out again. Every dollar limit stays, and so do the 16,384 answer
+tokens. "No committed recording or eval report is rewritten. If a check compares one with today's prices, stop and tell the PM."
+
+## Why part B stopped
+
+`scripts/run_card_span_eval.py --as-recorded` replays a committed report from its saved answers and exits 2 unless every figure matches. It
+leaves out only the report's `run` block. Each row and the totals hold `cost_usd`, which the replay works out from today's price file.
+
+I replayed one report offline three times, with no model call. It is sample 1 of prod's state on golden set 3 (`v1-e09-t39`), and the new
+prices were in a copy outside the checkout:
+
+| Prices | Comparison | Result |
+|---|---|---|
+| Today's | As it is | Reproduces, exit 0 |
+| The new ones | As it is | **Does not reproduce, exit 2** |
+| The new ones | Dollars left out, patched in memory only | Reproduces, exit 0 |
+
+So dollars are the only difference. **No test in CI would show this:** the pin there reads each report's settings and replays nothing. The
+operator would meet it at the next replay. A recording replayed on the Mac after the price change goes through the same comparison. So do the
+six kritik reports that used Sonnet 4.6, which are not in the 33.
+
+### Question 7 for the PM
+
+**How should a replay treat dollars, once prices change?**
+
+* **A, recommended: leave `cost_usd` out of the comparison.** Every other figure stays in, input and output tokens for each card included. It
+  is one change in `tests/evals/card_spans/report.py`, one test, and a sentence in `docs/data/card-span-committed-reports.md`. No report is
+  rewritten. A replay prints today's cost, and the committed report keeps the cost of its day.
+* **B: give a replay the prices of the report's day.** The dollars still match, but the old prices must be kept somewhere, and every price
+  change adds a set.
+* **C: list those reports as records that no longer reproduce.** No code beyond the pin, but it takes away the check on the promoted report.
+
+## Part B, ready but not applied
+
+**The price list.** I read AWS's [public list for us-east-1][pl] on 2026-12-31, with no sign-in. It was published on 2026-12-22. All twelve
+figures match the PM's, and each is 10% above the global one. The list doesn't say how long a long prompt is.
+[AWS's page for Haiku 5.5][hk] does: over 100,000 tokens, as on Claude's own page.
+
+**Bedrock costs in our log are about 10% low** on Claude models, up to the build that takes the new prices. Past lines are not rewritten.
+
+**ADR-0021's four lengths,** by `v1-e42-t25`'s method, run through `RoutePricing` at both sets of prices:
+
+| Ordinary English | In the ADR | New |
+|---|---|---|
+| First call, from a link | 463 KB | about 398 KB |
+| First call, from a sentence | 417 KB | about 352 KB |
+| A selection with its repair, from a link | 243 KB | about 206 KB |
+| A selection with its repair, from a sentence | 217 KB | about 180 KB |
+
+* **Check on the method:** at today's prices it gives 463, 417, 244 and 218 KB.
+* **The search counts at $0.0535,** not $0.0486. It is all Haiku 4.5, so it rises by the same 10%.
+* **The ADR's table of how far a cut could pass $0.75 still holds.** The most is now $0.84, not $0.90, because the longest article let through
+  is shorter. So the $11 kept for it is still enough.
+* **All 40 golden cards still fit** with every call repaired. The highest need goes from $0.623 to $0.685, or $0.746 with `card.mark_again`.
+* **The article of about 204,000 characters** no longer fits its repair from a sentence ($0.787). From a link it does ($0.733).
+* **Not worked out:** how many of `v1-e42-t25`'s 43 real articles stop fitting.
+
+**The tests' new figures,** each worked out by hand from the price:
+
+| Test | Today | New |
+|---|---|---|
+| Card call pricing: longest golden card, its repair, the 204,000-character article | $0.469, $0.608, $0.535 | $0.516, $0.669, $0.589 |
+| The same article repaired | $0.715, fits | $0.787, refused |
+| New case: a first request of 180,000 bytes, repaired | none | $0.749, fits |
+| Cut worker: one card call; the reading | $0.0045; $0.0015 | $0.00495; $0.00165 |
+| Cut worker: a call of 500,000 tokens | $1.5015 | $1.65165 |
+| Cut worker, "the next call fits" | 150,000 tokens | 130,000, since after 150,000 the next no longer fits |
+| `test_real_needs.py`, an answer that costs $1.00 | 333,333 tokens | 303,030, with every cap as it is |
+| `test_record_changed_cites.py` | $0.0050 | $0.0055 |
+| `test_budget.py`, Haiku 5.5's ceiling | $0.0010263 | $0.00564465, at the long-prompt price |
+
+**Current documents to correct with it:** `bedrock-access.md` (what the first calls cost), `claude-api-provider.md` (which entries have a
+long-prompt price) and `cite-accuracy.md` (Haiku 4.5's price).
+
+[pl]: https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrockFoundationModels/current/us-east-1/index.json
+[hk]: https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-anthropic-claude-haiku-5-5.html
 
 ## Proposal
 
@@ -271,42 +363,66 @@ No other worktree on this Mac changes any of these files today. `v1-e09-t26` is 
 
 | Node | Status | Notes |
 |---|---|---|
-| `card-calls-can-use-the-prompt-cache` | Not started | Waits for the ruling |
+| `card-calls-can-use-the-prompt-cache` | In part | A is built. B waits for question 7 |
 
 ## Acceptance criteria
 
+The spec is not narrowed yet, so these are its first criteria. They will be reworded with B, once question 7 settles what B includes.
+
 | Criterion | Status | Evidence |
 |---|---|---|
-| ac1, the proposal, and the PM's ruling before any code | NOT RUN, in part | The proposal is above. The ruling is open |
-| ac2, cached tokens priced and counted everywhere | NOT RUN | No code before the ruling |
-| ac3, the same text with caching on or off, off by default, refused by the worker | NOT RUN | The same |
-| ac4, an uncached call writes today's line; the installed build comes first | NOT RUN | The same |
-| ac5, the recording that proves it | NOT RUN | The same, and it is the operator's |
-| Node: Prompt caching checks pass | NOT RUN | No code, so there is nothing new to test |
+| ac1, the proposal, and the PM's ruling before any code | PASS | The proposal is at `977355b`. The [rulings](#pm-rulings-2026-12-31) came before the first code commit, `6643cb6` |
+| ac2, cached tokens priced and counted everywhere | NOT RUN | Narrowed by ruling 1 to part A, which is built and tested |
+| ac3, the same text with caching on or off, off by default, refused by the worker | NOT RUN | Ruled out: nothing caches |
+| ac4, an uncached call writes today's line; the installed build comes first | NOT RUN | The line's fields did not change, so there is nothing to order |
+| ac5, the recording that proves it | NOT RUN | Ruled out: no recording |
+| Node: Prompt caching checks pass | In part | Part A's tests pass. The node's own command was not run by itself |
+
+**Part A's tests failed first.** Before the code, the three counting cases and Claude's warning failed because nothing was counted or said.
+Bedrock's warning test first failed on a mistake in its own setup. I fixed that, and it then failed for the right reason with the warning
+taken out. After that, six planted breaks were each caught:
+
+| Break | Caught by |
+|---|---|
+| Never warns; warns every time | Both warning tests |
+| Warns once for all models | Bedrock's warning test |
+| Warns when the counts are zero | "Nothing reported", after a fix: it passed at first, because an earlier test had used up that model's warning |
+| Bedrock leaves the cached tokens out | The three counting cases |
+| A missing `inputTokens` becomes the cached count | "No input count" |
 
 ### Closing checks
 
 | Check | Result |
 |---|---|
-| Affected set, once: `hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` | 1,610 passed in 181 seconds. Two sentences of this report changed after it |
+| Affected set, once: `hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` | 6,322 passed in 537 seconds, then 12 slow tests passed in 20. Only this report changed after it |
+| `ruff format`, `ruff check`, `pyright` (whole project), `lint-imports`, `check_thin_handlers.py` | All pass |
 | `validate_specs.py`, `check_links.py`, `check_command_blocks.py --base origin/dev` | All pass, on the final text |
-| `ruff`, `pyright`, `lint-imports` | Not run: no code changed |
 
-Left to the pull request's CI: `tests/smoke` and the CLI's `bucket_mode` tests.
+Left to the pull request's CI: 43 test files with 524 tests, in `tests/smoke` and the CLI's `bucket_mode` folder. No file in either changed.
 
 ## Files changed
 
-This report only.
+| File | What |
+|---|---|
+| `packages/debate_core/src/debate_core/integrations/models/cached_tokens.py` | New: adds up the cached tokens and warns once for each model |
+| `packages/debate_core/src/debate_core/integrations/bedrock/router.py` | Counts them as input |
+| `packages/debate_core/src/debate_core/integrations/claude_platform/router.py` | Uses the same count, and its comment is right about writes |
+| The two routers' `test_router.py` | The tests below |
+| This report | |
 
 ## Tests added and removed
 
 | Tests added | Tests removed | Seconds added |
 |---|---|---|
-| 0 | 0 | 0 |
+| 5 (8 cases) | 0 | About 2 |
+
+The PM asked for about three. The two extra are Claude's warning, and a response with no `inputTokens`.
 
 ## Deviations from the spec
 
-Nothing was built. These statements in the spec are wrong or out of date. I did not edit it:
+**Part B is not built,** by the PM's stop rule ([why](#why-part-b-stopped)).
+
+These statements in the spec are wrong or out of date. The PM allowed me to correct them. I will do it when I narrow the spec with B:
 
 1. **"In dev a select's repair goes to another model."** Not since `v1-e09-t16`: a repair goes to the model of the call it repairs.
 2. **card.markup's prompt is identical "in v1-e09-t26's arms".** It is not. Each sample marked up its own cut, and all 180 prompts differ.
@@ -328,11 +444,12 @@ Nothing was built. These statements in the spec are wrong or out of date. I did 
 
 ## Operator follow-ups
 
-None until the ruling. Question 6 would be one page to read.
+* **None yet.** Part A changes no figure we log today, so it needs no deploy of its own.
+* **After B merges:** the cut worker needs a deploy, and the coach's Mac a new dev build, before either uses the new prices.
 
 ## Follow-up work
 
-* **Sonnet 4.6's Bedrock price** (question 6), for `v1-e05`.
+* **Part B,** in this task, once question 7 is ruled.
 
 ## PM review
 

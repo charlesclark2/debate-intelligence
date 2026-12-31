@@ -343,11 +343,14 @@ def test_a_stop_while_a_download_thread_starts_waits_for_that_thread(
     assert signal.getsignal(sent) == before
 
 
-@pytest.mark.parametrize("when", ["upload, before its loop starts", "save, after its loop has ended"])
+@pytest.mark.parametrize(
+    "when",
+    ["upload, before its loop starts", "upload, after its loop has ended", "save, after its loop has ended"],
+)
 def test_a_stop_outside_the_loop_deletes_the_saved_copy(
     world: World, monkeypatch: pytest.MonkeyPatch, when: str
 ) -> None:
-    """Prod's lock is being asked about, or a finished save is deleting the directory it worked in."""
+    """Prod's lock is being asked about, or a finished step is deleting the directory it worked in."""
     copying = TwoBuckets(world)
     assert world.run(*copying.save("--execute"))["exit_code"] == ExitCode.OK
     saved = copying.left_beside()
@@ -363,16 +366,17 @@ def test_a_stop_outside_the_loop_deletes_the_saved_copy(
             told()
         delete(directory)
 
-    if when.startswith("save"):
-        arguments = copying.save("--execute")
-        monkeypatch.setattr(landscape_copy, "_delete", told_while_deleting)
-    else:
-        arguments = copying.upload("--execute", "--confirm-prod")
+    save = when.startswith("save")
+    arguments = copying.save("--execute") if save else copying.upload("--execute", "--confirm-prod")
+    if "before" in when:
         monkeypatch.setattr(BucketWriteGuard, "refuse_a_seeded_bucket", staticmethod(told))
+    else:
+        monkeypatch.setattr(landscape_copy, "_delete", told_while_deleting)
 
     ran = world.run(*arguments)
 
     assert saved_then == [saved], "the saved copy was there when the signal came"
     assert copying.left_beside() == []
     assert (ran["exit_code"], ran["error"]["code"]) == (ExitCode.DOMAIN_FAILURE, "RUN_TERMINATED")
-    assert copying.files(PROD_BUCKET) == {}
+    finished_upload = when == "upload, after its loop has ended"
+    assert copying.files(PROD_BUCKET) == (copying.files(BUCKET) if finished_upload else {})

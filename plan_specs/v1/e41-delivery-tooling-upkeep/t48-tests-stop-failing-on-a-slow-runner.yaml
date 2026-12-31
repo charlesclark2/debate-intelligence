@@ -1,0 +1,97 @@
+# TASK v1-e41-t48-tests-stop-failing-on-a-slow-runner - Tests stop failing because the machine is slow
+# Epic: E41 — Delivery Tooling Upkeep | Release: v1.8 (Weekly caselist run in the cloud) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e41-t48-tests-stop-failing-on-a-slow-runner
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.8
+    debate/epic: v1-e41-delivery-tooling-upkeep
+  annotations:
+    debate/title: "Tests stop failing because the machine is slow"
+spec:
+  # Filed by the PM, 2026-12-31, from the ruling on v1-e41-t23's proposal.
+  description: >-
+    **Why.** Some tests fail when the machine is slow and nothing is wrong. Each one can stop a
+    pull request that has no fault.
+    **The first two.** In `test_author_notes.py`, `test_no_page_stalls_the_reading` for 10,000
+    bios may take 5 seconds and has taken 4.0. In `test_author_sources.py`,
+    `test_a_byline_in_capitals_or_a_crowd_of_authors_does_not_stall_a_cite` may take 20 seconds
+    and has taken up to 12.5. After them come the tests in the second table of section 6 of
+    v1-e41-t23's report.
+    **How.** A count of the work done, or a clock that belongs to the test, is better than a
+    longer limit. Where a limit on real time stays, it is about five times the slowest time seen
+    on CI. No test loses what it proves: each changed test is shown to fail when the fault it
+    guards against is put back.
+    **What it leaves alone.** `test_an_interrupted_step_leaves_no_local_copy` is not one of
+    them. Its failures were a real fault, which v1-e32-t73 mends.
+    **When.** After v1-e41-t23 is closed. No proposal is needed. It never runs beside a task
+    that changes the same test files, such as v1-e09-t99, t100, t102, t103 or t105.
+  priority: 3
+  constraints:
+    packages:
+      - packages/debate_core/tests
+      - packages/debate_cli/tests
+      - packages/debate_api/tests
+      - packages/debate_workers/tests
+      - tests/scripts
+    forbidden:
+      - "A test deleted, skipped, marked slow or retried to get it green"
+      - "Product code changed"
+      - "The landscape copy's test changed"
+  context:
+    - kind: TaskRef
+      name: v1-e41-t23-the-remove-smoke-file-no-longer-decides-the-slowest-part
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The two named tests no longer depend on how fast the machine is, or their limit is about
+        five times the slowest time seen on CI.
+    - id: ac2
+      description: >-
+        Each test in the second table of section 6 of v1-e41-t23's report is changed the same
+        way, or the report says why it stays.
+    - id: ac3
+      description: >-
+        Each changed test fails when the fault it guards against is put back, and the report
+        shows it for each.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e41-t48-tests-stop-failing-on-a-slow-runner-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.8
+    debate/epic: v1-e41-delivery-tooling-upkeep
+spec:
+  description: >-
+    Tests that hold real time to a tight limit count work or use a clock of their own, so a slow
+    machine no longer fails them.
+  goalRef:
+    name: v1-e41-t48-tests-stop-failing-on-a-slow-runner
+  graph:
+    nodes:
+      - id: slow-machines-pass
+        kind: Task
+        name: Slow machines pass
+        description: >-
+          Tests that hold real time to a tight limit count work or use a clock of their own, so
+          a slow machine no longer fails them.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Slow machines pass checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, -k, author_notes or author_sources]
+status:
+  phase: Pending

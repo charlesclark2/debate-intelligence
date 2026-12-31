@@ -21,8 +21,12 @@ spec:
     only judgment of that is the cutting model's own grade of its answer, and no test holds a
     wrong pair.
     **The set.** About 60 pairs of a claim and a cut, each labelled supports, partly supports or
-    does not support, at least 15 of each, across LD, PF and Policy. They come from saved dev
+    does not support, at least 15 of each, across LD and Policy. They come from saved dev
     answers. No held-out card is used.
+    (PM's rulings on the proposal, 2026-12-30.) PF is out, because the team has no PF debaters.
+    The claims are needs and written claims, so the set doesn't show how a reader does on the
+    longer tags a model writes. v1-e43-t08's real cards show that. The build starts once
+    v1-e43-t01 is on dev and shares its page, private folder and private-words check.
     **The wrong pairs have to be close ones.** A tag swapped from another subject is easy to
     catch, and a set of those would flatter any checker. So at least half of the pairs that do
     not support are near misses: a cut from the same article that argues something else, one
@@ -31,8 +35,10 @@ spec:
     **The coach's rule holds.** A source's "may" with a tag's "will" is not a fault, and no pair
     is labelled as failing for it.
     **First, today's score.** The model's own grade of direct, partial or tangential is scored
-    on the set with no new call where a saved answer has one. That is the number a checker has
-    to beat.
+    on the set with no new call where a saved answer has one: the natural pairs. One paid test,
+    at most $2.00, gives the near and far figures, with prod's version asked once. The bar for a
+    reader stays v1-e43-t08's rule. How a reader compares with this grade is reported, with its
+    counts, and is no second bar.
     **Beside it,** v1-e09-t70 left a small paid test for later: how often an article that does
     not support the need is called tangential. The proposal says whether this set answers it.
     **The coach's time** is about an hour, to check the labels. The coach sees each pair without
@@ -63,12 +69,13 @@ spec:
         before any code.
     - id: ac2
       description: >-
-        Each label has at least 15 pairs, at least half of the failing ones are near misses, all
-        three events are there, and the coach has labelled every pair (coach).
+        Each label has at least 15 pairs, at least half of the failing ones are near misses, LD
+        and Policy are both there, and the coach has labelled every pair (coach).
     - id: ac3
       description: >-
-        The model's own grade is scored on the set and recorded in docs/data, near and far pairs
-        apart, and the score comes out the same twice.
+        The saved grades are scored on the natural pairs, the paid test gives the near and far
+        figures, both are recorded in docs/data, and the score comes out the same twice
+        (operator records).
     - id: ac4
       description: >-
         No claim, cut, title or link is in the repository, by test.

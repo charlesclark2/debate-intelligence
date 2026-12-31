@@ -1865,7 +1865,8 @@ The same in dev and in prod (the PM's ruling of 2026-12-27). Do one environment 
 
 **Why cutting is off first.** Neither function can safely go first while students are cutting. An old tub may not be able
 to read the record a new worker writes, and an old worker refuses a card type that a new tub offers. With cutting off, no
-job is made between the two.
+job is made between the two. A tub older than `v1-e09-t52` can't read a card with a dated role, such as "(as of 2018)", from
+a worker that holds it.
 
 **Where a Terraform apply goes.** An apply that adds something goes before the tub. One that takes something away goes after it.
 Before the tub means after step 1 and before step 2, and a key, such as one for a route to another model, is stored there too.
@@ -2138,7 +2139,7 @@ Where: `$WT`, the terminal of step 1
 cd "$WT"
 uv run debate-research tub users remove debater.example --env dev
 ```
-Success looks like `Removed debater.example. Its cuts are deleted. Any open session ends within five minutes.` Load *What debaters
+Success looks like `Removed debater.example. Its cuts, counts and requests are deleted. Any open session ends within five minutes.` Load *What debaters
 cut* once more: `debater.example` is gone from it.
 
 ## A new image, later

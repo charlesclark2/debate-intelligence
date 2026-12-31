@@ -37,8 +37,9 @@ spec:
     a catalog entry or an abstract. So "opened in full" counts whole articles only, and pages
     with a short text are counted apart. v1-e43-t13 changes which articles a find goes on to, and
     the counts name an article past the 20th as such.
-    **Then one run.** The operator runs the test sentences once in dev, for at most $2, and the
-    figures go to docs/data as the baseline.
+    **Then one run.** The operator runs the test sentences once in dev, for at most $3, and the
+    figures go to docs/data as the baseline. (The coach raised it from $2 on 2026-12-30, so that
+    the run likely finishes all 20 sentences. The proposal estimates $2.10 to $2.30.)
     **Order.** It changes the automatic cut's code, so it starts after v1-e09-t70 and v1-e09-t73
     are on dev.
   priority: 1

@@ -21,6 +21,8 @@ spec:
     is a common word (an `AT` on the `AT:` bullet) is a false hit every week. Pass over every
     scan kind on an exact fixed line, still by whole-line equality, and count what is passed
     over by kind in `scan.exempted`. Every line that carries a value is scanned as today.
+    (PM note, 2026-12-30.) Never built beside v1-e32-t70, which changes the same report and scan.
+    v1-e32-t70 goes first.
   priority: 3
   constraints:
     packages: [debate_core.arguments, debate_core.application, debate_cli, packages/debate_core/tests, packages/debate_cli/tests]

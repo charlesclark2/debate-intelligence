@@ -1,0 +1,106 @@
+# TASK v1-e09-t105-a-person-a-pdf-mentions-is-not-its-author - A person a PDF mentions is not its author
+# Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e09-t105-a-person-a-pdf-mentions-is-not-its-author
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+  annotations:
+    debate/title: "A person a PDF mentions is not its author"
+spec:
+  # Filed by the PM, 2026-12-31, from the review of v1-e09-t101.
+  description: >-
+    **Why.** In one stored dev source the cite names the wrong person, unverified. A sentence
+    broken across two lines leaves a first-page line that starts with "by" and a name, and the
+    reader that takes a PDF's author from such a line (`read_cover` in
+    `retrieval/report_cover.py`, through `people_after_by`) takes it for a byline. The true
+    author stands in the credit line at the PDF's end, with a title before the name that nothing
+    reads. A title only helps once the name is right, so the two belong together.
+    **What changes.** (1) A line that carries on the sentence above it and speaks of somebody
+    the article mentions is not a byline. v1-e09-t101 has that rule for credentials
+    (`_goes_on_with_by` in `author_notes.py`), and this is the same rule, not a second one. (2)
+    A title before the author's name in the credit line at a PDF's end is read as that author's
+    post.
+    **When.** After v1-e09-t102. It never runs beside v1-e09-t79, t80, t89, t90, t96, t97, t98,
+    t99, t100, t102 or t103, which change the same cite reader. If a cite.choose request
+    changes, the session lists the card's id and stops for the PM.
+  priority: 3
+  constraints:
+    packages:
+      - debate_core.retrieval
+      - debate_core.application
+      - debate_core.testing
+      - packages/debate_core/tests
+      - tests/evals
+      - docs/data
+    forbidden:
+      - "A credential no page states, or another person's"
+      - "A stored page or PDF of a real author copied into a test"
+      - "A new prompt version, or a recording of any card"
+      - "A title, a link or a word of a stored article in the repository"
+      - "A golden snapshot remade"
+      - "A live model call or a live request by a session or a test"
+  context:
+    - kind: TaskRef
+      name: v1-e09-t102-credentials-printed-in-papers-and-pdfs-are-read
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        A first-page line that starts with "by" and carries on the sentence above gives no
+        author, by tests shown failing first on made-up PDFs, and the rule is the one the
+        credentials use.
+    - id: ac2
+      description: >-
+        True bylines stay: the stored dev PDFs and the 43 eval cards are compared before and
+        after, each change is read by hand and listed by id, and none loses its right author.
+    - id: ac3
+      description: >-
+        A title before the author's name in the closing credit line gives that author the post,
+        and one before another person's name gives the author nothing, by tests shown failing
+        first.
+    - id: ac4
+      description: >-
+        The report lists by id each card whose cite.choose request changes, or says that there
+        is none. Nothing is recorded in this task.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e09-t105-a-person-a-pdf-mentions-is-not-its-author-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+spec:
+  description: >-
+    The first-page reader doesn't take a mentioned person for the author, and a title in a PDF's
+    closing credit line is read as that author's post.
+  goalRef:
+    name: v1-e09-t105-a-person-a-pdf-mentions-is-not-its-author
+  graph:
+    nodes:
+      - id: mentioned-person-not-author
+        kind: Task
+        name: Mentioned people are not authors
+        description: >-
+          The first-page reader doesn't take a mentioned person for the author, and a title in a
+          PDF's closing credit line is read as that author's post.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Mentioned people are not authors checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, -k, report_cover or author_notes or byline]
+status:
+  phase: Pending

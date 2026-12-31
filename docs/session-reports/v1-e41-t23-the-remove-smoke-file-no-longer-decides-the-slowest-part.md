@@ -380,9 +380,14 @@ The PM accepted three tasks on 2026-12-31. This session filed and started none o
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-31
 
-**Notes:**
+**Notes:** Accepted as complete. Nothing is built, as ruled on 2026-12-31.
+
+- **Read:** the changes since the proposal at 5dee6cf. ac1 has the ruling's words exactly, the Goal and the Plan are Succeeded, and nothing else in the spec changed.
+- **Section 6:** its first row now says that the test is right and the fault is in `landscape copy`, with the cause.
+- **Rulings 4 and 5:** the session read them rightly. The follow-ups are three tasks, already filed: v1-e32-t73 for the fault in `landscape copy`, v1-e41-t47 for the number of parts with the whole-suite proof's spread file, and v1-e41-t48 for the tests with too little real time.
+- **Tests:** none, because no code changed. CI must be green before the merge.

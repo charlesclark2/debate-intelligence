@@ -30,7 +30,7 @@ textarea { width: 100%; }
 
 .article-facts dd { margin: 0; overflow-wrap: anywhere; }
 
-/* What to check before the card is used. A finished cut can show four of these, one above the other. */
+/* What to check before the card is used. A finished cut can show several of these, one above the other. */
 .cut-warning { margin: 0.75rem 0; padding: 0.75rem 1rem; border: 1px solid var(--label-edge); border-radius: 8px; background: var(--label-tint); }
 
 .cut-warning p { margin: 0.5rem 0 0; }

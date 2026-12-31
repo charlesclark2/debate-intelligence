@@ -464,6 +464,29 @@ def test_a_cut_page_names_the_parts_of_the_cite_to_check_and_the_copy_does_not(c
     assert "data-tub-cite-check" not in whole and "could not confirm" not in whole
 
 
+def test_a_cut_page_says_no_credentials_were_found_and_the_card_is_given_without_saying_so(
+    cutting: OpenCutting,
+) -> None:
+    """`v1-e42-t10`. The copy and the Word file are given, and neither has the line."""
+    bare = verified(
+        citation=build_citation(authors=("Mara Quell",)).evolve(author_credentials=CitationField[str]())
+    )
+    path = finished(cutting, bare)
+
+    page = markup(cutting, path)
+
+    said = (
+        "This site found no credentials for the author. Look for them in the article, or look the author up."
+    )
+    assert said in words(page)
+    assert page.index("card-cite-line") < page.index("data-tub-no-credentials") < page.index("data-tub-copy=")
+    copied, file = (cutting.world.browser.get(path + more) for more in ("/copy", "/card.docx"))
+    assert (copied.status_code, file.status_code, file.content) == (200, 200, WORD_FILE)
+    assert "Mara Quell" in copied.text and "credentials" not in copied.text
+    whole = markup(cutting, finished(OpenCutting(cutting.world)))
+    assert "data-tub-no-credentials" not in whole and "found no credentials" not in whole
+
+
 def test_a_cut_page_says_so_where_the_article_named_no_author_or_date(cutting: OpenCutting) -> None:
     from debate_core.domain import Citation
 

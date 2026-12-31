@@ -65,6 +65,7 @@ from debate_core.domain import (
     AccessStatus,
     Card,
     CitationField,
+    DatedCredential,
     SearchStatus,
     SpanStyle,
     VerificationStatus,
@@ -200,7 +201,9 @@ class CredentialsNobodyConfirmed:
         credentials = CitationField[str](
             value="professor of stone", source=CitationFieldSource.MODEL, raw="professor of stone"
         )
-        cite = result.card.citation.evolve(author_credentials=credentials)
+        names = result.card.citation.authors.value or ()
+        dated = tuple(DatedCredential(credentials="professor of stone", author=name) for name in names)
+        cite = result.card.citation.evolve(author_credentials=credentials, credentials_dated=dated)
         return replace(result, card=result.card.evolve(citation=cite))
 
 
@@ -513,6 +516,19 @@ async def test_a_cut_job_whose_card_lacks_only_parts_of_its_cite_gives_it_with_t
     shown = [p.text for p in docx.Document(BytesIO(stage.results.documents[JOB_ID])).paragraphs]
     assert shown[:2] == [card.tag, expected], "no banner, and no mark but the cite's own"
     assert "".join(shown[2:]).replace("\n", "") == card.evidence_text.replace("\n", "")
+
+
+async def test_a_cut_job_keeps_no_name_of_a_withheld_author_beside_their_credentials() -> None:
+    """In the stored card and every part of the Word file, its hidden data included (`v1-e42-t10`)."""
+    stage = Stage(unconfirmed=[("authors",)], credentials_unconfirmed=True)
+
+    assert (await stage.run()).cite_gaps == ("authors",)
+
+    with zipfile.ZipFile(BytesIO(stage.results.documents[JOB_ID])) as parts:
+        file = "".join(parts.read(name).decode() for name in parts.namelist())
+    written = {"stored card": stage.results.manifests[JOB_ID].decode(), "Word file": file}
+    named = ("Dana Whitfield", "professor of stone")
+    assert [(where, name) for where, text in written.items() for name in named if name in text] == []
 
 
 async def test_a_cut_job_from_a_link_reads_no_sentence_and_searches_nothing() -> None:

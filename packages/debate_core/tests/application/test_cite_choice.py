@@ -764,6 +764,55 @@ def test_a_promoted_version_no_prompt_file_has_is_refused_naming_the_pin(
         cite_chooser(StructuredOutputGuard(ScriptedModelRouter([]), prompts))
 
 
+FELLOW: Final = "senior fellow at the Tidewater Institute"
+
+
+@pytest.mark.parametrize(
+    ("own", "named", "region"),
+    [
+        pytest.param(
+            ("Mara Quell", "Tobin Asher"),
+            ("Mara Quell",),
+            CiteRegion(RegionKind.BYLINE, f"Mara Quell, Tobin Asher, {FELLOW}"),
+            id="a role beside a co-author the answer leaves out",
+        ),
+        pytest.param(
+            ("Jane Quell", "John Quell"),
+            ("J. Quell",),
+            CiteRegion(RegionKind.BIO, f"J. Quell is a {FELLOW}.", about="J. Quell"),
+            id="a name two of the authors could have",
+        ),
+        pytest.param(
+            ("J. Quell",),
+            ("Jane Quell", "John Quell"),
+            CiteRegion(RegionKind.BIO, f"Jane Quell and John Quell. Jane Quell is a {FELLOW}."),
+            id="two people one of the authors could be",
+        ),
+    ],
+)
+def test_credentials_that_may_be_somebody_elses_are_not_taken_alone(
+    own: tuple[str, ...], named: tuple[str, ...], region: CiteRegion, prompts: PromptRegistry
+) -> None:
+    """v1-e42-t10. Each answer passes when its own choice of author is taken with it."""
+    candidates = CitationCandidates(authors=(Harvested(own, META, ", ".join(own)),))
+    cite = derived(candidates)
+    answer = {
+        "author_names": [{"region": 1, "name": name} for name in named],
+        "quals": [{"author": 1, "quals": FELLOW, "regions": [1]}],
+    }
+
+    def asked(*, credentials_only: bool) -> Citation:
+        choosing, _ = chooser(prompts, answer)
+        offer = cite_offer(cite, candidates, (region,))
+        outcome = asyncio.run(choosing.choose(cite, offer, url=URL, credentials_only=credentials_only))
+        assert outcome.warning is None
+        return outcome.citation
+
+    assert cite.authors.verified
+    assert asked(credentials_only=False).author_credentials.is_present
+    assert asked(credentials_only=True) == cite
+
+
 def test_a_chooser_with_no_model_keeps_the_cite_and_says_so() -> None:
     outcome = choose(CiteChooser(guard=None))
 

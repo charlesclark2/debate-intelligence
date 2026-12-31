@@ -162,9 +162,18 @@ under the table. It is gone the next time the page is opened after cutting is tu
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-31
 
-**Notes:**
+**Notes:** Accepted. It merges as a partial only because the Goal still says InProgress; a PM batch closes it.
+
+- **Read:** the whole change at 47c93d8. The switch is asked once, after every figure. A failed read is logged by its kind alone and leaves the page as it is while cutting is on. No figure, audit record or right to open the page changed. No fault found.
+- **ac4:** the coach opened the sample page and approved the sentence as written on 2026-12-31.
+- **Tests:** joined with dev at 8bb9dc6e, 8,896 passed and none failed: every test file of `debate_core`, `debate_api`, `debate_workers` and the command line's commands that names cut jobs, the coach's pages or spending, with `tests/architecture`. The 13 slow tests of the site on those pages pass too.
+- **Planted faults:** 5, and the tests caught every one.
+- **The question:** yes to a mark for a debater whom a coach has stopped, as a small P3 task with words the coach approves. No to the cutting grant, which would give the function that faces the internet a permission on the user pool.
+- **The guide's sentence and the runbook's row:** both as proposed, in the next PM batch.
+- **The deploy:** the tub alone. The next deploy of dev's tub takes it.
+- **Left to CI, which must be green before the merge:** the rest of the suite, `tests/smoke` and `bucket_mode`.

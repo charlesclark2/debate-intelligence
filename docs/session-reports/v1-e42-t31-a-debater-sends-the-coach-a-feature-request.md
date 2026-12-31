@@ -393,9 +393,19 @@ About 45 files (estimated), and about 90 test cases, most of them for access, re
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-30
 
-**Notes:**
+**Notes:** Accepted, as a partial: the form and the list. The coach chose this part first, so "Make a GitHub issue" waits for a second part.
+
+- **Read:** the code at 65b9f0b against each ruling and the coach's approved words. No fault found, and nothing private in the commits.
+- **Tests:** v1-e32-t70 merged first and took policy version 1.36, so I joined this branch with it and with dev. This task's policy version is now 1.37. On the joined version 12,724 tests passed and 4 failed: three keyboard tests in Chromium and one network guard. All four fail on dev too in my container. Lint, links and specs are clean.
+- **Planted faults:** 22, on who may read, finish or delete a request, the limit of five, escaping, words in a log and more. The tests caught all 22.
+- **Permissions:** the 31 offline Terraform tests of `evidence_search` pass, and the policies are well under AWS's size limit. Nothing was planned or applied.
+- **ac10's look:** the coach opened the six sample pages and approved them.
+- **The question:** v1-e42-t30's apply in dev doesn't have to come first. If this merges before that apply, one plan and one apply carry both tasks, and the PM reads the plan for both.
+- **Accepted as built:** the same form pressed just before and just after midnight in Chicago can send two requests. The test I asked for on a coach's stop was already there, and the added one is welcome.
+- **Not run:** ac3, ac4, ac5's first half, ac6's sentence on the key, ac7 and ac10's post belong to the second part. The runbook's check on dev comes after the apply and the deploy.
+- **Left to CI, which must be green before the merge:** `tests/smoke`, the rest of `bucket_mode`, the site's own checks and the other slow tests.

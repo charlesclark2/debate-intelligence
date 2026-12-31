@@ -6,27 +6,16 @@
 | Spec | [`plan_specs/v1/e43-finds-measured-from-sentence-to-card/t05-a-closed-pages-free-copy-is-tried.yaml`](../../plan_specs/v1/e43-finds-measured-from-sentence-to-card/t05-a-closed-pages-free-copy-is-tried.yaml) |
 | Epic / release | `v1-e43-finds-measured-from-sentence-to-card` / `v1.10` |
 | Branch | `task/v1-e43-t05-a-closed-pages-free-copy-is-tried` |
-| Session status | PARTIAL: the proposal is accepted and the free check is written. The check has not run, and the build has not started |
+| Session status | PARTIAL: the task stops at the free check, by the rule set before it ran. Nothing is built |
 
 ## Summary
 
-**The PM accepted the proposal with [changes](#the-pms-rulings-2026-12-30), and the [free check](#the-free-check) is ready for
-the PM to read.** It has not been run. No product code is written. The rest of this summary is the proposal's.
+**The task stops, and nothing is built.** A [free check](#the-free-check-and-its-result) asked for the free copies that
+six saved finds already name, and only 3 of the 19 whose main page was not read gave the right article. By the rule set
+before the check ran, 3 to 6 needed at least 17 of the 50 other copies that OpenAlex and Crossref name to be right, and
+11 were.
 
-**The free copy is worth trying, but the evidence is thin, so I'd run a $0 check first.** In six saved finds, 27 of
-the 50 articles tried were not read. For 19 of those 27, the search had already named a copy at another address. Nobody
-has asked for any of the 19, so I can't say how many would answer.
-
-**Don't expect many new verified cards.** Of the 19 copies, 12 look like PDFs, and today few PDFs confirm a whole
-cite. My estimate is 0 to 2 more verified cards over the six finds, and a few more that lack only part of the cite.
-
-**One risk exists today and this build must close it.** The cite rules can put the journal's name and date on a draft.
-Trying free copies would make that common. [Part 5](#5-a-draft) has the rule and the words a debater would read.
-
-**One thing is urgent.** v1-e43-t01 can record its searches from Thursday, December 31. Its saved answers won't say
-whether a copy is a draft. I'd let it record anyway: see [question 2](#questions-for-the-pm).
-
-No live request, model call or recording was made. No sentence of the coach's was opened.
+The proposal and the PM's rulings on it are kept below as they were made.
 
 ## The PM's rulings, 2026-12-30
 
@@ -50,7 +39,8 @@ free check is written now.** The build waits for its result and for v1-e43-t02's
 12. The paid run is a switch in v1-e43-t02's part 2. The coach is asked about its $2.50 later.
 13. The packages gain `scripts`, `docs/runbooks` and `tests/scripts`. The out-of-date lines are corrected in a PM batch.
 
-**The rule, set before the check runs.** It counts group A's copies that were read and are the right article, out of 19:
+**The rule of December 30.** The PM [changed it](#the-free-check-and-its-result) before the check ran. It
+counts group A's copies that were read and are the right article, out of 19:
 
 | Read and the right article | What happens |
 |---|---|
@@ -58,67 +48,83 @@ free check is written now.** The build waits for its result and for v1-e43-t02's
 | 4 to 6 | The PM decides from group B |
 | 3 or fewer | The task stops there, and the report says so |
 
-## The free check
+## The free check, and its result
 
-[`scripts/count_free_copies.py`](../../scripts/count_free_copies.py) is written and tested. **It has not been run with
-`--execute`.** The dry run on the dev store gave this (counted):
+**What it asked.** Do the free copies that the six saved finds already name answer, and are they the right article? Group
+A is the 19 copies whose main page was not read. Group B is every other copy at another address among those finds' first
+20 results. The build would use only the copies that OpenAlex and Crossref name, so group B is also counted for those
+alone.
 
-| | Group A | Group B | Group B, OpenAlex and Crossref only |
-|---|---|---|---|
-| Copies at another address | 19 | 62 | 50 |
-| Not asked: the site that refused isn't known | 8 | 0 | 0 |
-| Would be asked for | **11** | 62 | 50 |
+**The coach ran it on the dev store,** after the PM read the script. This is all it printed (counted):
 
-**For the PM: only 11 of the 19 can be asked for, so the rule's 7 is 7 of 11.** Ruling 3 leaves out 8 copies. Their
-main page was blocked, and its link was one that only leads on to another site: 7 DOI links and 1 handle link. My
-estimate was that a third to a half of the copies would be read. For 11 copies that is about 4 or 5, which is the middle row.
-So a middle result is the likely one, and group B would then decide. The rule is yours, and I have not changed it.
+```text
+                                                           A           B  B, build's
+copies at another address                                 19          62          50
+not asked                                                  8           0           0
+  the site that refused isn't known                        8           0           0
+asked for                                                 11          62          50
+read                                                       4          29          20
+read and the right article                                 3          13          11
+  PDFs among those                                         3          11           9
+how the rest ended
+  blocked                                                  4          14          13
+  no_usable_answer: empty                                  1           0           0
+  no_usable_answer: timeout                                0           3           3
+  no_usable_answer: transport_error                        0           1           1
+  read, but shows another title or none                    1          16           9
+  robots_rule                                              0          12          11
+  too short to be a whole article                          0           1           1
+  too_little_text                                          2           2           1
+Group A, read and the right article: 3 of 19
+```
+
+**The rule, set before it ran.** The dry run showed that only 11 of the 19 could be asked for. So the PM changed the rule
+of December 30 before the check ran: 3 in group A no longer stops the task by itself, and group B has a bar. Nothing was
+changed after the figures were seen.
+
+| Group A, read and the right article | What happens | This result |
+|---|---|---|
+| 7 or more | The build goes on | |
+| **3 to 6** | **The build goes on only if group B has at least 17 of the 50 that OpenAlex and Crossref name** | **3 in group A, and 11 of the 50. The task stops** |
+| 2 or fewer | The task stops | |
+
+Under the rule of December 30, 3 or fewer stopped the task, so the result is the same.
+
+**Beside my estimates**
+
+| | Estimated | Counted |
+|---|---|---|
+| Group A's copies that are read | About 4 or 5 of the 11 asked for | 4 |
+| … and are the right article | Not estimated | 3 |
+| The proposal's own estimate, before ruling 3 left out 8 copies | 6 to 10 of the 19 read | 4 |
+
+**The limits of the check**
+
+- **Some right articles may be missed.** Of the 50, 9 were read but showed another title or none, and some of them may be
+  the right article. The check can't say how many. With 6 of them the count would have been 17. The rule counts only a
+  copy that shows the title, so this doesn't change the decision.
+- **Eight of the 19 were never asked for.** The site that refused their main page isn't known.
+- **Group B is likely the easier one.** None of its main pages is recorded as having refused us.
+- **It used the command line's size limit, 25 MB.** The web's is 5 MB, so the web might have read fewer.
+
+**How it measured.** The script and its tests were made for this one question and are no longer on the branch. Commit
+`c3edf64` holds both: `scripts/count_free_copies.py` and `tests/scripts/test_count_free_copies.py`.
+
+- **The store** was copied to a temporary folder and only the copy was opened. The fetcher's records and pages went to
+  that folder too, and it was deleted at the end. So no site was marked closed in the dev store.
+- **Every request went through the product's own fetcher,** with dev's settings: public addresses, robots rules, the wait
+  between requests, size, redirects and the access check. The hosts refused on the web were refused too.
+- **Each copy got one try and at most 60 seconds.** No main page was asked for, and no model could be called.
+- **After a block or a robots rule,** a copy was asked for only at another site. It could not lead back to the site that
+  refused.
+- **"Read"** means that the product's rules found a whole article: a page that is open and has at least 2,500
+  characters.
+- **"The right article"** also shows the article's title, by the product's `is_the_title`. It looked at the lines of the
+  text and at the titles that the cite reader finds, such as a PDF's cover sheet.
 
 **A correction to [part 2](#2-how-many-it-could-rescue).** It says that 11 of the 19 main links are DOI links and that the
 other 8 name their site. Three of those 8 are handle links, which name no site either. So the site is known for 5 of the
 19, not 8.
-
-**How the check keeps to the limits**
-
-- **The store:** the file is copied to a temporary folder and opened there. The dry run left the store's file unchanged.
-- **The fetcher:** the product's own, with dev's settings. The hosts refused on the web are refused too. Each copy is
-  asked for once.
-- **A blocked main page on a known site:** its copy gets a fetcher that also refuses that site, at every redirect.
-- **"Read"** leaves out a page under 2,500 characters, which is a find's own test for a short page.
-- **The title** is compared by the product's `is_the_title`: with the lines of the text, and with the titles that the
-  cite reader finds, such as a PDF's cover sheet.
-- **The third column is my addition.** Ruling 7 has the build use only OpenAlex's and Crossref's copies, and 12 of
-  group B's 62 are Semantic Scholar's.
-
-### Dry run
-
-**Operator command** (expected runtime ~5 seconds; sends nothing)
-Where: your Mac, in this task's worktree
-```bash
-cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e43-t05-a-closed-pages-free-copy-is-tried
-.venv/bin/python scripts/count_free_copies.py --dry-run
-```
-Success looks like `19`, `62` and `50` in the first row, `11`, `62` and `50` in the last, and then
-`DRY RUN: nothing was sent`.
-
-### The check itself
-
-**Run this only after the PM has read the script.** It asks for 73 copies and calls no model, so it costs $0.
-
-**Operator command** (expected runtime 3 to 10 minutes, estimated; about 25 at most)
-Where: your Mac, in this task's worktree
-```bash
-cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e43-t05-a-closed-pages-free-copy-is-tried
-.venv/bin/python scripts/count_free_copies.py --execute
-```
-Success looks like a line after every 10 copies, then the table, and last
-`Group A, read and the right article: <number> of 19`. Send the PM everything it prints. It is counts alone.
-
-- **`STOPPED: group A has … copies and not 19`** means that the store or the reports have changed. Nothing was asked for.
-  Send the PM that line.
-- **`STOPPED: a find's saved report is missing`** can mean that macOS kept the terminal out of the Desktop or Documents
-  folder. Allow it, and paste the block again.
-- **Control-C stops it.** The temporary folder is deleted and no count is kept. A new run asks for every copy again.
 
 ## How to read the figures
 
@@ -128,8 +134,8 @@ Success looks like a line after every 10 copies, then the table, and last
   are less certain. They are in the totals of 50 and 27, and 4 of its copies are in the 19.
 - **Estimated** figures say so, with what they rest on.
 - **"Looks like a PDF"** means that the address contains "pdf", which is v1-e43-t01's rule.
-- **The 20 sentences are not recorded yet.** The folder holds the sentences and no answers, so there was nothing to
-  count.
+- **The 20 sentences were not recorded at the proposal.** The folder held the sentences and no answers, so there was
+  nothing to count.
 - **"Main page"** is the search result's own link. **"Copy"** is the free copy's address in the same result.
 
 ## 1. What is known
@@ -398,6 +404,8 @@ The two tests should go to the next task that changes how sources are paced.
 
 ## 10. The run that measures it
 
+**None of this was built.** The task stopped at the free check, so the commands below don't exist.
+
 **Step 1, before the main build: a free check.** A small script reads saved search answers. It asks for the main page
 of each sentence's first 10 results, and for the copy when the main page fails. It prints counts alone: how many copies were read, how many are
 PDFs, and how many show the article's title. No model is asked.
@@ -487,46 +495,37 @@ would have rescued none. The draft rule can't be left out.
 
 | Node | Status | Notes |
 |---|---|---|
-| `a-closed-pages-free-copy-is-tried` | Free check written | The build waits for the check's result and for v1-e43-t02's part 2 |
+| `a-closed-pages-free-copy-is-tried` | Not built | The task stops: the free check gave 3 of 19 and 11 of 50, and 17 of the 50 were needed |
 
 ## Acceptance criteria
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| ac1: the proposal, and the PM's ruling before any code | PASS | The proposal is below the rulings: when in part 3, drafts in part 5, the cite in part 6, the counts in part 2. The PM ruled on it at `d03af84`, before any code |
-| ac2: the copy is tried only when the main page fails, once, under every rule | NOT RUN | The build waits for the check |
-| ac3: the card and its record name the copy, and a draft's card says so | NOT RUN | The build waits for the check |
-| ac4: finds that reach a full article with and without it, and added cards verified (operator) | NOT RUN | Needs the build and the operator's run |
-| Node: `uv run pytest … -k "batch or access or cite"` | NOT RUN | No product code changed, so it would show nothing about this task |
+| ac1: the proposal, and the PM's ruling before any code | NOT RUN | The task stops at the free check, so the PM closes every criterion this way. This one's work was done: the proposal is below the rulings: when in part 3, drafts in part 5, the cite in part 6, the counts in part 2. The PM ruled on it at `d03af84`, before any code |
+| ac2: the copy is tried only when the main page fails, once, under every rule | NOT RUN | The task stops at the free check, by the rule set before it ran. Nothing is built |
+| ac3: the card and its record name the copy, and a draft's card says so | NOT RUN | The same reason |
+| ac4: finds that reach a full article with and without it, and added cards verified (operator) | NOT RUN | The same reason |
+| Node: `uv run pytest … -k "batch or access or cite"` | NOT RUN | The same reason. No code is left in the change |
 
 ## Files changed
 
-- `scripts/count_free_copies.py`: the free check.
-- `tests/scripts/test_count_free_copies.py`: its tests, on made-up finds with the fetcher faked.
-- `docs/session-reports/v1-e43-t05-a-closed-pages-free-copy-is-tried.md`: the proposal, the rulings and the commands.
+- `docs/session-reports/v1-e43-t05-a-closed-pages-free-copy-is-tried.md`: the proposal, the rulings, the free check's
+  result and the decision. Nothing else is left in the change.
 
 ## Tests added and removed
 
 | Tests added | Tests removed | Seconds added |
 |---|---|---|
-| 8 | 0 | 4 |
+| 0 | 0 | 0 |
 
-- **What they hold:** the two groups, the copies ruled out, the counts, a store left as it was, a wrong count that stops,
-  nothing private printed on a failure or a stop, a dry run that sends nothing, and no model code loaded.
-- **Shown failing:** I broke the script in 22 ways, one at a time. At first 20 made a test fail. The two others left a
-  library's log lines or warnings on, which pytest hides, so one test now runs the script in its own process. All 22 are
-  caught.
-- **The tests found one leak, now fixed.** After a stop, Python printed a traceback, because logging was turned on again.
-- **Real stops:** Control-C, a terminate signal and a closed terminal each ended the script, with made-up finds. Each
-  time its temporary folder was gone.
-- **The affected set ran once,** on the final code: 61 test files, 1903 passed in 191 seconds. `tests/smoke` and
-  `bucket_mode` are left to the pull request's CI. Ruff, pyright, `lint-imports`, `validate_specs.py` and the document
-  checks pass.
+The free check had 8 tests, which left the branch with it. At `c3edf64` they passed, and so did the affected set: 61 test
+files, 1,903 tests. No test was run after the script was removed, because no code is left in the change.
 
 ## Deviations from the spec
 
-None in what was done. `scripts` and `tests/scripts` join the packages in the PM's batch (ruling 13). The spec itself has
-three things for the PM to correct:
+None in what was done. The free check's two files were outside the task's packages, by ruling 13, and
+are gone. The proposal found three things in the spec that are out of date. They matter only if the task is ever opened
+again:
 
 1. **It says to wait for v1-e09-t72 if few copies would verify.** That task is done.
 2. **It says that the web shows a student only a verified card.** Since v1-e42-t26 and t27, a student also gets a card
@@ -536,7 +535,9 @@ three things for the PM to correct:
 
 ## Decisions and assumptions
 
-- **The phase stays InProgress,** because ac2 to ac4 are open.
+- **The phase stays InProgress.** A PM batch cancels the task.
+- **Every criterion is NOT RUN, as the PM asked.** ac1's work was done: the proposal was written, and the PM ruled on it
+  before any code.
 - **v1-e43-t01 and v1-e09-t79 were read in their own worktrees.** Nothing there was changed.
 - **Checks run on the proposal:** `validate_specs.py`, `check_links.py`, `check_command_blocks.py --base origin/dev` and
   `docs_index.py --check-descriptions` all pass. The cites in part 5 were printed by today's `format_cite` from made-up
@@ -544,15 +545,16 @@ three things for the PM to correct:
 
 ## Operator follow-ups
 
-1. **The PM reads** [`scripts/count_free_copies.py`](../../scripts/count_free_copies.py).
-2. **Then the coach runs** [the check itself](#the-check-itself), and sends the PM what it prints.
-
-The commands in part 10 are the proposal's. The first of them became this check, and the others don't exist yet.
+None. The commands in part 10 were the proposal's, and none of them exists.
 
 ## Follow-up work
 
-- **Today's cite rules can put a journal's name and date on a draft when someone cuts a repository link by hand.** This
-  build's rule covers only copies that a search named. The PM may want a task for links a person pastes.
+- **Today's cite rules can put a journal's name and date on a draft** when someone cuts a repository link by hand
+  ([part 5](#5-a-draft)). Stopping this task doesn't change that. The PM may want a task for it.
+- **v1-e09-t79 builds its own second try,** if it goes on. The shared place in part 7 is not built.
+- **v1-e43-t02's part 2 needs no switch for free copies,** and no $2.50 for them.
+- **v1-e43-t12's two out-of-date sentences** in `domain/` are not corrected here (ruling 11). They go to the next task
+  that changes that package.
 - **v1-e43-t12's two missing tests** go to the next task that changes how sources are paced.
 
 ## PM review

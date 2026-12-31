@@ -1171,5 +1171,44 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e42-t40-the-cut-worker-refuses-an-older-pin
+    - id: t41
+      kind: Task
+      name: 'The spending guard counts the whole call that reads a sentence'
+      description: >-
+        The most a call to read a debater's sentence can cost includes the prompt's own wording.
+      inputs:
+        specRef: plan_specs/v1/e42-student-web-card-cutting/t41-the-guard-counts-a-finds-own-wording.yaml
+        goalRef: v1-e42-t41-the-guard-counts-a-finds-own-wording
+      dependsOn:
+      - t25
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e42-t41-the-guard-counts-a-finds-own-wording reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e42-t41-the-guard-counts-a-finds-own-wording
+    - id: t42
+      kind: Task
+      name: 'The copy and download box stands above the tag, the cite and the card'
+      description: >-
+        On a card's page the box with Copy card comes first, and the tag, the cite and the
+        card's text follow it with nothing large between them.
+      inputs:
+        specRef: plan_specs/v1/e42-student-web-card-cutting/t42-the-copy-box-stands-above-the-card.yaml
+        goalRef: v1-e42-t42-the-copy-box-stands-above-the-card
+      dependsOn:
+      - t27
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e42-t42-the-copy-box-stands-above-the-card reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e42-t42-the-copy-box-stands-above-the-card
 status:
   phase: Pending

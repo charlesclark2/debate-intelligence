@@ -30,6 +30,9 @@ spec:
     page that the article links to is still read. A link on the author's name that leads back to
     the article itself is not fetched again.
     **When nothing is left,** the cite has no credential and `cut` names the author, as today.
+    **Three missing tests.** (PM, 2026-12-30, from the review of v1-e09-t52.) Faults planted in
+    that review went unnoticed by its tests. This task adds the tests, for behavior that is
+    already built: ac6.
     **When.** After v1-e09-t52 is on dev, because both change how a role is read. It never runs
     beside v1-e09-t80, t89, t90 or t97.
   priority: 2
@@ -78,6 +81,12 @@ spec:
       description: >-
         The report lists by id the cards whose cite.choose request changes. They are recorded
         once, with v1-e09-t103.
+    - id: ac6
+      description: >-
+        A revised encyclopedia entry shows its revision's year, both for a credential a model
+        wrote and for one read from the page, and a year printed beside a bio that is later than
+        the day the page was read is not used, by tests that each fail with the rule taken out.
+        Met: v1-e09-t101's session wrote the three tests, and they found no fault.
 status:
   phase: Succeeded
 ---

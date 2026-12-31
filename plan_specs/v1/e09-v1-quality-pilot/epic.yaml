@@ -2265,5 +2265,45 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e09-t103-credentials-on-web-pages-are-read
+    - id: t104
+      kind: Task
+      name: 'An author''s own page on another site is read'
+      description: >-
+        When the article links the author's name to a page on another site, that page may give
+        the author's credential.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t104-an-authors-own-page-on-another-site-is-read.yaml
+        goalRef: v1-e09-t104-an-authors-own-page-on-another-site-is-read
+      dependsOn:
+      - t103
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t104-an-authors-own-page-on-another-site-is-read reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t104-an-authors-own-page-on-another-site-is-read
+    - id: t105
+      kind: Task
+      name: 'A person a PDF mentions is not its author'
+      description: >-
+        The first-page reader doesn't take a mentioned person for the author, and a title in a
+        PDF's closing credit line is read as that author's post.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t105-a-person-a-pdf-mentions-is-not-its-author.yaml
+        goalRef: v1-e09-t105-a-person-a-pdf-mentions-is-not-its-author
+      dependsOn:
+      - t102
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t105-a-person-a-pdf-mentions-is-not-its-author reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t105-a-person-a-pdf-mentions-is-not-its-author
 status:
   phase: Pending

@@ -167,7 +167,9 @@ api_enabled = true
 # this list from the build they run. A new season's caselists are a change here and a tag, as every
 # other setting the run reads already is. Until the cutover they were the Mac agent's --caselist
 # arguments in its plist, which named these three; prod.toml gains the same line when the run's
-# home moves to prod (ADR-0020 (7)).
+# home moves to prod (ADR-0020 (7)). Before a new season's caselists replace these, last season gets a
+# search index of its own, or its cards leave the tub's search: docs/runbooks/evidence-search.md, "When a
+# new season's caselists replace this season's".
 sync_caselists = ["hsld26", "hspolicy26", "hspf26"]
 
 # The backfiles (data-use policy 1.17, Permitted uses 8; v1-e34-t34): earlier seasons' complete

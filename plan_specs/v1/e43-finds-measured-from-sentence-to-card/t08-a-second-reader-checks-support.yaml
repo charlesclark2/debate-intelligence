@@ -26,6 +26,9 @@ spec:
     **The rule, committed before the recording.** A reader passes if it catches at least 80% of
     the pairs that do not support, near misses counted apart and shown, and wrongly flags at
     most 10% of those that do. If none passes, the task closes as a recorded miss.
+    (PM, 2026-12-30.) One reader is chosen on the tuning pairs, and only that one is scored on
+    the held-out pairs, where the rule is applied. Trying every reader there would let a weak
+    one pass by luck.
     **Quietly first.** A reader that passes scores 30 real cards out of sight, and its answers
     are compared with the coach's yes or no. In v1-e09-t60 the coach agreed with only 4 of the
     17 tags a model had called too strong. So the reader is scored against the coach's marks and
@@ -74,8 +77,9 @@ spec:
         committed before the recording, and the PM rules before any code.
     - id: ac2
       description: >-
-        Every reader is scored on the same pairs, near and far apart and by event, and the
-        result is in docs/data, a miss included (operator records).
+        Every reader is scored on the same tuning pairs, near and far apart and by event, and
+        the one chosen there is the only one scored on the held-out pairs. The result is in
+        docs/data, a miss included (operator records).
     - id: ac3
       description: >-
         If one passes, its hidden answers on 30 real cards are compared with the coach's yes or

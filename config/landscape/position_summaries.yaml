@@ -1,0 +1,23 @@
+# The summaries a model writes of positions, printed above a position's table in schools.md (v1-e32-t70).
+# Every landscape run reads this file. It is not a taxonomy: a change here needs no version bump, and sends
+# no card to a model again. docs/guides/landscape-taxonomy.md says how to take a wrong summary down.
+schema_version: 1
+
+# The prompt version and the model whose 20 summaries the coach read and passed. Null until then: nothing
+# is printed in a report, and `landscape report --position-summaries live` is refused. After a pass:
+#   accepted:
+#     prompt_version: 1.0.0
+#     model_id: anthropic.claude-sonnet-4-6
+accepted: null
+
+# What gets no summary: a position by its id, or every position of a kind within one topic. A position here
+# is never sent to a model, and a summary already saved for it is never printed. No team, school or person is
+# named here, in a reason either.
+left_out:
+  - topic: policy-2026-27-nhi
+    kind: aff
+    reason: These rounds are placed by plan text, so most of these positions hold no tag to summarize.
+  - position: generic-k
+    reason: It holds unrelated kritiks, so no sentence is true of them all.
+  - position: generic-theory
+    reason: It holds unrelated theory arguments, so no sentence is true of them all.

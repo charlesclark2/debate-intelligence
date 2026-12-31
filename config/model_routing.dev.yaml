@@ -113,3 +113,15 @@ prompt_routes:
     max_tokens: 16384
     timeout_seconds: 600
     effort: medium
+
+  # The summaries of positions (v1-e32-t70), Claude Sonnet 4.6 on Amazon Bedrock and no other model: the PM's
+  # ruling of 2026-12-30. The model is complex_reasoning's of today; the route is the prompt's own so a move
+  # of that class moves no summary off the model the coach read. An answer is two sentences and their ids,
+  # about 170 tokens, and max_tokens also bounds what a call can cost against the report's $1.50.
+  landscape.position_summary:
+    provider: bedrock
+    model_id: anthropic.claude-sonnet-4-6
+    inference_profile: us.anthropic.claude-sonnet-4-6
+    region: us-east-1
+    max_tokens: 600
+    timeout_seconds: 120

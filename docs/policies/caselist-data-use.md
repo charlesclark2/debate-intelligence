@@ -3,12 +3,12 @@
 
 | | |
 |---|---|
-| Policy version | 1.36 |
-| Status | **Approved**, versions 1.35 and 1.36, by Charlie on the merge of their pull requests; version 1.34, 2026-12-29. What version 1.36 adds holds in an environment from the day the tub with `v1-e42-t31` is deployed there ([from when](#personal-data)). What version 1.35 added holds in an environment from the day the tub with `v1-e42-t30` is deployed there ([from when](#personal-data)). What version 1.32 added holds in an environment from the day `v1-e42-t27` is live there ([item 7](#e42--students-cut-a-card-on-the-tub-v19)). What version 1.30 added holds in an environment from the day the tub with `v1-e42-t23` is deployed there ([from when](#personal-data)). See [Approval](#approval). |
+| Policy version | 1.37 |
+| Status | **Approved**, versions 1.35, 1.36 and 1.37, by Charlie, each on the merge of its pull request; version 1.34, 2026-12-29. What version 1.37 adds holds in an environment from the day the tub with `v1-e42-t31` is deployed there ([from when](#personal-data)). What version 1.35 adds holds in an environment from the day the tub with `v1-e42-t30` is deployed there ([from when](#personal-data)). What version 1.32 added holds in an environment from the day `v1-e42-t27` is live there ([item 7](#e42--students-cut-a-card-on-the-tub-v19)). What version 1.30 added holds in an environment from the day the tub with `v1-e42-t23` is deployed there ([from when](#personal-data)). See [Approval](#approval). |
 | Owner | Charlie Clark (product owner and head coach) |
 | Written by | v1-e30-t01-caselist-data-use-policy implementation session, 2026-09-19 |
 | Applies to | Everything the platform collects from OpenCaselist and OpenEv, and everything derived from it, in every environment |
-| Approved by | Charlie Clark, product owner and head coach, 2026-09-19 (versions 1.0 and 1.1), 2026-10-01 (versions 1.3 and 1.4), 2026-10-10 (versions 1.5 and 1.6), 2026-10-11 (version 1.7), 2026-10-13 (version 1.8), 2026-10-15 (version 1.9), 2026-10-19 (version 1.10), 2026-10-22 (versions 1.11 and 1.12) and 2026-10-24 (versions 1.13, 1.14 and 1.15) and 2026-10-25 (versions 1.16, 1.17 and 1.18) and 2026-10-30 (version 1.19) and 2026-11-01 (versions 1.20 and 1.21) and 2026-11-02 (version 1.22) and 2026-11-05 (version 1.23) and 2026-11-12 (version 1.24) and 2026-12-17 (version 1.25) and 2026-12-25 (version 1.26) and 2026-12-26 (versions 1.27 and 1.28); version 1.29 records an answer and is approved by the merge of its pull request; 2026-12-27 (version 1.30) and 2026-12-28 (versions 1.31, 1.32 and 1.33) and 2026-12-29 (version 1.34); versions 1.35 and 1.36 are each approved by the merge of its pull request |
+| Approved by | Charlie Clark, product owner and head coach, 2026-09-19 (versions 1.0 and 1.1), 2026-10-01 (versions 1.3 and 1.4), 2026-10-10 (versions 1.5 and 1.6), 2026-10-11 (version 1.7), 2026-10-13 (version 1.8), 2026-10-15 (version 1.9), 2026-10-19 (version 1.10), 2026-10-22 (versions 1.11 and 1.12) and 2026-10-24 (versions 1.13, 1.14 and 1.15) and 2026-10-25 (versions 1.16, 1.17 and 1.18) and 2026-10-30 (version 1.19) and 2026-11-01 (versions 1.20 and 1.21) and 2026-11-02 (version 1.22) and 2026-11-05 (version 1.23) and 2026-11-12 (version 1.24) and 2026-12-17 (version 1.25) and 2026-12-25 (version 1.26) and 2026-12-26 (versions 1.27 and 1.28); version 1.29 records an answer and is approved by the merge of its pull request; 2026-12-27 (version 1.30) and 2026-12-28 (versions 1.31, 1.32 and 1.33) and 2026-12-29 (version 1.34); versions 1.35, 1.36 and 1.37 are each approved by the merge of its pull request |
 | Next review | Start of the 2027-28 season, or sooner if a source's terms change |
 
 This is the policy that governs how the Debate Intelligence Platform collects, stores, uses and
@@ -335,7 +335,7 @@ in stored provenance columns that are never searchable (v1-e39-t02).
 | Report | Maximum identity shown |
 |---|---|
 | Circuit-wide argument landscape (v1-e32-t03) | Nothing. No school, no team code. It may quote team-written plan, counterplan and alternative texts word for word, never beside either (version 1.13). Shown to the team's signed-in members on the pilot's landscape pages (version 1.16). |
-| Per-school and trend views (v1-e32-t04) | **School plus team code, as disclosed. Never more**, except a link to the team's public OpenCaselist page built from the caselist, the school and the team code alone (version 1.14), and, in the per-school view, beside each position a team's disclosures hold, the tournament, round and side of each disclosure whose file holds it, as disclosed (version 1.23). No debater, no document path, and no card text beside a school or team code. Shown to the team's signed-in members on the pilot's landscape pages (version 1.16). |
+| Per-school and trend views (v1-e32-t04) | **School plus team code, as disclosed. Never more**, except a link to the team's public OpenCaselist page built from the caselist, the school and the team code alone (version 1.14), and, in the per-school view, beside each position a team's disclosures hold, the tournament, round and side of each disclosure whose file holds it, as disclosed (version 1.23). No debater, no document path, and no card text beside a school or team code. Shown to the team's signed-in members on the pilot's landscape pages (version 1.16). Above a position's table, the view may also show the position's one-line description and its summary written by AI, neither of which names a school, team or student. |
 | Operator import/publish summaries (`docs/data/`) | Aggregate counts only. |
 | Built-file sidecar (E33) | School, team code, side, tournament, round — inside the team only. A built file's text carries none of them (version 1.11). |
 | File recipe under the data directory's `files/` (E33) | A pin's side, tournament, round, and school and team code, each only when needed to tell two disclosures of the same bytes apart — inside the team only, on the operator's machine. A recipe is never written inside a git working tree, and a published recipe carries none of them (version 1.15). |
@@ -376,7 +376,7 @@ the day the tub with `v1-e42-t30` is deployed there. Nothing is counted there be
 deletes it. Only coaches can read it. The site posts nothing publicly by itself. A coach may post the idea on GitHub by hand,
 without the student's name or anything that shows who asked.
 
-**From when (version 1.36).** The rule on feature requests, and their row in [Retention](#retention), hold in an environment
+**From when (version 1.37).** The rule on feature requests, and their row in [Retention](#retention), hold in an environment
 from the day the tub with `v1-e42-t31` is deployed there. No request can be sent there before that day.
 
 ## Retention
@@ -390,6 +390,7 @@ A **season** runs 1 August to 31 July and is labelled like `2026-27`.
 | Parsed cards, fingerprints and classifications derived from them | Same clock as their sources | With their sources |
 | OpenEv camp files | The topic year they were cut for, plus the following season; then, for topic years from 2021 on, as backfiles (version 1.19) | Topic years before 2021: the same rule as the weekly snapshots. From 2021 on they are kept as backfiles instead (version 1.19) |
 | Per-school landscape views | Same clock as their sources, never as backfiles | With their sources, or when their season leaves the two-season window (version 1.17) |
+| Saved summaries of positions | As long as the per-school views they are printed in, and never for backfiles. | All of a caselist's are deleted on a removal, and when their season leaves the two-season window. |
 | Circuit-wide landscape reports (no personal data) | Indefinitely | — |
 | Team files built from disclosed cards | Indefinitely (team work product), but subject to [Removal](#removal) flagging | — |
 | The student search pilot's index (E39) | Until the next build replaces it | Superseded index versions, noncurrent versions included, deleted within 30 days, and at once after a removal (v1-e39-t07) |
@@ -801,7 +802,7 @@ before the thing it gates.
 
 ## Approval
 
-**Version 1.36 of this policy is approved.** Publishing caselist and OpenEv imports, loading the
+**Version 1.37 of this policy is approved.** Publishing caselist and OpenEv imports, loading the
 real corpus into dev, model classification over real disclosed text, and automated download (E34)
 are unblocked, each still subject to its own conditions in [Gates](#gates). Version 1.1 recorded
 the maintainer's confirmation of scheduled API downloads and the 10-per-minute rate limit.
@@ -1120,23 +1121,29 @@ and the site can't read it. It holds in an environment from the day that task is
 rule on 2026-12-28. The sentence that says from when, and the retention row, were written after that, and Charlie approves them
 by the merge of its pull request.
 
-Version 1.36 lets a student send a coach a feature request, and lets coaches read it (`v1-e42-t31`). It adds the rule to
+Version 1.36 says where a position's description and its summary written by AI may stand in the per-school view, and how long
+saved summaries are kept (`v1-e32-t70`). It adds a sentence to the [per-school row](#personal-data) and one row to
+[retention](#retention), and changes no other rule. The summaries themselves are version 1.28's, and none is shown to a
+debater until the coach has read a sample and accepted it. Charlie approved its words, and merging its pull request records
+the approval below.
+
+Version 1.37 lets a student send a coach a feature request, and lets coaches read it (`v1-e42-t31`). It adds the rule to
 [personal data](#personal-data) and one row to [retention](#retention). The rule on usage counts now says that removing an
 account erases the requests too. Nothing else changes. The site has no way to post on GitHub. If it gets one later, that is
 another version of this policy. It holds in an environment from the day that task is live there. Charlie approved the words of
-the rule on 2026-12-28, and those of the sentence that says from when and of the row on 2026-12-30. The last sentence of the
-rule, on posting by hand, is the PM's of 2026-12-30, and Charlie approves it by the merge of its pull request.
+the rule on 2026-12-28, and those of its last sentence, on posting by hand, of the sentence that says from when and of the row
+on 2026-12-30. Merging its pull request records the approval below.
 
 The standing rule for every future version: until this table records an approval of that version,
 nothing this policy governs may happen under it.
 
 | Field | Value |
 |---|---|
-| Policy version | 1.36 and 1.35 (each on the merge of its pull request); 1.34 (2026-12-29); 1.33, 1.32 and 1.31 (2026-12-28); 1.30 (2026-12-27); 1.29 (on the merge of its pull request); 1.28 and 1.27 (2026-12-26); 1.26 (2026-12-25); 1.25 (2026-12-17); 1.24 (2026-11-12); 1.23 (2026-11-05); 1.22 (2026-11-02); 1.21 and 1.20 (2026-11-01); 1.19 (2026-10-30); 1.18, 1.17 and 1.16 (2026-10-25); 1.15, 1.14 and 1.13 (2026-10-24); 1.12 and 1.11 (2026-10-22); 1.10 (2026-10-19); 1.9 (2026-10-15); 1.8 (2026-10-13); 1.7 (2026-10-11); 1.6 and 1.5 (2026-10-10); 1.4 and 1.3 approved 2026-10-01, 1.3 including version 1.2's correction to rule 3; 1.0 and 1.1 approved 2026-09-19 |
+| Policy version | 1.37, 1.36 and 1.35 (each on the merge of its pull request); 1.34 (2026-12-29); 1.33, 1.32 and 1.31 (2026-12-28); 1.30 (2026-12-27); 1.29 (on the merge of its pull request); 1.28 and 1.27 (2026-12-26); 1.26 (2026-12-25); 1.25 (2026-12-17); 1.24 (2026-11-12); 1.23 (2026-11-05); 1.22 (2026-11-02); 1.21 and 1.20 (2026-11-01); 1.19 (2026-10-30); 1.18, 1.17 and 1.16 (2026-10-25); 1.15, 1.14 and 1.13 (2026-10-24); 1.12 and 1.11 (2026-10-22); 1.10 (2026-10-19); 1.9 (2026-10-15); 1.8 (2026-10-13); 1.7 (2026-10-11); 1.6 and 1.5 (2026-10-10); 1.4 and 1.3 approved 2026-10-01, 1.3 including version 1.2's correction to rule 3; 1.0 and 1.1 approved 2026-09-19 |
 | Approved by | Charlie Clark |
 | Role | Product owner and head coach |
-| Approval date | on the merge of its pull request (versions 1.36 and 1.35); 2026-12-29 (version 1.34); 2026-12-28 (versions 1.33, 1.32 and 1.31); 2026-12-27 (version 1.30); on the merge of its pull request (version 1.29); 2026-12-26 (versions 1.28 and 1.27); 2026-12-25 (version 1.26); 2026-12-17 (version 1.25); 2026-11-12 (version 1.24); 2026-11-05 (version 1.23); 2026-11-02 (version 1.22); 2026-11-01 (versions 1.20 and 1.21); 2026-10-30 (version 1.19); 2026-10-25 (versions 1.18, 1.17 and 1.16; 1.15, 1.14 and 1.13: 2026-10-24; 1.12 and 1.11: 2026-10-22; 1.10: 2026-10-19; 1.9: 2026-10-15; 1.8: 2026-10-13; 1.7: 2026-10-11; 1.5 and 1.6: 2026-10-10; 1.3 and 1.4: 2026-10-01; 1.0 and 1.1: 2026-09-19) |
-| Scope of approval | Sections [Scope](#scope) through [Review and change control](#review-and-change-control) of version 1.36, including the [clause register](#clause-register) read 2026-09-19 and the [community disclosure norms](#community-disclosure-norms), both confirmed by Charlie |
+| Approval date | on the merge of its pull request (versions 1.37, 1.36 and 1.35); 2026-12-29 (version 1.34); 2026-12-28 (versions 1.33, 1.32 and 1.31); 2026-12-27 (version 1.30); on the merge of its pull request (version 1.29); 2026-12-26 (versions 1.28 and 1.27); 2026-12-25 (version 1.26); 2026-12-17 (version 1.25); 2026-11-12 (version 1.24); 2026-11-05 (version 1.23); 2026-11-02 (version 1.22); 2026-11-01 (versions 1.20 and 1.21); 2026-10-30 (version 1.19); 2026-10-25 (versions 1.18, 1.17 and 1.16; 1.15, 1.14 and 1.13: 2026-10-24; 1.12 and 1.11: 2026-10-22; 1.10: 2026-10-19; 1.9: 2026-10-15; 1.8: 2026-10-13; 1.7: 2026-10-11; 1.5 and 1.6: 2026-10-10; 1.3 and 1.4: 2026-10-01; 1.0 and 1.1: 2026-09-19) |
+| Scope of approval | Sections [Scope](#scope) through [Review and change control](#review-and-change-control) of version 1.37, including the [clause register](#clause-register) read 2026-09-19 and the [community disclosure norms](#community-disclosure-norms), both confirmed by Charlie |
 | Open questions resolved at approval | **5** — removal contact address is `ctcb57@gmail.com`. **7** — two-season retention stands. **8** — resolved by a PM spec change to v1-e29-t03 / v1-e30-t07. **2** (version 1.1) — maintainer confirmed scheduled API downloads at 10 file downloads per minute. **6** (version 1.10) — the school's activities director and IT approved the tool for students; no district review for the E39 pilot. **4** (version 1.20) — zero retention and no invocation logging recorded, by the coach's decision without a written no-training term. **6** (version 1.29) — the activities director and IT approved students' web cuts using Anthropic, with no conditions |
 | Open questions accepted as known gaps | **1** — OpenCaselist privacy page unread. **3** — OpenEv distribution and per-camp terms unread |
 | Open questions left open | **6** — for the V2 tub, if its scope goes beyond the pilot's |

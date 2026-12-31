@@ -18,6 +18,7 @@ from debate_core.application.landscape_scan import (
     pending_hits,
     scan_report,
 )
+from debate_core.arguments.landscape.render import ARGUES_LEAD, SUMMARY_LEAD
 from debate_core.domain.caselist import Disclosure, Event, Side
 
 SHA = "a" * 64
@@ -171,6 +172,19 @@ Its planks: 2, read by 2 teams.
 
 Sample QW line.
 """
+
+
+def test_a_name_in_a_summary_of_the_school_view_is_a_hit_no_acceptance_covers() -> None:
+    said = "Teams at Quillmere Academy and QW met at Lantern Classic."
+    lines = [f"{SUMMARY_LEAD}{said}", f"{ARGUES_LEAD}{said}", said]
+    files = {"schools.md": "\n".join(lines)}
+    hits = scan_report(files, (_disclosure(),), school_view_files=("schools.md",))
+
+    everyone = {ScanKind.SCHOOL, ScanKind.TEAM_CODE, ScanKind.TOURNAMENT}
+    assert {(hit.line_number, hit.kind) for hit in hits} == {(n, kind) for n in (1, 2) for kind in everyone}
+    # Every hit is accepted: those of the model's line are pending still.
+    pending = pending_hits(hits, frozenset(hit.key for hit in hits))
+    assert {hit.line_number for hit in pending} == {1}
 
 
 def test_hits_are_counted_by_file_section_and_kind_with_the_plank_tables_apart() -> None:

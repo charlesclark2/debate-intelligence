@@ -21,6 +21,7 @@ from debate_cli.container import FederatedSearching
 from debate_cli.context import CliContext, command_name
 from debate_cli.presenters.search_presenter import SearchProgress
 from debate_core.application.federated_search_types import SearchOutcome, SearchRequest
+from debate_core.application.find_meter import Work, working_on
 
 __all__ = ["SearchRunner", "run_search"]
 
@@ -38,7 +39,8 @@ def run_search(
     """Run the search with its progress on stderr, and say why a model expansion fell back, if it did."""
     progress = SearchProgress(cli.output, command_name(ctx))
     progress.searching(request.query, request.providers)
-    outcome = run(_search(cli.services.federated_search(model_expansion=model_expansion), request))
+    with working_on(Work.SEARCHING):
+        outcome = run(_search(cli.services.federated_search(model_expansion=model_expansion), request))
     progress.searched(outcome)
     expansion = outcome.search.expansion
     if expansion is not None and expansion.warning is not None:

@@ -61,6 +61,7 @@ from debate_core.retrieval import RelCanonicalRule
 from debate_core.retrieval.access import ARTICLE_IN_PDF_REASON, AccessThresholds
 from debate_core.retrieval.extraction import (
     ArticlePdf,
+    DocumentKind,
     EncryptedDocument,
     ExtractedContent,
     ExtractionError,
@@ -734,6 +735,16 @@ def test_a_fetched_page_whose_article_is_in_a_pdf_is_refused_with_the_address_it
     world.extractor.article_pdf = PDF_BESIDE_FORTY_CHARACTERS.evolve(characters_beside_it=500)
     readable = run(world.service.retrieve(ARTICLE_URL))
     assert (readable.access_status, readable.pdf_address) == (AccessStatus.ACCESSIBLE, None)
+
+
+@pytest.mark.parametrize(("body", "kind"), [(PDF_BODY, DocumentKind.PDF), (METERED_PAGE, DocumentKind.HTML)])
+def test_a_document_the_extractor_could_not_read_says_what_it_was(body: bytes, kind: DocumentKind) -> None:
+    """A find counts a PDF it could not read apart from a page whose markup it refused (v1-e43-t02)."""
+    world = build_world()
+    world.fetcher.add(ARTICLE_URL, body)
+    world.extractor.refusals[ARTICLE_URL] = UnreadableDocument("it does not parse")
+
+    assert run(world.service.retrieve(ARTICLE_URL)).unreadable_document is kind
 
 
 def test_pasted_text_is_stored_and_answered_whatever_a_page_with_a_pdf_would_be_told() -> None:

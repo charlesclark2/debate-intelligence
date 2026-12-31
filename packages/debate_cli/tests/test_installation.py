@@ -132,6 +132,8 @@ def test_the_container_wires_these_integrations() -> None:
         "debate_core.integrations.landscape.analytic_text_store",
         "debate_core.integrations.landscape.classification_store",
         "debate_core.integrations.landscape.plan_text_store",
+        "debate_core.integrations.landscape.position_summary_rules",
+        "debate_core.integrations.landscape.position_summary_store",
         "debate_core.integrations.landscape.yaml_taxonomy_repository",
         "debate_core.integrations.local",
         "debate_core.integrations.local.fs_version_store",
@@ -301,7 +303,7 @@ def test_the_check_exits_zero_and_reports_json_for_this_checkout(capsys: pytest.
     report = json.loads(capsys.readouterr().out)
     assert report["complete"] is True
     assert report["covered"] is True
-    assert len(report["imported"]) == len(report["wired"]) == 59
+    assert len(report["imported"]) == len(report["wired"]) == 61
 
 
 # ---------------------------------------------------------------------------------------------

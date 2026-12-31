@@ -771,6 +771,7 @@ def test_a_stamped_build_s_router_prices_a_call_from_the_pricing_file_it_carries
         (ModelProvider.BEDROCK, 1),
         (ModelProvider.ANTHROPIC_API, 0),
         (ModelProvider.ANTHROPIC_API, 0),
+        (ModelProvider.BEDROCK, 0),
     ]
     [record] = usage_records(settings)
     assert (record["input_tokens"], record["output_tokens"]) == (INPUT_TOKENS, OUTPUT_TOKENS)
@@ -792,5 +793,5 @@ def test_a_stamped_build_without_its_pricing_file_refuses_a_call_under_its_budge
         one_high_volume_call(router)
 
     assert f"{missing} (not found)" in str(refused.value)
-    assert [stand_in.calls for _, stand_in in stand_ins] == [0, 0, 0]
+    assert [stand_in.calls for _, stand_in in stand_ins] == [0, 0, 0, 0]
     assert usage_records(settings) == []

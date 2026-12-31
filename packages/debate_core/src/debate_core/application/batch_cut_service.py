@@ -105,6 +105,7 @@ from debate_core.application.card_types import CutRequest, CutResult, EvidenceDo
 from debate_core.application.errors import DomainError, error_code_of, reported_error_message
 from debate_core.application.federated_ranking import RankedCandidate
 from debate_core.application.federated_search_types import SearchOutcome
+from debate_core.application.find_meter import Work, working_on
 from debate_core.domain import AccessStatus, Article, Ulid, VerificationStatus
 from debate_core.domain.argument_taxonomy import ArgumentTaxonomy
 from debate_core.domain.card import DEFAULT_FORMAT_PROFILE
@@ -126,6 +127,7 @@ __all__ = [
     "CommandSpend",
     "Cutting",
     "Matching",
+    "NotAskedFor",
     "ReadingLimits",
     "Retrieving",
     "SpendReading",
@@ -133,6 +135,7 @@ __all__ = [
     "batch_candidates",
     "batch_need",
     "further_candidates",
+    "is_short_page",
     "typed_batch_need",
 ]
 
@@ -170,6 +173,13 @@ class ReadingLimits:
     def results_tried(self) -> int:
         """The most results the walk tries, read or not."""
         return _TRIED_FOR_EACH_READ * self.articles_read
+
+
+class NotAskedFor(DomainError):
+    """A :class:`Retrieving` that has limits of its own refused an article, and nobody was asked for it."""
+
+    article_was_asked_for: bool = False
+    """True on an error of such a kind that ended a request already made."""
 
 
 class BatchEntryStatus(StrEnum):
@@ -378,6 +388,14 @@ class BatchEntry:
     only_a_short_text: bool = False
     """Whether it was read, does not support the need and is shorter than the walk's
     :attr:`ReadingLimits.short_text_characters`. Always False in a walk with no limits."""
+    fetch: FetchReport | None = field(default=None, repr=False, compare=False)
+    """What the retrieval said, which a find's counts read (v1-e43-t02). None when nothing was asked for, or
+    when the asking itself failed. It is in no report."""
+    failure: type[DomainError] | None = field(default=None, repr=False, compare=False)
+    """The kind of error a FAILED or BUDGET_EXCEEDED entry ended with."""
+    asked: bool = True
+    """False when the article was refused before anyone was asked for it: a web cut's limits, its clock and
+    the coach's switch still give each result that is left an entry (:class:`NotAskedFor`)."""
 
     @property
     def took_a_place(self) -> bool:
@@ -575,7 +593,8 @@ class BatchCutService:
                 recorded = await candidate.look_up_access()
                 if recorded in KNOWN_INACCESSIBLE:
                     return _known_inaccessible(replace(candidate, known_access=recorded))
-            report = await self._fetching.retrieve(candidate.url)
+            with working_on(Work.OPENING):
+                report = await self._fetching.retrieve(candidate.url)
             # ArticleFetch gives a snapshot only for an ACCESSIBLE retrieval, and CardService refuses any
             # other snapshot, so the status itself needs no second check here.
             if report.snapshot is None:
@@ -587,16 +606,17 @@ class BatchCutService:
                     reasons=(SOURCE_NOT_ACCESSIBLE_CODE,),
                     details=(report.reason,),
                 )
-            result = await self._cutting.cut_card(
-                CutRequest(
-                    snapshot_id=report.snapshot.snapshot_id,
-                    need=need.need,
-                    owner_id=request.owner_id,
-                    argument=need.argument,
-                    format_profile=request.format_profile,
-                    card_type=need.card_type,
+            with working_on(Work.CHECKING):
+                result = await self._cutting.cut_card(
+                    CutRequest(
+                        snapshot_id=report.snapshot.snapshot_id,
+                        need=need.need,
+                        owner_id=request.owner_id,
+                        argument=need.argument,
+                        format_profile=request.format_profile,
+                        card_type=need.card_type,
+                    )
                 )
-            )
         except (BudgetExceededError, UnpricedModelError) as refused:
             code = (
                 BUDGET_EXCEEDED_CODE if isinstance(refused, BudgetExceededError) else error_code_of(refused)
@@ -608,6 +628,7 @@ class BatchCutService:
                 reading,
                 reasons=(code,),
                 details=(str(refused),),
+                failure=refused,
             )
         except DomainError as failed:
             entry = _entry(
@@ -617,6 +638,7 @@ class BatchCutService:
                 reading,
                 reasons=(error_code_of(failed),),
                 details=(reported_error_message(failed),),
+                failure=failed,
             )
             if isinstance(failed, EvidenceDoesNotSupportNeed) and _is_short(report, request.limits):
                 short = "Its saved text is too short to be a whole article, so it was not counted as read."
@@ -634,9 +656,14 @@ class BatchCutService:
 
 
 def _is_short(report: FetchReport | None, limits: ReadingLimits | None) -> bool:
-    if report is None or report.text_characters is None or limits is None:
+    return limits is not None and is_short_page(report, limits.short_text_characters)
+
+
+def is_short_page(report: FetchReport | None, short_text_characters: int) -> bool:
+    """Whether the page's saved text is too short to be a whole article: a catalog entry or an abstract."""
+    if report is None or report.text_characters is None:
         return False
-    return report.text_characters < limits.short_text_characters
+    return report.text_characters < short_text_characters
 
 
 class _Walk:
@@ -769,6 +796,7 @@ def _entry(
     reasons: tuple[str, ...],
     details: tuple[str, ...],
     result: CutResult | None = None,
+    failure: DomainError | None = None,
 ) -> BatchEntry:
     return BatchEntry(
         rank=candidate.rank,
@@ -784,4 +812,7 @@ def _entry(
         snapshot_id=report.snapshot.snapshot_id if report is not None and report.snapshot else None,
         cost_usd=reading.cost_usd,
         result=result,
+        fetch=report,
+        failure=type(failure) if failure is not None else None,
+        asked=not isinstance(failure, NotAskedFor) or failure.article_was_asked_for,
     )

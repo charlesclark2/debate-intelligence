@@ -510,9 +510,22 @@ After the merge, on the PM's word:
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-30
 
-**Notes:**
+**Notes:** Accepted, as a partial: part 1 is done. Part 2 (the run over the 20 sentences, ac4) waits for `v1-e43-t01`, so the Goal stays `InProgress`.
+
+**What I checked.** I read the stages, the meter, the counts file, the adding-up script, the worker's line and the runbook against the rulings. No line or file can carry a sentence, a title, a link or an ARN: the fields take codes and numbers only. Joined with today's dev, the fast suite without `bucket_mode` and `tests/smoke` gives 28,867 passed and 104 failed. The 104 are the tests that also fail on dev in my container, and none is this task's. The node's own command, which the session did not run, is covered by that run. I planted 24 faults one at a time, and eight of the test files nearest to the change catch 21. I did not run the slow tests: the pull request's CI covers them, `bucket_mode` and `tests/smoke`, and must be green before the merge.
+
+**Three small gaps in the tests, for part 2, none of them a fault in the code.** In those eight files, nothing fails when:
+1. the pattern of a `Code` accepts any text, spaces and links too. This one guards privacy, so add its test first;
+2. a web call with no token counts is not reported to the meter as unknown;
+3. the time a cite takes is filed under checking.
+
+**The two questions:**
+1. A card whose underlining the model got wrong counts as "card made, not verified": yes, as built. A card exists, and the count matches the report's own.
+2. "Tried past the 20th" means the 21st place and later, whatever `--max-results` says: yes, as built.
+
+**After the merge.** Only the cut worker needs a deploy, with the next usual one.

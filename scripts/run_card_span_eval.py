@@ -279,12 +279,12 @@ from tests.evals.card_spans.report import (  # noqa: E402
     exit_status,
     long_explanation_rule,
     long_explanations,
-    measurements,
     render_markdown,
     report_stem,
     reproduces,
     scores_selection_before_markup,
     shows_selection_before_markup,
+    with_the_dollars_of,
 )
 from tests.evals.card_spans.reused_answers import ReusingRouter  # noqa: E402
 from tests.evals.card_spans.runner import (  # noqa: E402
@@ -1732,6 +1732,12 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
             )
             return 2
 
+    if as_recorded is None:
+        beside = arguments.reports / f"{stem}.json"
+    else:
+        beside = arguments.as_recorded if replayed is None else replayed
+    saved = () if recording else (beside, recorded)
+    report, repriced = _with_the_dollars_recorded(stem, report, saved)
     text = json.dumps(report, indent=2, ensure_ascii=False) + "\n"
     if recording:
         detail.mkdir(parents=True, exist_ok=True)
@@ -1756,6 +1762,8 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
         f"{totals['repairs']} repairs, unsupported_text_rate {report['unsupported_text_rate']:.3f}"
     )
     print(_figures_line(stem, report, arguments.split))
+    if repriced is not None:
+        print(repriced)
     _say_how_many_were_shortened(stem, shortened)
     for run in runs:
         _say_what_became_of(stem, run)
@@ -1843,6 +1851,33 @@ def _say_what_became_of(stem: str, run: CardRun) -> None:
         print(f"{stem}: whole sentences were left off {card}, which they would have filled")
 
 
+def _with_the_dollars_recorded(
+    stem: str, report: Mapping[str, Any], saved: Sequence[Path]
+) -> tuple[Mapping[str, Any], str | None]:
+    """`report` with the dollars of the first of `saved` it reproduces, and a line when they are not today's.
+
+    A report's dollars are what its calls cost at the prices of its day, so a replay after a price change
+    never writes its own over them (v1-e05-t26). A replay that reproduces none of `saved` keeps today's.
+    """
+    for path in saved:
+        if not path.is_file():
+            continue
+        recorded = json.loads(path.read_text(encoding="utf-8"))
+        if not reproduces(recorded, report):
+            continue
+        then, now = recorded["totals"]["cost_usd"], report["totals"]["cost_usd"]
+        line = (
+            f"{stem}: the recorded {_dollars(then)} is kept; "
+            f"the same tokens cost {_dollars(now)} at today's prices"
+        )
+        return with_the_dollars_of(recorded, report), None if then == now else line
+    return report, None
+
+
+def _dollars(amount: float | None) -> str:
+    return "unknown" if amount is None else f"${amount:.4f}"
+
+
 def _write_cuts(
     arguments: argparse.Namespace,
     recorded: Path,
@@ -1856,7 +1891,7 @@ def _write_cuts(
     if arguments.model_mode == "record":
         written = recorded
     elif recorded.is_file():
-        if measurements(json.loads(recorded.read_text(encoding="utf-8"))) != measurements(report):
+        if not reproduces(json.loads(recorded.read_text(encoding="utf-8")), report):
             print(f"{stem}: this replay does not reproduce the recording in {recorded}; no report written")
             return 2
         print(f"{stem}: this replay reproduces the recording")
@@ -1864,6 +1899,10 @@ def _write_cuts(
     if arguments.model_mode != "record" and _made_under_another_rule(stem, written, rule):
         return 2
     _say_how_many_were_shortened(stem, sum(card.get("explanations_shortened", 0) for card in report["cards"]))
+    saved = () if arguments.model_mode == "record" else (written, recorded)
+    report, repriced = _with_the_dollars_recorded(stem, report, saved)
+    if repriced is not None:
+        print(repriced)
     written.parent.mkdir(parents=True, exist_ok=True)
     written.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     if report["format"] == SELECT_CUTS_FORMAT:
@@ -1885,7 +1924,7 @@ def _write_cuts(
         )
     else:
         change = f"{changed} lengthened"
-    cost = "unknown" if totals["cost_usd"] is None else f"${totals['cost_usd']:.4f}"
+    cost = _dollars(totals["cost_usd"])
     print(
         f"{stem}: {totals['cards']} cards, {change}, "
         f"{sum(1 for card in cards if not card['usable'])} {'answers' if trims else 'looks'} unusable, "
@@ -1950,7 +1989,7 @@ def _figures_line(stem: str, report: Mapping[str, Any], split: str) -> str:
         else ""
     )
     return (
-        f"{stem}: cost ${totals['cost_usd']:.4f} ({totals['input_tokens']} input, "
+        f"{stem}: cost {_dollars(totals['cost_usd'])} ({totals['input_tokens']} input, "
         f"{totals['output_tokens']} output tokens); {split} macro over {overall['n']} cards: selection F1 "
         f"{figure('selection_f1')}, underline recall {figure('underline_recall')}, read-text completeness "
         f"{figure('read_text_completeness')}; {overall['refused']} refused{before_markup}"

@@ -24,6 +24,7 @@ from tests.evals.card_spans.invented_corpus import (
     REPO_ROOT,
     InventedCard,
     InventedWorld,
+    as_priced_when_recorded,
     build_invented_world,
 )
 from tests.evals.card_spans.metrics import snapshots
@@ -229,13 +230,14 @@ def test_an_older_report_is_scored_again_into_a_folder_outside_every_checkout(
 ) -> None:
     expected = _replayed(refused)
     older = refused.reports / f"{STEM}.json"
-    committed = _rewrite(older, lambda report: _without(report, KEY))
+    committed = _rewrite(older, lambda report: _without(as_priced_when_recorded(report), KEY))
     into = tmp_path / "scored-again"
     again = ("--as-recorded", str(older), "--score-again-into")
 
     assert harness.main(refused.cli_arguments(*again, str(into))) == 0
     written = json.loads((into / older.name).read_text(encoding="utf-8"))
-    assert written["cards"] == expected["cards"]
+    assert written["cards"] == as_priced_when_recorded(expected)["cards"], "at the older report's dollars"
+    assert written["totals"] == as_priced_when_recorded(expected)["totals"]
     assert written["aggregates"] == expected["aggregates"]
     assert older.read_bytes() == committed
 

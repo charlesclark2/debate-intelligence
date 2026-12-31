@@ -1,0 +1,107 @@
+# TASK v1-e32-t73-a-stopped-landscape-copy-waits-for-its-downloads - A stopped landscape copy waits for its downloads before it deletes its private copy
+# Epic: E32 Argument Landscape Reports | Release: v1.2 (Argument landscape & file building) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e32-t73-a-stopped-landscape-copy-waits-for-its-downloads
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.2
+    debate/epic: v1-e32-argument-landscape
+  annotations:
+    debate/title: "A stopped landscape copy waits for its downloads before it deletes its private copy"
+spec:
+  # Filed by the PM, 2026-12-31, from the ruling on v1-e41-t23's proposal.
+  description: >-
+    **Why.** `landscape copy` keeps a copy of a report on the operator's Mac while it runs, and
+    the copy names schools. After a stop it deletes the copy. On 2026-12-30
+    `test_an_interrupted_step_leaves_no_local_copy` failed two of dev's pushes, once for SIGTERM
+    and once for SIGHUP. The test is right, and the fault is in the command.
+    **The cause,** which the PM reproduced. `terminated_on` in `debate_cli/bucket_lock.py`
+    raises RunTerminated in the main thread wherever that thread stands. If it lands while
+    ThreadPoolExecutor is starting a new thread, the executor never records that thread, and
+    `asyncio.run` doesn't wait for it. The command then deletes the copy and returns while the
+    thread can still write a file. The moment is tiny, so in real use this is unlikely. But a
+    private file could stay behind, and it turns dev red.
+    **What is built.** `landscape copy save` and `landscape copy upload` take SIGTERM and SIGHUP
+    through the event loop, by cancelling the work. `cancelled_on_sigterm` in the same file
+    already does that for SIGTERM, and control-C already works that way. The exit code and the
+    message stay as they are.
+    **The other users** of `terminated_on` and `terminated_on_sigterm` are looked at. The report
+    names each one that deletes private files after an event loop. It is changed here only if
+    the same small change fits.
+    **When.** Any time. No proposal is needed. It follows v1-e32-t72, whose code is on dev and
+    whose real copy is still to be made. It never runs beside another task that changes
+    `bucket_lock.py` or `landscape copy`.
+  priority: 2
+  constraints:
+    packages:
+      - debate_core.application
+      - packages/debate_core/tests
+      - debate_cli
+      - packages/debate_cli/tests
+    forbidden:
+      - "A test made less strict, skipped or given a longer sleep"
+      - "A school, a team code or a path in the output, a log, a test or the repository"
+      - "A change to what the copy checks or uploads"
+      - "A live request, a real bucket or a real copy by a session"
+  context:
+    - kind: TaskRef
+      name: v1-e32-t72-devs-finished-landscape-report-is-copied-to-prod
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        A signal that lands while a download thread is starting leaves no local copy, and the
+        command returns only after that thread has ended, by a test that fails on today's code
+        every time, without a longer sleep.
+    - id: ac2
+      description: >-
+        The three cases of test_an_interrupted_step_leaves_no_local_copy pass and are as strict
+        as before.
+    - id: ac3
+      description: >-
+        The exit code, the message and the signal handlers left behind are the same as before
+        for SIGINT, SIGTERM and SIGHUP, and report.md is not in prod after a stop, by tests.
+    - id: ac4
+      description: >-
+        The report lists every other user of terminated_on and terminated_on_sigterm, whether it
+        deletes private files after a loop, and what was done.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e32-t73-a-stopped-landscape-copy-waits-for-its-downloads-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.2
+    debate/epic: v1-e32-argument-landscape
+spec:
+  description: >-
+    When landscape copy is stopped, it waits for every download that has started, and only then
+    deletes the private copy.
+  goalRef:
+    name: v1-e32-t73-a-stopped-landscape-copy-waits-for-its-downloads
+  graph:
+    nodes:
+      - id: a-stopped-copy-waits
+        kind: Task
+        name: A stopped copy waits
+        description: >-
+          When landscape copy is stopped, it waits for every download that has started, and only
+          then deletes the private copy.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: A stopped copy waits checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, packages/debate_cli/tests, -k, landscape_copy]
+status:
+  phase: Pending

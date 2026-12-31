@@ -6,6 +6,8 @@ description: >-
 navOrder: 85
 # Kept off the site until every sentence below is true (v1-e37-t20). The coach approved the whole
 # page on 2026-12-29, for a tool that runs its AI on Amazon's service: change no word without asking.
+# The paragraph on counts and requests came on 2026-12-30, with the coach's approval. It is true only
+# once v1-e42-t30 and v1-e42-t31 are on prod.
 # If a student's cut ever goes to Anthropic's own service, this page changes first. The PM says when
 # this line goes.
 draft: true

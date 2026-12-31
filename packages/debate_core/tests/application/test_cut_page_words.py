@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 import pytest
 
 from debate_core.application.cite_answers import AnswerProblem, CiteAnswers, GapAnswer, StatedDate
+from debate_core.application.cut_jobs.finished_card import NoCredentials
 from debate_core.application.cut_jobs.model_company import ModelCompany
 from debate_core.application.cut_jobs.page_words import (
     answer_problem_words,
@@ -18,6 +19,7 @@ from debate_core.application.cut_jobs.page_words import (
     joined_card_words,
     long_card_words,
     missing_text_words,
+    no_credentials_words,
     own_limits_words,
     progress_words,
     what_removing_leaves,
@@ -182,6 +184,19 @@ def test_the_cut_page_names_each_part_of_the_cite_nobody_confirmed(
     fields: tuple[str, ...], said: str | None
 ) -> None:
     assert cite_check_words(fields) == said
+
+
+def test_the_cut_page_says_in_the_coachs_words_whose_credentials_were_not_found() -> None:
+    """The coach's two sentences of 2026-12-30, and the first in the plural (`v1-e42-t10`)."""
+    assert {lacking: no_credentials_words(lacking) for lacking in (None, *NoCredentials)} == {
+        None: None,
+        NoCredentials.THE_AUTHOR: "This site found no credentials for the author. Look for them in the "
+        "article, or look the author up.",
+        NoCredentials.THE_AUTHORS: "This site found no credentials for the authors. Look for them in the "
+        "article, or look the authors up.",
+        NoCredentials.SOME_AUTHORS: "This site found no credentials for some of the authors. Look for them "
+        "in the article, or look the authors up.",
+    }
 
 
 CHECKED = (

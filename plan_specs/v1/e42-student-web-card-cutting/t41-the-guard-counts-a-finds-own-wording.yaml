@@ -1,0 +1,100 @@
+# TASK v1-e42-t41-the-guard-counts-a-finds-own-wording - The spending guard counts the whole call that reads a sentence
+# Epic: E42 — Students Cut a Card on the Tub | Release: v1.9 (Students cut a card on the tub) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e42-t41-the-guard-counts-a-finds-own-wording
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.9
+    debate/epic: v1-e42-student-web-card-cutting
+  annotations:
+    debate/title: "The spending guard counts the whole call that reads a sentence"
+spec:
+  # Filed by the PM, 2026-12-31, from the rulings on v1-e42-t10's proposal.
+  description: >-
+    **Why.** Before each model call, the budget guard adds what a cut has spent to the most the
+    call could cost, and refuses the call if the sum passes $0.75. For `search.claim`, which
+    reads the debater's sentence, it counts the text sent and leaves out the prompt's own
+    wording, the system prompt and the schema. So its figure is a little too low. v1-e42-t10's
+    proposal found the same gap for `cite.choose`, about $0.002 on a short article by its
+    estimate.
+    **What changes.** The figure for `search.claim` and for its one repair takes in the wording,
+    the system prompt and the schema. It never falls below what the call can cost. If
+    v1-e42-t10's second part has built this for `cite.choose`, the same code is used and not a
+    second way; if not, this task builds it for `search.claim` alone.
+    **What stays.** No cap moves. The four measured calls of v1-e42-t25 keep their counts, and
+    what a call really cost is recorded as today.
+    **When.** After v1-e42-t10's second part, or once it is settled that that part isn't built.
+    Never beside it. No debater's start waits for this.
+  priority: 3
+  constraints:
+    packages:
+      - debate_core.integrations.models
+      - debate_core.application
+      - packages/debate_core/tests
+      - docs/adr
+    forbidden:
+      - "A cap on spending raised"
+      - "A new prompt version, or a pin moved"
+      - "A live model call or a live request by a session or a test"
+      - "A debater's sentence in the repository or the report"
+  context:
+    - kind: TaskRef
+      name: v1-e42-t25-a-very-long-article-is-not-refused-by-an-over-count
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The guard's figure for a `search.claim` call and for its repair covers the wording, the
+        system prompt and the schema, on the promoted version and on each model a route gives
+        it, by tests shown failing first.
+    - id: ac2
+      description: >-
+        A cut whose spending so far leaves room for the old figure and not for the new one is
+        refused that call, and no cut passes $0.75, by tests.
+    - id: ac3
+      description: >-
+        The counts for `card.select`, `card.markup` and their repairs are unchanged, by the
+        tests that hold them today.
+    - id: ac4
+      description: >-
+        The saved usage records of `search.claim`, if there are any, show no call that used more
+        input tokens than the new figure. The report gives counts only.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e42-t41-the-guard-counts-a-finds-own-wording-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.9
+    debate/epic: v1-e42-student-web-card-cutting
+spec:
+  description: >-
+    The most a call to read a debater's sentence can cost includes the prompt's own wording.
+  goalRef:
+    name: v1-e42-t41-the-guard-counts-a-finds-own-wording
+  graph:
+    nodes:
+      - id: whole-call-counted
+        kind: Task
+        name: The whole call is counted
+        description: >-
+          The most a call to read a debater's sentence can cost includes the prompt's own
+          wording.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: The whole call is counted checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, -k, budget or measured_input or usage_router]
+status:
+  phase: Pending

@@ -6,14 +6,20 @@
 | Spec | [`plan_specs/v1/e42-student-web-card-cutting/t10-a-students-card-carries-the-authors-credentials.yaml`](../../plan_specs/v1/e42-student-web-card-cutting/t10-a-students-card-carries-the-authors-credentials.yaml) |
 | Epic / release | `v1-e42-student-web-card-cutting` / `v1.9` |
 | Branch | `task/v1-e42-t10-a-students-card-carries-the-authors-credentials` |
-| Session status | PARTIAL. The proposal is accepted and part 1 of 5 is built. The Goal stays InProgress |
+| Session status | PARTIAL. The proposal is accepted, part 1 of 5 is merged and part 2 is built. The Goal stays InProgress |
 
 ## Summary
 
-**Part 1 is built (2026-12-30).** A student's card page now says, under the cite, when the site found no credentials for a confirmed author. A
-card whose author was withheld no longer keeps that author's name. Parts 2 to 5 are not started. What was built, how it was tested and which
+**Part 2 is built (2026-12-31): the code the command line and the worker will share.** Nobody's cards change yet, because the worker isn't wired
+to it. On 174 saved dev sources and on the eval's recorded answers, the coach's cuts send the same requests and get the same cites as before. The
+one planned change is the budget guard's count, which is now $0.006 higher for each cite call. What was built, the evidence and what part 3 needs are in
+[Part 2](#part-2-the-shared-code), and the PM's rulings on it are in [the note of 2026-12-31](#the-pms-rulings-on-part-2-2026-12-31). There is
+[one question for the PM](#one-question-from-part-2).
+
+**Part 1 was built on 2026-12-30 and is merged.** A student's card page now says, under the cite, when the site found no credentials for a confirmed author. A
+card whose author was withheld no longer keeps that author's name. What was built, how it was tested and which
 deploys it needs are in [Part 1](#part-1-the-plain-line-and-the-withheld-name), and the PM's rulings are in
-[the note of 2026-12-30](#the-pms-rulings-2026-12-30). There is [one question for the PM](#one-question-from-part-1).
+[the note of 2026-12-30](#the-pms-rulings-2026-12-30). Parts 3 to 5 are not started.
 
 **The rest of this summary is the proposal as it was accepted.**
 
@@ -62,6 +68,31 @@ is `ended_by`, which a declined call sets and which ends the job.
 **The coach's words.** The coach approved two sentences on 2026-12-30, to be used word for word. Both end with "or look the author up" or "or look
 the authors up", which the proposal's section 8 did not have. With several authors and no credentials at all, the first sentence says "the authors"
 both times.
+
+## The PM's rulings on part 2, 2026-12-31
+
+Part 2 is the shared code and nothing of parts 3 to 5. On part 1's question: yes, the page says nothing when several authors have credentials that
+name none of them.
+
+**Nothing changes for anybody yet.** The worker isn't wired to the step, and the coach's cuts keep the same request, answer and cite. The guard's count
+is the one change they may see.
+
+1. **One rule for which version.** It moves from the command line's container into `cite_choice.py`. The version is a constant tied to the pin in
+   `config/promoted.yaml`. There is no pin yet, so it is None. Dev's setting still overrides it on the command line. The worker and prod's command
+   line keep refusing that setting.
+2. **Credentials only.** Every other field stays as the page states it, with the same marks. The model is asked only when a person is confirmed as
+   the author and the page's metadata gives no credentials. Credentials are kept only for confirmed authors, are never verified, and pass every check
+   of today's rules. An organization is never credited here.
+3. **Linked pages off.** No linked page is asked for or read from the store, and nothing in the request comes from one. An arXiv paper's abstract page
+   is read as today.
+4. **No failure costs a card.** Whatever fails, the card keeps the harvested cite, and only an unexpected error's type is logged. A cancelled job is
+   still cancelled, and a missing prompt still stops the program at its start. In a web job a failed cite call sets none of the three marks, its cost
+   still counts, and an unknown cost still counts as the whole $0.75. In the line of counts the article keeps the stage it would have had, and the
+   call's time and money are in the line.
+5. **The guard's count** for `cite.choose` and its repair also covers the wording, the system prompt and the schema. No cap changes, and
+   `search.claim` is a task of its own.
+6. **The job's page** keeps saying that it is checking the card while the cite call runs. A later `card.select` or `card.markup` call still says that a
+   passage is being cut.
 
 ## Part 1: the plain line and the withheld name
 
@@ -137,6 +168,120 @@ existing test of the worker already pins the tag, the whole cite and the text of
 **When several authors have credentials that name none of them, should the page say nothing?** An example is two authors and "Masons at the Slate
 Guild". The site can't tell whether that covers one author or both. The rulings don't cover it. I built it to say nothing, and I recommend keeping
 that: "none for some of the authors" could be untrue. Nothing waits on the answer.
+
+The PM's answer, 2026-12-31: yes, it says nothing.
+
+## Part 2: the shared code
+
+### What was built
+
+| Ruling | How it works now | Where |
+|---|---|---|
+| 1. The version | `cite_chooser` gives the step at dev's setting, else at `PROMOTED_CITE_CHOOSE_VERSION`, else gives none. A version no prompt file has is refused before anything is fetched. A test holds the constant and the pin together | [cite_choice.py](../../packages/debate_core/src/debate_core/application/cite_choice.py) |
+| 2. Credentials only | `CitationService(credentials_only=True)`. The request, the checks and the repair are those of the coach's cuts, so what was measured of 1.1.0 holds. The answer's author and date are then dropped. Each author's credentials go to the one confirmed author who is the same person, and are checked again as that author's | [citation_service.py](../../packages/debate_core/src/debate_core/application/citation_service.py) |
+| 3. Linked pages | `CitationService(linked_pages=False)`. The reader of authors' pages gets no pages at all, from the network or the store. The abstract page is read by other code, which is unchanged | The same |
+| 4. Failures | The whole step, from reading the page to dating the credentials, is inside one catch. A cancel passes through it. `WatchedModel` knows a cite call and its repair, and leaves the three marks alone for them | The same, and [limits.py](../../packages/debate_core/src/debate_core/application/cut_jobs/limits.py) |
+| 5. The count | See [below](#the-guards-count) | [measured_input.py](../../packages/debate_core/src/debate_core/integrations/models/measured_input.py) |
+| 6. The page | A cite call says "checking" and any other call after it says "cutting". It writes a stage only when it changes | `limits.py` |
+
+**Credentials that could be somebody else's are left out.** That covers a name two of the authors could have, two people one author could be, and a role
+that stands beside a co-author the answer didn't name.
+
+### Nothing changes for the coach's cuts
+
+The code of `dev` at `43f47a3` and this branch were run side by side, with the network blocked. All of these were counted.
+
+| What was run | Cites that differ | Requests that differ |
+|---|---|---|
+| 174 saved dev sources with no step, as the web is today | 0 | None are sent |
+| The same 174 with the step, and a stand-in that agrees with the page | 0 | 0 of 174 |
+| The same, and a stand-in that writes credentials | 0 | 0 of 175 |
+| The same, and a stand-in that picks the last author and date listed, and writes credentials | 0 | 0 of 175 |
+| The eval's recorded 1.1.0 answers, 20 golden cards of the dev split | 0 | 0. A changed request would have no recorded answer |
+| The eval's second set, 13 cards | 0 | 0, for the same reason |
+
+The eval's reports and details are the same in every value but the commit they name. One of the 175 saved sources is a held-out golden card's, and was left out
+unread. No held-out card was opened.
+
+**What does differ for the coach's cuts,** apart from the count:
+
+* **A cut that ended with no card now gets one.** When the step failed in a way nobody expected, or its configuration failed at the call, the whole cut
+  ended with an error. Now the card has the harvested cite, and one warning in the log names the error's type. None of the runs above met this case.
+
+### The credentials alone, on the same sources
+
+| Counted on | Asked | Any other field changed | Cards with credentials |
+|---|---|---|---|
+| 174 saved dev sources, with the stand-in that writes credentials | 113 | 0 | From 8 to 69 |
+| The same, with the stand-in that also changes the author and date | 113 | 0 | From 8 to 53 |
+| 20 golden cards of the dev split, with the recorded answers | 14 | 0 | From 3 to 14. The coach's way gives 16 |
+| 13 cards of the second set, with the recorded answers | 12 | 0 | From 0 to 10. The coach's way gives 11 |
+
+* The stand-in copies words from the page, so its counts say what passes the checks, not how good a model's words are.
+* With linked pages off, none of the requests for the saved sources held a linked page's words. The two sets of recorded answers were run with linked pages on, since a request
+  without them may have no recorded answer.
+
+### The guard's count
+
+**It is a bound no request can pass, not a measured one.** The guard counts one token for each byte of the variables, as it does for any call, and adds 6,000
+for all the rest. No tokenizer makes more than one token of a byte.
+
+* **The rest is at most 5,061 bytes** (counted), for 1.1.0's first call: its wording, system prompt and tool with the schema. 1.0.0's is 4,307, and a
+  repair's is about 2,200, because its variables already hold the first call's wording. That leaves about 900 tokens for the wording Anthropic itself
+  adds to a tool call.
+* **It holds for every version and model.** A test renders each registered version and its repair, and fails if one no longer fits.
+* **On the 39 recorded calls,** the real count was at most 31% of the new bound. On 14 of them it was above the old one, by up to 875 tokens, which is
+  about $0.0009 (all counted).
+
+**What it changes for the coach's cuts.** Each cite call and each repair now counts $0.006 more before it starts. What a call really costs is
+what gets recorded, as before.
+
+* **A call that ran before can now be refused,** but only when the run, the day or the month is within $0.006 of its limit. The card then keeps the
+  harvested cite, as for any refused cite call today.
+* **While the call runs,** those $0.006 are held too. A second cut running beside it could be refused in the same narrow case.
+
+### How it was tested
+
+**Failing first.** The changed test files ran against `43f47a3`'s code with only the new names added: 42 failed and 402 passed, each failure at its own check.
+The six new cases that pass there hold what must stay so, such as a cancel and an abstract page, and the breaks below cover them.
+
+**The failures of ruling 4** each ran through the whole job, with the step wired in the test alone: the reader breaks, an answer is refused after its
+repair, a call is declined, the model is unavailable, a call is cut off at minute 14, no money is left, and no time is left. Each job was compared with the same
+job without the step. The card, its cite, the job's outcome, the articles tried and their stages are the same. The cost and the line's time and money are
+the step's own. In the five cases with time left, the second article is still tried.
+
+**Broken on purpose.** 18 breaks, one at a time, and the tests caught each one:
+
+| Rule | Breaks |
+|---|---|
+| Whose credentials | No second check under the cite's own names; credentials kept by position, not by person; a name two authors could have; two people one author could be; a past role left as present |
+| When it is asked | An unconfirmed author; an organization; credentials in the metadata |
+| Failures | A cancel caught too; the error's text logged |
+| The job | A repair not known as a cite call; an unknown cost not counted; a cut-off call that costs nothing; a page that never goes back to "cutting" |
+| The rest | Linked pages off also stops the abstract page; the count without the wording; the wording's 6,000 made 5,000; the constant moved without the pin |
+
+Two of them passed at first, so I added the test of credentials that may be somebody else's.
+
+### What part 3 needs from this part
+
+* **The wiring.** In the worker's container: `chooser=cite_chooser(guard)`, `credentials_only=True` and `linked_pages=False`. With no pin it gives no
+  step, so the worker's cards stay the same until part 4.
+* **A way to show the step in a test.** Setting `PROMOTED_CITE_CHOOSE_VERSION` in the test turns it on.
+* **The test of ruling 4,** that the cite call goes only to Amazon's Haiku 4.5. Nothing here depends on the model.
+* **The page's words** for credentials a model wrote.
+* **ADR-0021.** Its part on the measured bound says that every other prompt keeps one token a byte. That is no longer so for `cite.choose`, and the web will use it
+  from part 3.
+* **For part 4:** the pin and the constant move together, and `cite.choose` joins the list of tied prompts in `test_promotion_manifest.py`.
+
+### Deploys
+
+None. The worker's own cards stay the same, and the coach's command line gets the code with its next build.
+
+### One question from part 2
+
+**Should the note that an author has no credentials be fixed on the command line, and when?** `cut` can name an author as having none when the cite has an
+initial and the credentials have the whole name. I recommended fixing it in part 2. The rulings for part 2 keep the coach's cuts the same and don't name it, so I
+left it alone. I recommend a small task of its own: it changes a note, never the cite.
 
 ## The proposal
 
@@ -471,21 +616,32 @@ will need its own recording and its own move of the pin.
 
 | Node | Status | Notes |
 |---|---|---|
-| The one build node | PARTIAL | Part 1 of 5 is built. Parts 2 to 5 are later sessions |
+| The one build node | PARTIAL | Parts 1 and 2 of 5 are built. Parts 3 to 5 are later sessions |
 
 ## Acceptance criteria
 
 | Criterion | Status | Evidence |
 |---|---|---|
 | ac1: the proposal is ruled on | PASS | Accepted with changes on 2026-12-30: see [the rulings](#the-pms-rulings-2026-12-30) |
-| ac2: a web card carries the credentials, and the harvested cite when the step fails | NOT RUN | Parts 2 and 3 |
-| ac3: no cut passes $0.75, and each added page obeys the worker's rules | NOT RUN | Parts 2 and 3. Sections 3 and 4 give the design |
+| ac2: a web card carries the credentials, and the harvested cite when the step fails | NOT RUN | The shared code is built in part 2. The worker uses it from part 3 |
+| ac3: no cut passes $0.75, and each added page obeys the worker's rules | NOT RUN | The guard now covers the whole cite call, and linked pages can be kept off (part 2). The worker uses both from part 3 |
 | ac4: the page's words, and one dev web cut | NOT RUN | The words for a card with none are built. The words for credentials a model wrote are part 3, and the dev web cut is part 5, the operator's |
 | ac5: an arXiv link carries the abstract page's cite | NOT RUN here | Built by `v1-e42-t33`, whose Goal is still InProgress for the operator's check. Left out of this task by the brief |
 
 The Goal stays InProgress, so this merges as partial.
 
 ## Files changed
+
+**Part 2:**
+
+* `debate_core`: `application/cite_choice.py`, `application/citation_service.py`, `application/cut_jobs/limits.py`, `application/budget.py` (a docstring),
+  `integrations/models/measured_input.py`, `integrations/models/usage_router.py`. Neither `domain` nor `evidence` changed, nor did `author_sources.py`.
+* `debate_cli`: `container.py`.
+* Tests, all in `debate_core`: `test_cite_choice.py`, `test_cite_choice_in_a_cite.py`, `test_cite_choose_version_setting.py`, `test_author_sources.py`,
+  `test_arxiv_cites.py`, `test_cut_job_limits.py`, `test_cut_job_runner.py`, `test_card_call_pricing.py`, `test_promotion_manifest.py`.
+* This report.
+
+**Part 1:**
 
 * `debate_core`: `application/cut_jobs/finished_card.py`, `application/cut_jobs/page_words.py`, `application/cite_gaps.py`. Neither `domain` nor
   `evidence` changed.
@@ -499,9 +655,34 @@ The Goal stays InProgress, so this merges as partial.
 
 | Tests added | Tests removed | Seconds added |
 |---|---|---|
-| 6 (18 cases) | 0 | About 0.5 (measured) |
+| Part 1: 6 (18 cases) | 0 | About 0.5 (measured) |
+| Part 2: 15 (46 cases), and 2 more cases of existing tests | 2 | About 15 on a very busy Mac, run one after another (measured) |
+
+The two removed in part 2 were replaced. One held that a configuration error at the call ends the cut, which ruling 4 changes. The other held that the pin
+is absent, which the test of the constant and the pin now covers.
 
 ## Checks
+
+**Part 2:**
+
+| Check | Result |
+|---|---|
+| `uv run scripts/validate_specs.py`, `check_links.py`, `check_command_blocks.py --base origin/dev` | OK |
+| The nine changed test files | 444 passed |
+| `ruff check .`, `ruff format --check .` | OK |
+| `pyright`, the whole project | 0 errors |
+| `lint-imports`, `scripts/check_thin_handlers.py` | 24 kept, 0 broken; OK |
+| The affected set, once: `.venv/bin/python scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` | **Stopped at its 600-second limit** on a busy Mac, at 81% of the first pass. No test had failed. It never reached the slow tests. The selection was 520 of 1,022 files |
+| The 60 test files that name the changed code, by name | 3,519 passed |
+| The slow tests in those 60 files | There are none |
+
+**Left to the pull request's CI,** which must be green before the merge: the rest of the affected set and its slow tests, `tests/smoke`, and the command
+line's `bucket_mode` tests. No file in either of those two changed.
+
+**A mistake of mine.** Two of my commands started the whole suite, because their list of files came out empty. The rule is never to do that. Each was
+stopped at its 115-second limit with no failure, and I count neither as a result.
+
+**Part 1:**
 
 | Check | Result |
 |---|---|
@@ -523,7 +704,7 @@ other slow tests), `tests/smoke`, and the command line's `bucket_mode` tests. Th
 
 ## Deviations from the spec
 
-None in part 1. The rulings change the spec in three places, for the PM to write in before part 2:
+None in parts 1 and 2. The rulings change the spec in three places, for the PM to write in. It has none of them on `dev` today:
 
 * the web takes the credentials alone (question 2);
 * linked pages are left out (ruling 3). The spec has the worker read every source that `v1-e09-t42` was ruled to read;
@@ -533,6 +714,9 @@ None in part 1. The rulings change the spec in three places, for the PM to write
 ## Decisions and assumptions
 
 * **The line has the same box as the site's other things to check,** such as "Check the date. This site could not confirm it."
+* **Part 2: the model's credentials are asked for with the whole request,** author and date candidates included. A shorter request would be a new prompt
+  version, with its own recording.
+* **Part 2: a cite call's failure at Anthropic would still be logged** with its HTTP status and type, as any other. It sets no mark.
 * **The coach's page of a student's cut doesn't show the line.** It shows none of the page's notes about the cite today.
 * **An author the site only guessed gets no line.** The ruling says "a confirmed author".
 
@@ -547,7 +731,8 @@ None in part 1. The rulings change the spec in three places, for the PM to write
 
 ## Operator follow-ups
 
-* Show the coach the four sample pages.
+* Nothing for part 2: it needs no deploy.
+* **From part 1:** the coach has approved the four sample pages.
 * After the merge, the tub's deploy for the line and the worker's for the withheld name, when the PM says so. See [Which deploys it
   needs](#which-deploys-it-needs).
 
@@ -555,7 +740,7 @@ None in part 1. The rulings change the spec in three places, for the PM to write
 
 * **A withheld author's name in the stored card** is fixed by part 1.
 * **`cut` on the command line can say an author has no credentials when they do,** if the cite has an initial and the credentials have the whole name.
-  It uses the rule in `author_sources.py`, which part 1 left alone. Part 2 changes that file, so I recommend fixing it there.
+  It uses the rule in `author_sources.py`, which parts 1 and 2 left alone. See [the question](#one-question-from-part-2).
 * **`search.claim`'s small gap in the budget guard** is a task of its own (ruling 9).
 * **More than half of the cites inside a cut need a repair** (34 of 61, counted). Finding out why would nearly halve the step's cost. That is
   `v1-e09-t89`'s ground.

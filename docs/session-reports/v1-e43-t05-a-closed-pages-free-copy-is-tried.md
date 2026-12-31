@@ -417,7 +417,8 @@ printed counts alone.
 |---|---|---|
 | 0 | 0 | 0 |
 
-No test was run, because only this document changed. The checks run on it are listed under Decisions.
+The affected set ran once: 50 test files, 1,601 passed in 123 seconds. `tests/smoke` and the command line's `bucket_mode`
+tests are left to the pull request's CI. The other checks are listed under Decisions.
 
 ## Deviations from the spec
 

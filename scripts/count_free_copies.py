@@ -567,7 +567,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     choice.add_argument("--dry-run", action="store_true", help="count what would be asked for; send nothing")
     choice.add_argument("--execute", action="store_true", help="ask for the copies")
     arguments = parser.parse_args(argv)
-    for number in (signal.SIGTERM, signal.SIGHUP):
+    for number in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
         signal.signal(number, _stop_like_control_c)
 
     def work() -> None:

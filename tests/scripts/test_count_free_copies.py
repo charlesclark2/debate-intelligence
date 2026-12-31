@@ -363,17 +363,25 @@ def test_a_failure_prints_none_of_its_words_and_leaves_no_folder(
         assert (code, text.startswith("FAILED: JSONDecodeError, at line ")) == (1, True)
 
 
-def test_no_model_can_be_called_because_a_whole_run_loads_no_model_code(tmp_path: Path) -> None:
-    """In a process of its own, since another test may have loaded some here."""
+def test_a_whole_run_loads_no_model_code_and_shows_no_library_s_log_or_warning(tmp_path: Path) -> None:
+    """With no model code there is no model to call. In a process of its own, since another test may have
+    loaded some here, and pytest takes a log line and a warning before a person would see them."""
     code = """
+import logging
 import sys
+import warnings
 from pathlib import Path
 from tests.scripts.test_count_free_copies import AccessStatus, Fetchers, Finds, page, run
 
 finds = Finds(Path(sys.argv[1]))
 address = finds.add("one", tried=AccessStatus.ERROR)
 finds.save()
-code, rows, _ = run(finds, Fetchers({address: (page("Silt and the one river"), "text/html")}), in_a=1)
+fetchers = Fetchers({address: (page("Silt and the one river"), "text/html")})
+async def grumble(url):
+    logging.getLogger("a.library").error("harbor %s", url)
+    warnings.warn(f"harbor {url}")
+fetchers.before = grumble
+code, rows, _ = run(finds, fetchers, in_a=1)
 model_code = ("debate_core.integrations.models", "debate_cli.container", "anthropic", "boto3")
 loaded = [name for name in sys.modules if name.startswith(model_code)]
 print(code, rows["read and the right article"][0], loaded)
@@ -386,4 +394,4 @@ print(code, rows["read and the right article"][0], loaded)
         check=True,
         timeout=60,
     )
-    assert ran.stdout.strip() == "0 1 []"
+    assert (ran.stdout.strip(), ran.stderr) == ("0 1 []", "")

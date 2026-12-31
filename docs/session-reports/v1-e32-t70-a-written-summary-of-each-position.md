@@ -738,9 +738,21 @@ debater's name in small letters. The coach's page asks about both.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-30
 
-**Notes:**
+**Notes:** Accepted, as a partial: the code, the prompt, the policy words and the operator's blocks are done. ac5 (the coach's reading of 20) and ac6 (one report by hand) come after the merge, so the Goal stays `InProgress`.
+
+**What I checked.** I read the stage, the checks, the draw, the test, the page, the store, the scan's change and both runbooks against the rulings of 2026-12-30. The policy's two sentences are the coach's approved words. Joined with today's dev, the 3,241 tests closest to the change pass, slow ones included. I planted 14 faults one at a time: a name kept in a prompt, an answer, a cassette or a saved summary, a cap that ends the report, a report asking before the coach's pass, one team's file standing for "teams", and others. The tests catch 13. The fourteenth, one of two guards that keep a summary off a page while `accepted` is null, changes nothing by itself, because the second guard holds. I ran neither block, and I did not run the whole suite: the pull request's CI covers it and must be green before the merge.
+
+**The four points under Deviations:**
+1. A kind that runs out gives its place to the same event's other kinds: accepted. It was fixed before any recording.
+2. `landscape.position_summary` on `evaluation_only`: yes, until the coach's reading passes and a weekly run may ask.
+3. The `accepted` entry as the switch: accepted. It is set by a pull request after a pass, never by hand on one machine.
+4. The purge's deletion in Step 2: accepted, for the reason given.
+
+**The blocks.** Block 1 may run on Thursday 2026-12-31 or later, never on a Wednesday, after that day's other steps on the bucket: the restore holds dev's run lock. The PM reads its six lines before block 2. Block 2 costs about $0.24, and never over $1.00 over all its runs. This merges first, and the blocks then run from a worktree that holds dev, with `WORKTREE` set to it and nothing else changed.
+
+**Known and accepted.** Until `v1-e40-t57`, a weekly run replaces a report that has summaries with one that has none. The checks can't catch a reversed claim or a debater's name in small letters: the coach's page asks about both.

@@ -71,7 +71,7 @@ spec:
         The report lists every other user of terminated_on and terminated_on_sigterm, whether it
         deletes private files after a loop, and what was done.
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

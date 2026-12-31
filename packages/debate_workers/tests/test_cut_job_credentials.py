@@ -114,8 +114,7 @@ def cite_calls(world: CutWorkerWorld) -> list[str]:
 def test_a_web_card_has_the_credentials_its_article_states_once_a_version_is_promoted(
     world: CutWorkerWorld, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """ac2 and ac4. Nothing else in its cite changes, and the author's linked page is not asked for.
-    The answer's date is one the cite doesn't take."""
+    """ac2 and ac4. Nothing else in its cite changes, though the answer picks another date."""
     job, card = cut(world)
 
     written = card.citation.author_credentials
@@ -126,7 +125,6 @@ def test_a_web_card_has_the_credentials_its_article_states_once_a_version_is_pro
         False,
     )
     assert cite_calls(world) == [f"cite.choose@1.1.0 on {HAIKU}"]
-    assert world.pages.requested == [ROBOTS, ARTICLE]
     shown = FinishedCard.of(card, manifest_of(world).snapshots[0])
     assert f"{CREDENTIALS} (as of 2019)" in shown.cite
     file = world.s3.get_object(Bucket=BUCKET, Key=f"jobs/{JOB_ID}/card.docx")["Body"].read()
@@ -143,6 +141,21 @@ def test_a_web_card_has_the_credentials_its_article_states_once_a_version_is_pro
     without = {"author_credentials": before.citation.author_credentials, "credentials_dated": ()}
     kept = card.citation.evolve(**without, accessed_at=before.citation.accessed_at)
     assert kept == before.citation
+
+
+def test_a_web_cut_asks_for_no_page_its_article_links_to_when_the_article_gives_no_credentials(
+    world: CutWorkerWorld,
+) -> None:
+    """The byline links to the author's own page, which the coach's cut would read."""
+    bare = PAGE.replace(f"<p>Mara Quell is a {CREDENTIALS}.</p>".encode(), b"")
+    assert bare != PAGE
+    world.pages = transport_with_page(ARTICLE, bare)
+    world.bedrock.cite = None
+
+    job, card = cut(world)
+
+    assert (job.state, card.citation.author_credentials.value) == (CutState.DONE, None)
+    assert world.pages.requested == [ROBOTS, ARTICLE]
 
 
 @pytest.mark.parametrize("routes", ["", CARD_ROUTES], ids=["todays-routes", "card-prompts-at-anthropic"])
@@ -193,7 +206,7 @@ def test_a_web_card_keeps_its_harvested_cite_when_the_step_fails(
     assert (job.cost == UNKNOWN_COST) is isinstance(cite, ProviderUnavailable)
 
 
-@pytest.mark.parametrize(("left", "calls"), [(50_000, 2), (30_000, 1), (10_000, 0)])
+@pytest.mark.parametrize(("left", "calls"), [(50_000, 2), (30_000, 1), (15_000, 0)])
 def test_a_cut_near_its_limit_never_passes_it_for_its_credentials(
     world: CutWorkerWorld, left: int, calls: int
 ) -> None:

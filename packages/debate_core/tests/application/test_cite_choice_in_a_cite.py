@@ -26,7 +26,7 @@ from debate_core.domain.enums import CitationFieldSource
 from debate_core.integrations.models.prompt_registry import PromptRegistry
 from debate_core.testing.fakes.model_router import ScriptedModelRouter
 
-REPOSITORY: Final = Path(__file__).resolve().parents[4]
+PROMPTS: Final = PromptRegistry.load(Path(__file__).resolve().parents[4] / "prompts")
 URL: Final = "https://tidewater.example/briefs/harbor-dredging"
 PAGE: Final = b"""<html><head><meta name="author" content="Dana Editor"></head><body>
 <div class="byline">By Mara Quell</div><p>Silt is rising in the harbor.</p>
@@ -49,7 +49,7 @@ def resolve(
 
     async def scenario() -> CitationResolution:
         world = CitationWorld(with_crossref=False)
-        guard = StructuredOutputGuard(router, PromptRegistry.load(REPOSITORY / "prompts"))
+        guard = StructuredOutputGuard(router, PROMPTS)
         service = CitationService(
             articles=world.articles,
             snapshots=world.snapshots,

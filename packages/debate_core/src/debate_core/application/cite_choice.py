@@ -49,12 +49,24 @@ the same people in another order or spelling (:func:`~debate_core.retrieval.auth
 verified field stays as it was, and quals written for the answer's order go to the right person. An answer
 that adds, replaces or drops a person is taken, unverified.
 
+## The credentials alone (`v1-e42-t10`)
+
+A caller may take only the credentials. The request is the same, so what was measured of a version holds, and
+the answer is checked and repaired by the same rules. What it says of the author and the date is then
+dropped, and each author's quals are kept only for the one author of the cite they are about, and checked
+again as that author's.
+
 ## Failing open
 
 A cite is never refused for its choice. A refused answer, a model that cannot be asked, a call nobody
 recorded, and a call the budget guard refuses all keep the deterministic cite, with a warning and the
-error's code on the :class:`ChoiceOutcome`. A configuration error is not caught: a prompt that is not
-registered is a broken build.
+error's code on the :class:`ChoiceOutcome`. What nobody expected is
+:meth:`~debate_core.application.citation_service.CitationService.resolve`'s to catch. A prompt that is not
+registered is a broken build, and :class:`CiteChooser` refuses to be built with it.
+
+## Which version is asked
+
+:func:`cite_chooser` says, for every program that cuts cards.
 
 ## What it never holds
 
@@ -107,6 +119,7 @@ __all__ = [
     "MAX_AUTHORS_WITH_QUALS",
     "MAX_NAMED_AUTHORS",
     "MAX_QUALS_WORDS",
+    "PROMOTED_CITE_CHOOSE_VERSION",
     "AuthorOffer",
     "AuthorQuals",
     "ChoiceOutcome",
@@ -118,6 +131,7 @@ __all__ = [
     "WrittenQuals",
     "apply_choice",
     "choice_problems",
+    "cite_chooser",
     "cite_offer",
 ]
 
@@ -127,6 +141,13 @@ CITE_CHOOSE_PROMPT_ID: Final = "cite.choose"
 """The registered prompt a cite's choice is asked of (`prompts/cite/choose.md`)."""
 
 CITE_CHOOSE_PROMPT_VERSION: Final = "1.1.0"
+"""The version a :class:`CiteChooser` asks unless it is built with another. It promotes nothing: what a
+composition root asks is :func:`cite_chooser`'s to say."""
+
+PROMOTED_CITE_CHOOSE_VERSION: Final[str | None] = None
+"""The promoted version of `cite.choose`, or None: none is promoted, and a cut with no other version set asks
+no model for its cite (`v1-e42-t10`). It is `config/promoted.yaml`'s pin, and a test refuses either changed
+alone."""
 
 CITE_CHOOSE_TASK_CLASS: Final = TaskClass.HIGH_VOLUME
 """A short, cheap call: Haiku 4.5 on Bedrock (the PM's ruling, 2026-12-15)."""
@@ -541,6 +562,22 @@ def _without_refused_quals(answer: CiteChoice, offer: CiteOffer) -> CiteChoice:
     return answer.model_copy(update={"quals": kept})
 
 
+def _credentials_alone(answer: CiteChoice, offer: CiteOffer) -> CiteChoice:
+    """`answer` with nothing but its quals, each for the one author of the cite it names (`v1-e42-t10`).
+
+    An author the cite does not have, or one that could be two of its authors, gets none."""
+    chosen = _chosen_authors(answer, offer) if answer.quals else None
+    if chosen is None or not offer.cite_has_authors:
+        return CiteChoice()
+    named, own = chosen[0], offer.authors[0].names
+    kept: list[AuthorQuals] = []
+    for quals in answer.quals:
+        places = [place for place, name in enumerate(own) if same_person(name, named[quals.author - 1])]
+        if len(places) == 1 and sum(same_person(own[places[0]], other) for other in named) == 1:
+            kept.append(quals.model_copy(update={"author": places[0] + 1}))
+    return CiteChoice(quals=tuple(kept))
+
+
 def _places_in(chosen: tuple[str, ...], names: tuple[str, ...]) -> list[int] | None:
     """Where each of `chosen` stands in `names`, when the two are the same people; else None."""
     waiting = list(enumerate(map(person_key, names)))
@@ -694,11 +731,17 @@ def _label(region: CiteRegion) -> str:
 
 
 class CiteChooser:
-    """Asks `cite.choose` for a cite's choice; see the module docstring."""
+    """Asks `cite.choose` for a cite's choice; see the module docstring.
+
+    Its prompt is looked up when it is built, so one that no prompt file registers stops the program at its
+    start with a :class:`~debate_core.application.settings.ConfigurationError`.
+    """
 
     def __init__(
         self, *, guard: StructuredOutputGuard | None, prompt_version: str = CITE_CHOOSE_PROMPT_VERSION
     ) -> None:
+        if guard is not None:
+            guard.prompts.get(CITE_CHOOSE_PROMPT_ID, prompt_version)
         self._guard = guard
         self._prompt_version = prompt_version
 
@@ -706,11 +749,14 @@ class CiteChooser:
     def prompt_version(self) -> str:
         return self._prompt_version
 
-    async def choose(self, citation: Citation, offer: CiteOffer, *, url: str) -> ChoiceOutcome:
+    async def choose(
+        self, citation: Citation, offer: CiteOffer, *, url: str, credentials_only: bool = False
+    ) -> ChoiceOutcome:
         """`citation` after the model's choice, or as it was with a warning saying why.
 
         Nothing is asked when there is nothing to choose: no region to read, and at most one candidate
-        for the author and one for the date.
+        for the author and one for the date. With `credentials_only`, what is asked is the same, and only
+        the credentials of `citation`'s own authors are taken from the answer.
         """
         if not offer.regions and len(offer.authors) <= 1 and len(offer.dates) <= 1:
             return ChoiceOutcome(citation=citation)
@@ -742,8 +788,6 @@ class CiteChooser:
                     if attempt == 1 or problem.loc[0] != "quals"
                 ],
             )
-        except ConfigurationError:
-            raise
         except ModelOutputError as refused:
             return _fell_open(citation, "the model's choice did not validate after one repair", refused)
         except (BudgetExceededError, UnpricedModelError) as refused:
@@ -751,6 +795,8 @@ class CiteChooser:
         except DomainError as unavailable:
             return _fell_open(citation, "the model could not be asked", unavailable)
         answer = _without_refused_quals(result.output, offer)
+        if credentials_only:
+            answer = _without_refused_quals(_credentials_alone(answer, offer), offer)
         answer = _with_past_roles_marked(answer, offer, citation.publication.value)
         chosen, fields = apply_choice(citation, answer, offer, prompt_version=self._prompt_version)
         return ChoiceOutcome(
@@ -762,3 +808,25 @@ def _fell_open(citation: Citation, reason: str, error: BaseException) -> ChoiceO
     code = error_code_of(error)
     logger.warning("cite.choose fell open; the cite keeps its harvested values", extra={"error_code": code})
     return ChoiceOutcome(citation=citation, warning=f"{reason}; {_FELL_OPEN} ({code})", code=code)
+
+
+def cite_chooser(guard: StructuredOutputGuard, *, configured: str | None = None) -> CiteChooser | None:
+    """The step a cut asks for its cite (`v1-e09-t20`), or None: every cite is then the harvested one.
+
+    The version is `configured`, dev's `models.cite_choose_version`, a draft included, when it is set, and
+    otherwise :data:`PROMOTED_CITE_CHOOSE_VERSION`. One no prompt file registers is refused here with
+    :class:`~debate_core.application.settings.ConfigurationError`, before anything is fetched or asked.
+    """
+    version = configured if configured is not None else PROMOTED_CITE_CHOOSE_VERSION
+    if version is None:
+        return None
+    try:
+        return CiteChooser(guard=guard, prompt_version=version)
+    except ConfigurationError as error:
+        setting = "models.cite_choose_version"
+        named_by = setting if configured is not None else "config/promoted.yaml"
+        raise ConfigurationError(
+            f"invalid configuration: {named_by} names {CITE_CHOOSE_PROMPT_ID}@{version}, "
+            f"which no prompt file registers: {error}",
+            field=setting if configured is not None else None,
+        ) from error

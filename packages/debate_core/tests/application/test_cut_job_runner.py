@@ -8,6 +8,7 @@ say what each test needs. The whole pipeline on recorded pages is the worker's o
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import zipfile
@@ -25,14 +26,16 @@ from tests.fixtures.card import card_world
 from tests.fixtures.card.card_world import REPOSITORY_ROOT, CardWorld, paragraphs_of
 from tests.fixtures.card.every_page_router import EVERY_PAGE_SELECTION, EveryPageRouter
 
+from debate_core.application import citation_service
 from debate_core.application.article_fetch import FetchReport, SnapshotSummary
 from debate_core.application.batch_cut_service import Cutting
 from debate_core.application.budget import BudgetExceededError
 from debate_core.application.card_selection import CardSelector
 from debate_core.application.card_types import CardFailure, CardFailureReason, CutRequest, CutResult
 from debate_core.application.citation_service import CitationResolution, CitationService
+from debate_core.application.cite_choice import CITE_CHOOSE_PROMPT_ID, CiteChooser
 from debate_core.application.claim_reading import ClaimReading
-from debate_core.application.cut_jobs import runner
+from debate_core.application.cut_jobs import limits, runner
 from debate_core.application.cut_jobs.finished_card import FinishedCard
 from debate_core.application.cut_jobs.record import (
     CutCost,
@@ -56,10 +59,11 @@ from debate_core.application.export_service import ExportService
 from debate_core.application.federated_ranking import RankedCandidate
 from debate_core.application.federated_search import SearchTopics
 from debate_core.application.federated_search_types import SearchOutcome, SearchRequest
+from debate_core.application.find_meter import cost_of_a_call
 from debate_core.application.ports.cite_pages import CitePage, CitePages, CitePageUnavailable
 from debate_core.application.ports.model_router import ModelRouter
 from debate_core.application.ports.passage_check import PassageChecker
-from debate_core.application.structured_output import StructuredOutputGuard
+from debate_core.application.structured_output import StructuredOutputGuard, repaired_prompt_id
 from debate_core.application.tub.audit import AuditAction, AuditRecord
 from debate_core.domain import (
     AccessStatus,
@@ -239,6 +243,8 @@ class Stage:
     credentials_unconfirmed: bool = False
     unconfirmed: Sequence[Sequence[str]] = ()
     """The cite fields each cut's page only guesses at, in the order they are cut."""
+    asks_for_credentials: bool = False
+    """Whether each cite's credentials are asked for, as a web cut's will be (`v1-e42-t10`)."""
     cites_have_pages: bool = False
     """Whether each cut asks for a page for its cite."""
     pages_asked: list[bool] = field(default_factory=list[bool])
@@ -304,6 +310,16 @@ class Stage:
             ),
             passages=self.passages,
         )
+        if self.asks_for_credentials:
+            asking = CitationService(
+                articles=self.world.articles,
+                snapshots=self.world.snapshots,
+                edit_log=self.world.edit_log,
+                chooser=CiteChooser(guard=StructuredOutputGuard(router, self.world.registry)),
+                credentials_only=True,
+                linked_pages=False,
+            )
+            self.world.service.resolve = asking.resolve  # pyright: ignore[reportAttributeAccessIssue]
         if self.unconfirmed:
             guessed = PartsNobodyConfirmed(self.world.service, self.unconfirmed)
             self.world.service.resolve = guessed.resolve  # pyright: ignore[reportAttributeAccessIssue]
@@ -1446,6 +1462,124 @@ async def test_a_cut_jobs_log_has_one_line_of_what_became_of_its_articles(
     assert articles["not_reached"] == counts[0] - counts[1]
     assert line["seconds"]["parts"]["opening"] == stage.each_fetch_takes.total_seconds() * len(stage.fetched)
     assert line["seconds"]["command"] == (stage.now - CREATED_AT).total_seconds() - 3
+
+
+A_CALL: Final = timedelta(seconds=4)
+"""How long each cite call below takes. Each one that is answered costs $0.004."""
+A_REFUSED_ANSWER: Final = {"author_candidate": 9}
+
+
+class AsksForCredentials(EveryPageRouter):
+    """Cuts as `EveryPageRouter` does, and answers a cite call or its repair with `cite`: an answer, an error
+    to raise, or None for a call that never ends. The markup's answer arrives `late` into the job."""
+
+    stage: Stage
+
+    def __init__(
+        self, cite: Mapping[str, Any] | Exception | None = None, *, late: timedelta | None = None
+    ) -> None:
+        super().__init__()
+        self.cite = cite
+        self.late = late
+        self.cite_calls = 0
+
+    async def generate_structured[OutputT: BaseModel](
+        self,
+        task_class: TaskClass,
+        prompt: ModelPrompt,
+        schema: type[OutputT],
+        params: ModelParams | None = None,
+    ) -> ModelResponse[OutputT]:
+        if CITE_CHOOSE_PROMPT_ID not in (prompt.prompt_id, repaired_prompt_id(prompt)):
+            response = await super().generate_structured(task_class, prompt, schema, params)
+            if prompt.prompt_id == "card.markup" and self.late is not None:
+                self.stage.now = CREATED_AT + timedelta(seconds=3) + self.late
+            return response
+        self.cite_calls += 1
+        if self.cite is None:
+            await asyncio.sleep(3600)
+        self.stage.now += A_CALL
+        if isinstance(self.cite, Exception):
+            raise self.cite
+        assert self.cite is not None and self.stage.spent is not None
+        self.stage.spent += 0.004
+        cost_of_a_call(0.004)
+        return await ScriptedModelRouter([self.cite]).generate_structured(task_class, prompt, schema, params)
+
+
+def asking(router: AsksForCredentials, pages: Mapping[str, str | Refused], *, asks: bool = True) -> Stage:
+    """A job whose first card has a gap in its cite, so that it goes on to its next article."""
+    router.stage = Stage(
+        pages, router=router, spent=0.0, unconfirmed=[("published_at",)], asks_for_credentials=asks
+    )
+    return router.stage
+
+
+ONE_GOOD: Final = {"a": VERIFYING}
+TWO_GOOD: Final = {"a": VERIFYING, "b": VERIFYING}
+ALMOST_FOURTEEN: Final = timedelta(minutes=14) - timedelta(milliseconds=20)
+
+
+@pytest.mark.parametrize(
+    ("cite", "late", "pages", "calls", "cost"),
+    [
+        pytest.param(ValueError("Silt Rises"), None, TWO_GOOD, 0, 0, id="the-reader-breaks"),
+        pytest.param(A_REFUSED_ANSWER, None, TWO_GOOD, 4, 16_000, id="refused-after-its-repair"),
+        pytest.param(DECLINED, None, TWO_GOOD, 2, None, id="declined"),
+        pytest.param(ProviderUnavailable("bedrock", "no answer"), None, TWO_GOOD, 2, None, id="unavailable"),
+        pytest.param(OVER, None, TWO_GOOD, 2, 0, id="no-money-left"),
+        pytest.param(None, ALMOST_FOURTEEN, ONE_GOOD, 1, None, id="cut-off-at-minute-14"),
+        pytest.param({}, timedelta(minutes=13), ONE_GOOD, 0, 0, id="no-time-left"),
+    ],
+)
+async def test_a_cut_job_whose_cite_step_fails_ends_as_it_would_have_without_the_step(
+    cite: Mapping[str, Any] | Exception | None,
+    late: timedelta | None,
+    pages: Mapping[str, str],
+    calls: int,
+    cost: int | None,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """v1-e42-t10. The same card with the same cite, a later article still tried, the same reason, and the
+    same counts of articles; the step's own time and money are in the line, and in the job's cost."""
+    caplog.set_level(logging.INFO, logger="debate_core.application.cut_jobs")
+    if late == ALMOST_FOURTEEN:
+        # The call is cut off after 20 real milliseconds, where the rule asks for two minutes.
+        monkeypatch.setattr(limits, "MINIMUM_CALL_TIME", timedelta(0))
+    without = asking(AsksForCredentials(late=late), pages, asks=False)
+    as_ever = await without.run()
+    line_as_ever = stages_of(caplog)
+    caplog.clear()
+    router = AsksForCredentials(cite, late=late)
+    stage = asking(router, pages)
+    if isinstance(cite, ValueError):
+
+        def breaks(*_: object, **__: object) -> None:
+            raise cite
+
+        monkeypatch.setattr(citation_service, "cite_regions", breaks)
+
+    job = await stage.run()
+
+    assert router.cite_calls == calls
+    times = {"claim_id": as_ever.claim_id, "finished_at": as_ever.finished_at}
+    assert replace(job, **times, cost=as_ever.cost) == as_ever
+    assert job.cost == CutCost(cost)
+    assert stage.fetched == without.fetched == [url(name) for name in pages]
+    ended, ended_as_ever = (
+        CardManifest.model_validate_json(run.results.manifests[JOB_ID]).cards[0] for run in (stage, without)
+    )
+    assert (ended.citation, ended.verification_status) == (
+        ended_as_ever.citation,
+        ended_as_ever.verification_status,
+    )
+    line = stages_of(caplog)
+    assert [line[name] for name in ("ended", "outcome", "articles")] == [
+        line_as_ever[name] for name in ("ended", "outcome", "articles")
+    ]
+    assert line["seconds"]["parts"]["cite"] == (0 if cite is None else calls * A_CALL.total_seconds())
+    assert line["usd"]["parts"]["cite"] == (None if cost is None else pytest.approx(cost / 1_000_000))
 
 
 async def test_a_cut_job_whose_counting_breaks_ends_as_it_would_have(

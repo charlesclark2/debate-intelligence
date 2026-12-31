@@ -98,7 +98,7 @@ class FakeFetcher:
 class ArxivWorld:
     """The citation world, with its service reading cite pages through `fetcher` and a data directory."""
 
-    def __init__(self, directory: Path, fetcher: FakeFetcher | None) -> None:
+    def __init__(self, directory: Path, fetcher: FakeFetcher | None, *, linked_pages: bool = True) -> None:
         self.world = CitationWorld()
         self.pages = FileCitePages(directory, fetcher=fetcher)
         self.service = CitationService(
@@ -108,6 +108,7 @@ class ArxivWorld:
             doi_metadata=self.world.doi_client,
             page_metadata=PageMetadata(),
             cite_pages=self.pages,
+            linked_pages=linked_pages,
         )
         self._ids = SequentialIdGenerator("PAPER")
 
@@ -155,10 +156,14 @@ FROM_THE_ABSTRACT_PAGE: Final = (
 )
 
 
-def test_an_html_copy_takes_its_cite_from_the_abstract_page_and_verifies_it(tmp_path: Path) -> None:
+@pytest.mark.parametrize("linked_pages", [True, False])
+def test_an_html_copy_takes_its_cite_from_the_abstract_page_and_verifies_it(
+    linked_pages: bool, tmp_path: Path
+) -> None:
+    """The page that states the cite is no linked page: an author's own is (v1-e42-t10)."""
     fetcher = FakeFetcher({f"{ABSTRACT}v2": abstract_page()})
 
-    resolution = ArxivWorld(tmp_path, fetcher).cite()
+    resolution = ArxivWorld(tmp_path, fetcher, linked_pages=linked_pages).cite()
 
     cite = resolution.citation
     assert stated(resolution) == FROM_THE_ABSTRACT_PAGE

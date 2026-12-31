@@ -63,6 +63,7 @@ from debate_core.application.card_download import CardDownloadService
 from debate_core.application.caselist.camp_metadata import load_camp_aliases
 from debate_core.application.cut_jobs.service import CutJobService
 from debate_core.application.cut_jobs.spending import WEB_CUT_CAPS
+from debate_core.application.cut_jobs.stops import CutStops
 from debate_core.application.cut_jobs.student_cuts import StudentCuts
 from debate_core.application.cut_jobs.team_spending import TeamSpending
 from debate_core.application.evidence_search import EvidenceSearchService
@@ -298,13 +299,16 @@ def _cutting(configuration: PilotConfiguration, audit: AuditSink) -> Cutting | N
         choices=choices,
     )
     students = StudentCuts(jobs=jobs, results=results, audit=audit, clock=_now)
+    stops = CutStops(jobs=jobs, audit=audit, clock=_now)
     dev = None
     if configuration.cut_dev_table is not None:
         dev = DynamoDbTeamMonths(build_team_months_client(region=region), table=configuration.cut_dev_table)
     spending = TeamSpending(
         jobs=jobs, audit=audit, clock=_now, environment=configuration.environment, dev=dev
     )
-    return Cutting(jobs=service, may_cut=may_cut, students=students, spending=spending, choices=choices)
+    return Cutting(
+        jobs=service, may_cut=may_cut, students=students, stops=stops, spending=spending, choices=choices
+    )
 
 
 def _open_index(path: Path, index_id: str) -> SqliteSearchIndexReader:

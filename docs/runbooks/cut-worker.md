@@ -1,4 +1,4 @@
-<!-- docs-index: Standing up the tub's cut worker in dev and then prod: the two applies, the provider keys, the image, the read-back, the coach's cutting permissions, the 90 days a cut is kept, the Anthropic key and its check, the order of the deploys, which commit is deployed and what it selects with, a trial cut in dev, one cut past the coach's own limit, a made-up student's cut that the coach sees, prod's one read of dev for the page of spending, the table of how the site is used and its two exact plans for prod, later deploys and rollback -->
+<!-- docs-index: Standing up the tub's cut worker in dev and then prod: the two applies, the provider keys, the image, the read-back, the coach's cutting permissions, the 90 days a cut is kept, the Anthropic key and its check, the order of the deploys, which commit is deployed and what it selects with, a trial cut in dev, one cut past the coach's own limit, a made-up student's cut that the coach sees, prod's one read of dev for the page of spending, the table of how the site is used and its two exact plans for prod, stopping one student's cutting from the site and its check in dev, later deploys and rollback -->
 # Runbook: the tub's cut worker
 
 **No step here redeploys the tub's own function, `debate-<env>-tub`.** `dev` carries the search index's
@@ -1245,6 +1245,93 @@ Success looks like dev's: `1 added, 4 changed, 0 destroyed`, and `OK: applied.`
 Then go on with [the order of the deploys](#the-order-of-the-deploys), from step 2. From the day prod's tub counts, the guide's
 and the policy's words on the counts hold in prod.
 
+## A coach stops one student (`v1-e42-t24`)
+
+A cut's page in the coach's part of the site gets *Stop cutting* and *Give cutting back*. What each does, beside `tub users cutting`, is
+in [the guide](../guides/evidence-search-accounts.md#stopping-one-student).
+
+**The tub alone is deployed.** There is no Terraform apply and no new permission, and the worker isn't deployed: it doesn't know of the
+stop, so a cut that is running finishes. If the commit also holds a task that needs a new worker, keep [the order of the
+deploys](#the-order-of-the-deploys).
+
+**The order, the same in dev and in prod, never on a Wednesday:** first pull the worktree you run `debate-research` from, which is how the
+command line gets the change, and then deploy the tub from it. Dev first. A mix of old and new lets no stopped student cut:
+
+| | What happens |
+|---|---|
+| An older tub, or the tub rolled back, while a stop stands | It refuses the student's next cut too. It shows the form, and says that a cut is already running, because it has no words for a stop. It has no button to give cutting back. The new command line's `--end-stop` does it |
+| An older command line, the tub new | `tub users cutting <username> on` gives the grant and leaves the stop. It says that the student can cut, which is wrong: the page is right |
+| An older command line's `tub users remove` | The account and its cuts go. The stop's item stays in the job table for good. It holds a yes or a no and a time, under the removed account's internal id, and names nobody |
+
+### Dev: the check, with a made-up student
+
+It takes about ten minutes and costs one trial cut. As in [the check of what the coach
+sees](#the-coach-sees-a-made-up-students-cut-in-dev), the coach alone holds the account, and it is removed at the end.
+
+**1. Make the account, and turn cutting on.**
+
+**Operator command** (expected runtime ~1 min)
+Where: `$WT`, not on a Wednesday
+```bash
+cd "$WT"
+aws sso login --sso-session debate
+export TUB_USER_POOL_ID="$(AWS_PROFILE=debate-admin terraform -chdir=infrastructure/envs/dev output -raw evidence_search_user_pool_id)"
+uv run debate-research tub users add debater.example --role student --cutting --env dev
+if [ "$(TZ=America/Chicago date +%u)" = 3 ]; then echo "STOP: it is Wednesday, the weekly run's day"; else uv run debate-research tub cutting on --env dev --worker-checked; fi
+```
+Success looks like `Created debater.example (student).` with a temporary password, and `Cutting is on in dev, for you and for the
+accounts you gave it to.` Never put the password in a chat or a report.
+
+**2. Start a cut as the student.** In an Incognito window, sign in to `https://tub.dev.wfbdebate.com/cut` as `debater.example`, with the
+temporary password and an authenticator app. Open the same page in a second tab, fill in its form, and leave it: once a cut is running,
+the page shows no form. In the first tab, type a sentence you made up, with no name in it, paste the link of a public article, and press
+*Cut a card*.
+
+**3. Stop it as the coach.** In your usual window, open **Coach**, **What debaters cut**, `debater.example`, and the cut. Under *This
+student's cutting*, press *Stop cutting*, then *OK*. Success looks like the same page, saying that a coach stopped it today.
+
+**4. See it as the student, at once.** In the second tab, press *Cut a card*. Success looks like the refusal, `Your coach has stopped card
+cutting for your account. You can still search. Talk to your coach.` Load the tab again: the same sentence is there and the form
+isn't. Search for one word: it works. The first tab's cut goes on to its end.
+
+**5. The command line agrees with the page.**
+
+**Operator command** (expected runtime ~1 min)
+Where: `$WT`, the terminal of step 1
+```bash
+cd "$WT"
+uv run debate-research tub users list --env dev
+uv run debate-research tub users cutting debater.example on --env dev
+```
+Success looks like `stopped` in the *Cutting* column of `debater.example`, and then `Gave cutting to debater.example. It still can't cut: a
+coach stopped its cutting on the site on` with today's date.
+
+**6. Give it back as the coach.** On the cut's page, press *Give cutting back*. Success looks like *Stop cutting* there again, and the
+form on the student's page when it is loaded.
+
+**7. See that both were recorded.** This counts the last hour's records and prints none.
+
+**Operator command** (expected runtime seconds; read-only)
+Where: your Mac, anywhere
+```bash
+for ACTION in student-cutting-stopped student-cutting-given-back; do
+  echo "${ACTION}: $(aws logs filter-log-events --profile debate-admin --region us-east-1 --no-cli-pager --log-group-name debate-dev-tub-audit \
+    --start-time "$(( ($(date +%s) - 3600) * 1000 ))" --filter-pattern "\"${ACTION}\"" --query 'length(events)' --output json)"
+done
+```
+Success looks like `1` after each. A new record can take a minute to be found.
+
+**8. Turn cutting off, and remove the account.**
+
+**Operator command** (expected runtime ~1 min)
+Where: `$WT`, the terminal of step 1
+```bash
+cd "$WT"
+uv run debate-research tub cutting off --env dev
+uv run debate-research tub users remove debater.example --env dev
+```
+Success looks like `Cutting is off in dev.` and more, and `Removed debater.example. Its cuts are deleted.` and more.
+
 ## The student's delete (`v1-e42-t04`)
 
 Applied in dev on 2026-12-26 ([the record](#what-to-record)), and never in prod. It gave the tub's function the two deletes that
@@ -1790,7 +1877,8 @@ Success looks like `Cutting is off in dev. No new cut starts, and a running one 
 
 **4. See it as the coach.** In your usual window, signed in as the coach, open **Coach**, then **What debaters cut**. Success looks like
 `debater.example` in the table, with `1` under *Cuts in the last 30 days*. Choose it: the cut is on that debater's page. Open the cut:
-the sentence, the link, and the card or why there was none are there, and there is no button to copy, download or remove anything.
+the sentence, the link, and the card or why there was none are there, and there is no button to copy, download or remove anything. The
+only button is [*Stop cutting*](#a-coach-stops-one-student-v1-e42-t24).
 
 **5. Remove it as the student.** In the Incognito window, on the cut's page, press *Remove from my list*, then *OK*. Success looks like
 *The cut is off your list.* Then open `https://tub.dev.wfbdebate.com/coach/cuts` in the same window. The student is refused.

@@ -7,15 +7,20 @@ count toward the daily limit, and the dollars.
 The address has the account's opaque id and never the username.
 `GET /coach/cuts/{job_id}` is one student's cut: who asked and when, the sentence and any link, and the card
 with the article it came from, or what the student was told when there was none.
+`POST /coach/cuts/{job_id}/stop` stops the cutting of the student who asked for that cut, and
+`POST /coach/cuts/{job_id}/give-back` ends the stop (`v1-e42-t24`). Each answers with the cut's page.
 `GET /coach/spending` is the month's spending and what is left of its limit, a row for everyone who cut this
 month, and how many cards were cut on the site. Prod's page also has dev's month, or says that it can't be
 read.
 
-**Only to look at.** No page here has a form, a Copy card or a download, and no route changes or gives away
-anything. A debater's cuts and one cut's page say where a card joins two distant parts, and where the student
-took the cut off their list, and nothing where the record has no answer. Both name each part of the card's
-cite that nobody could confirm (`v1-e42-t26`), and neither the value. Both say whether the student has
-answered for it (`v1-e42-t27`), and one cut's own page shows what they typed.
+**Only to look at, but for the stop.** No page here has a Copy card or a download, and no route gives anything
+away. One cut's page has one form, which stops its student's cutting or gives it back, and says what that does
+and does not touch. It has no field: the student is whoever asked for the cut, so no address or form names an
+account, and a coach's own can't be stopped. The page says that a stop stands, and never that a student can
+cut, which also needs the grant and the switch. A debater's cuts and one cut's page say where a card joins two
+distant parts, and where the student took the cut off their list, and nothing where the record has no answer.
+Both name each part of the card's cite that nobody could confirm (`v1-e42-t26`), and neither the value. Both
+say whether the student has answered for it (`v1-e42-t27`), and one cut's own page shows what they typed.
 
 **Who, and what is kept.** Every path under `/coach` is the coach's alone (:mod:`debate_api.access`). Each
 opening is in the audit log before the page is sent, and a page that cannot be recorded is not sent: that is
@@ -30,6 +35,7 @@ from datetime import date, datetime
 from typing import Final, cast
 
 from fastapi import Request, Response
+from fastapi.responses import JSONResponse
 
 from debate_api.cut_pages import article_facts, asked_at, state_words
 from debate_api.not_found import not_found
@@ -44,6 +50,7 @@ from debate_core.application.cut_jobs.spending_words import (
     limits_words,
     month_words,
 )
+from debate_core.application.cut_jobs.stops import StopNotRecorded
 from debate_core.application.cut_jobs.student_cuts import StudentCut
 from debate_core.application.cut_jobs.team_spending import RowKind, SpendingRow
 from debate_core.application.errors import StoreError
@@ -51,10 +58,27 @@ from debate_core.application.tub.access_audit import AccessNotRecorded
 from debate_core.application.tub.sessions import Session
 from debate_core.domain.search_card_html import render_card_html
 
-__all__ = ["debater_cuts_page", "debaters_page", "spending_page", "student_cut_page"]
+__all__ = [
+    "debater_cuts_page",
+    "debaters_page",
+    "give_cutting_back",
+    "spending_page",
+    "stop_cutting",
+    "student_cut_page",
+]
 
 _UNREACHABLE: Final = "Debaters' cuts can't be opened right now. Try again in a minute."
 _SPENDING_UNREACHABLE: Final = "Spending can't be opened right now. Try again in a minute."
+
+_NOT_STOPPED: Final = (
+    "The stop could not be saved, so this student may still be able to cut. Try again in a minute."
+)
+_STOP_NOT_RECORDED: Final = (
+    "This student's cutting is stopped, but the site's log could not record it. Press Stop cutting again."
+)
+_NOT_GIVEN_BACK: Final = (
+    "Cutting could not be given back, so this student may still be stopped. Try again in a minute."
+)
 
 _SHARED_ROWS: Final = {RowKind.REMOVED: "Removed accounts", RowKind.COACHES: "Coaches"}
 
@@ -128,12 +152,39 @@ def student_cut_page(job_id: str, request: Request) -> Response:
         cut=cut,
         state=_state(cut),
         asked=asked_at(cut.asked_at),
+        stopped=_whole_day(cut.stopped_since) if cut.stopped_since else None,
         cite_gap=_cite_gap(cut),
         problem=failure_message(cut.failure) if cut.failure else None,
         card=card,
         card_html=render_card_html(card.runs) if card else None,
         article=article_facts(card, of_a_student=True) if card else (),
     )
+
+
+def stop_cutting(job_id: str, request: Request) -> JSONResponse:
+    """Refuse every new cut of the student who asked for this one, from here on. The page asked first."""
+    session, cutting = _session(request), pilot_state(request).services.cutting
+    if cutting is None:
+        return not_found()
+    try:
+        stopped = cutting.stops.stop(job_id, subject=session.subject, role=session.role)
+    except StopNotRecorded:
+        return JSONResponse({"message": _STOP_NOT_RECORDED}, status_code=503)
+    except StoreError:
+        return JSONResponse({"message": _NOT_STOPPED}, status_code=503)
+    return JSONResponse({"location": f"/coach/cuts/{job_id}"}) if stopped else not_found()
+
+
+def give_cutting_back(job_id: str, request: Request) -> JSONResponse:
+    """End the stop of the student who asked for this cut."""
+    session, cutting = _session(request), pilot_state(request).services.cutting
+    if cutting is None:
+        return not_found()
+    try:
+        given_back = cutting.stops.give_back(job_id, subject=session.subject, role=session.role)
+    except (StoreError, AccessNotRecorded):
+        return JSONResponse({"message": _NOT_GIVEN_BACK}, status_code=503)
+    return JSONResponse({"location": f"/coach/cuts/{job_id}"}) if given_back else not_found()
 
 
 def spending_page(request: Request) -> Response:
@@ -167,6 +218,12 @@ def _day(moment: datetime) -> str:
     """`Dec 22`, in Chicago."""
     local = moment.astimezone(BUDGET_MONTH_ZONE)
     return f"{local:%b} {local.day}"
+
+
+def _whole_day(moment: datetime) -> str:
+    """`December 30, 2026`, in Chicago. A stop may last past the year it was made in."""
+    local = moment.astimezone(BUDGET_MONTH_ZONE)
+    return f"{local:%B} {local.day}, {local.year}"
 
 
 def _state(cut: StudentCut) -> str:

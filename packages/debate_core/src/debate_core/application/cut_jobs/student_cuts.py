@@ -20,7 +20,8 @@ days, which names that day's accounts. For each account it then makes one query 
 when it has no cut in the last 30 days, and reads one job and a tally for each of those 30 days it cut on. It
 reads no other job, however many there are. One debater's page makes one query and reads the jobs it shows and
 one more: whole days, newest first, until it has :data:`CUTS_ON_A_PAGE`, and it names the day an older page
-starts from. Neither opens a card: one cut's own page does.
+starts from. Neither opens a card: one cut's own page does, and it alone reads whether a coach stopped the
+student's cutting (`v1-e42-t24`).
 
 **Recorded first.** The list of debaters, each page of one debater's cuts and each cut is written to the audit
 log with the coach's account before it is given: one debater's page with that account's opaque id, and a cut
@@ -35,7 +36,7 @@ import re
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
-from typing import Final
+from typing import Final, Protocol
 
 from debate_core.application.cite_answers import CiteAnswers
 from debate_core.application.cut_jobs.finished_card import FinishedCard
@@ -64,6 +65,7 @@ __all__ = [
     "StudentCuts",
     "StudentCutsPage",
     "still_there",
+    "students_job",
 ]
 
 logger = logging.getLogger(__name__)
@@ -106,6 +108,8 @@ class StudentCut:
     """The card, where one cut was opened. The list has none."""
     card_unreadable: bool = False
     """That the card could not be opened just now. It may well be there."""
+    stopped_since: datetime | None = None
+    """Where one cut was opened, since when a coach has its student's cutting stopped; None when it isn't."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -188,7 +192,7 @@ class StudentCuts:
         cuts: list[StudentCut] = []
         older: date | None = None
         for job_id in reversed(self._jobs.jobs_of(account, since=oldest, before=until)):
-            job = self._students(job_id, now)
+            job = students_job(self._jobs, job_id, now)
             if job is None:
                 continue
             day = job_day(job.created_at)
@@ -204,10 +208,10 @@ class StudentCuts:
     def cut(self, job_id: str, *, subject: str, role: Role) -> StudentCut | None:
         """One student's cut with its card; None for an id that is not one, with no record."""
         now = self._clock()
-        job = self._students(job_id, now) if is_job_id(job_id) else None
+        job = students_job(self._jobs, job_id, now)
         if job is None:
             return None
-        cut = _cut_of(job)
+        cut = replace(_cut_of(job), stopped_since=self._jobs.stopped_since(job.owner))
         if job.state is CutState.DONE:
             cut = self._with_its_card(cut, job)
         self._record(AuditAction.STUDENT_CUT_VIEWED, subject, role, now, job_id=job_id)
@@ -234,13 +238,6 @@ class StudentCuts:
             cost_microusd=sum(tally.committed_microusd for tally in tallies),
             last_cut=newest.created_at,
         )
-
-    def _students(self, job_id: str, now: datetime) -> CutJob | None:
-        """The job as it stands, when a student asked for it and its 90 days are not over."""
-        written = self._jobs.read(job_id)
-        if written is None or written.owner_role is not Role.STUDENT:
-            return None
-        return standing(written, now)
 
     def _with_its_card(self, cut: StudentCut, job: CutJob) -> StudentCut:
         try:
@@ -284,6 +281,18 @@ class StudentCuts:
         except StoreError as problem:
             logger.warning("tub audit: a %s record was not written, so the page was not sent", action.value)
             raise AccessNotRecorded(action) from problem
+
+
+class _JobReader(Protocol):
+    def read(self, job_id: str) -> CutJob | None: ...
+
+
+def students_job(jobs: _JobReader, job_id: str, now: datetime) -> CutJob | None:
+    """The job as it stands, when a student asked for it and its 90 days are not over."""
+    written = jobs.read(job_id) if is_job_id(job_id) else None
+    if written is None or written.owner_role is not Role.STUDENT:
+        return None
+    return standing(written, now)
 
 
 def still_there(

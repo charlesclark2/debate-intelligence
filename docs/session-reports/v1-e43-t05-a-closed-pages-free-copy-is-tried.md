@@ -562,9 +562,16 @@ None. The commands in part 10 were the proposal's, and none of them exists.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-31
 
-**Notes:**
+**Notes:** Accepted, as a partial: the task stops at its free check, and nothing is built.
+
+- **The result** is the coach's output, word for word: 3 of group A's 19, and 11 of the 50 copies that OpenAlex and Crossref name.
+- **The rule** was set before the check ran, and 3 in group A needed at least 17 of the 50. It was not moved after the figures.
+- **The limit** is stated: 9 of the 50 were read but showed another title or none. Reaching 17 would need 6 of them to be the right article, and the check counts only what shows its title.
+- **The change** is this report and the spec's phase line. The script and its tests are off the branch, and `c3edf64` is named for them.
+- **Checks:** `validate_specs.py` and `check_links.py` pass on the branch as it stands, which holds dev at 8bb9dc6e. No code is left, so no test was run.
+- **What follows:** a PM batch sets the Goal to Cancelled and finds a home for v1-e43-t12's two sentences and two tests. The draft risk is v1-e43-t14's.

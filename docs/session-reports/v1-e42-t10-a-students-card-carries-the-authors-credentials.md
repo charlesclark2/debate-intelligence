@@ -6,9 +6,16 @@
 | Spec | [`plan_specs/v1/e42-student-web-card-cutting/t10-a-students-card-carries-the-authors-credentials.yaml`](../../plan_specs/v1/e42-student-web-card-cutting/t10-a-students-card-carries-the-authors-credentials.yaml) |
 | Epic / release | `v1-e42-student-web-card-cutting` / `v1.9` |
 | Branch | `task/v1-e42-t10-a-students-card-carries-the-authors-credentials` |
-| Session status | PROPOSAL, waiting for the PM's ruling. No code is written |
+| Session status | PARTIAL. The proposal is accepted and part 1 of 5 is built. The Goal stays InProgress |
 
 ## Summary
+
+**Part 1 is built (2026-12-30).** A student's card page now says, under the cite, when the site found no credentials for a confirmed author. A
+card whose author was withheld no longer keeps that author's name. Parts 2 to 5 are not started. What was built, how it was tested and which
+deploys it needs are in [Part 1](#part-1-the-plain-line-and-the-withheld-name), and the PM's rulings are in
+[the note of 2026-12-30](#the-pms-rulings-2026-12-30). There is [one question for the PM](#one-question-from-part-1).
+
+**The rest of this summary is the proposal as it was accepted.**
 
 A student's web card almost never has the author's credentials. The worker leaves out one step, `cite.choose`, and that step is also the
 only thing that reads the author's bio. On the saved dev sources, today's web code finds credentials for 8 of 207 cards. With the step, the
@@ -31,7 +38,110 @@ It would cost about $0.0075 and 4.5 seconds a card at the middle, and $0.012 and
 from what. Line numbers are from `ba65b3c`. `dev` has since gained `v1-e43-t02`, which changes `limits.py`, `runner.py` and the worker's
 `container.py`, so the branch is synced before any build.
 
+## The PM's rulings, 2026-12-30
+
+The PM accepted the proposal at `00aec49` with these changes. **Where the proposal below says something else, this note stands.** The numbers are
+those of the [questions](#questions-for-the-pm).
+
+1. The plain line first and alone: yes.
+2. On the web, only the model's credentials, never its author or date: yes.
+3. The article alone, no linked page: yes.
+4. Amazon's Haiku 4.5 only, held by a test: yes.
+5. "The value it could not confirm" means the author, title, publication and date. No policy change.
+6. Prod takes 1.1.0 once `v1-e09-t101` is merged, without waiting for `t102` or `t103`.
+7. A quals score of at least 0.65, a rise clear of chance, and both counts at 0. The sample is ten cards with credentials written by 1.1.0, from
+   dev, the coach's cuts or the web's, at least one from the web, and none with somebody else's role.
+8. The coach's own prod cuts gain it with the same pin. The coach said yes to the whole on 2026-12-30.
+9. Part 2 corrects the guard's count for this prompt. `search.claim`'s gap is a task of its own.
+10. Part 1 fixes the withheld author's name.
+11. Part 1 is this session, part 2 the next, parts 3 and 4 together after that.
+
+**For part 2, also:** a failure in the cite step touches none of the job's three marks. The proposal names out of time and unavailable. The third
+is `ended_by`, which a declined call sets and which ends the job.
+
+**The coach's words.** The coach approved two sentences on 2026-12-30, to be used word for word. Both end with "or look the author up" or "or look
+the authors up", which the proposal's section 8 did not have. With several authors and no credentials at all, the first sentence says "the authors"
+both times.
+
+## Part 1: the plain line and the withheld name
+
+### What the page says
+
+| The card's confirmed authors | The line under the cite |
+|---|---|
+| One, with no credentials | "This site found no credentials for the author. Look for them in the article, or look the author up." |
+| Several, and none has credentials | "This site found no credentials for the authors. Look for them in the article, or look the authors up." |
+| Several, and only some have credentials | "This site found no credentials for some of the authors. Look for them in the article, or look the authors up." |
+
+* **Only the authors the tool looks for credentials for count:** the first three. The rule is `cut`'s own, in
+  [author_sources.py](../../packages/debate_core/src/debate_core/application/author_sources.py).
+* **No line** for an organization, for an author who is a gap, for one a student typed in, or for one the site only guessed. A gap in another part
+  of the cite doesn't stop the line, whether or not the student has filled it in.
+* **The tub works it out when it opens the stored card,** in
+  [finished_card.py](../../packages/debate_core/src/debate_core/application/cut_jobs/finished_card.py). Nothing new is stored, so cards already cut show it too.
+* **It is on the page only.** The copy and the Word file don't have it, and both are given as before.
+* **An author written with an initial counts as having credentials** when the credentials give the whole name, such as "A. Quarry" beside "Ada Quarry,
+  mason". `cut`'s own rule misses that, and the page would have said something untrue.
+
+### The withheld name
+
+`without_gaps` now clears `credentials_dated` when it clears the author. The tests look for the name in the whole stored card and in every part of
+the Word file, its hidden data included. A stored card that already has the name still opens, and no page shows it.
+
+**What the fix can't reach:** a card cut before the worker's deploy keeps the name in its stored card and in the hidden data of its Word file until
+its 90 days end. None of the 207 saved dev cards has it (counted for the proposal). Prod's cards were not looked at.
+
+### Which deploys it needs
+
+| Change | Deploy | Why |
+|---|---|---|
+| The line | The tub's only | The tub writes the page from the card it already stores |
+| The withheld name | The worker's only | The worker writes the stored card and its Word file |
+
+Neither waits for the other, and neither needs Terraform, a pin or a setting. Alone or together, a deploy follows
+[the order of the deploys](../runbooks/cut-worker.md#the-order-of-the-deploys): cutting off, the tub, the worker, the check, and cutting on when the PM
+says so. Never on a Wednesday. The operator runs them.
+
+### The sample pages
+
+Four pages for the coach to open are in `~/.debate-intelligence/t10-no-credentials-line/` on the operator's Mac: one for each row of the table above,
+and one where every author has credentials and there is no line. They are the site's real pages with made-up cards.
+
+### How it was tested
+
+**Failing first.** The tests ran against a skeleton that never gave a line and still kept the name: 9 failed and 260 passed, each failure at its own
+check. They were the three sentences, the three cards that get them, a gap in another part (open and filled in), the withheld name in the stored card,
+the same name in the worker's stored card and Word file, and the page.
+
+**The cases with no line** can't fail that way, so each rule was broken on purpose, one at a time:
+
+| Broken on purpose | What failed |
+|---|---|
+| The author need not be confirmed | The guessed author, and the one typed by hand |
+| Organizations count | The organization |
+| No limit of three authors | The fourth author with no credentials |
+| An initial doesn't match a whole name | The author written with an initial |
+| Credentials that name nobody count as missing | The two authors with credentials that name neither |
+| The note with the author's name is kept | The stored card, and the worker's stored card and Word file |
+| The line is added to the cite | The copy |
+| The line is on every finished card | The card with credentials |
+
+**A gap's own case** is held by the confirmed rule: a withheld author has no confirmed value left, so there is no separate rule to break.
+
+**The Word file.** No code that writes one reads the line. The page test checks that a card without credentials gives its stored file unchanged. An
+existing test of the worker already pins the tag, the whole cite and the text of a real Word file for a card without credentials
+(`test_a_cut_job_whose_card_lacks_only_parts_of_its_cite_gives_it_with_their_marks`).
+
+### One question from part 1
+
+**When several authors have credentials that name none of them, should the page say nothing?** An example is two authors and "Masons at the Slate
+Guild". The site can't tell whether that covers one author or both. The rulings don't cover it. I built it to say nothing, and I recommend keeping
+that: "none for some of the authors" could be untrue. Nothing waits on the answer.
+
 ## The proposal
+
+*As accepted at `00aec49`, and changed by [the rulings](#the-pms-rulings-2026-12-30). Its line numbers and its account of the code are from before
+part 1.*
 
 ### 1. What each cut gets today
 
@@ -265,7 +375,8 @@ would need a second pin for no gain.
 
 ### 8. The words
 
-Every sentence marked **NEW** or **CHANGED** is the coach's to approve.
+Every sentence marked **NEW** or **CHANGED** is the coach's to approve. *The two about no credentials were approved in other words on 2026-12-30:
+see [the rulings](#the-pms-rulings-2026-12-30).*
 
 | Where | When | Words |
 |---|---|---|
@@ -327,6 +438,8 @@ will need its own recording and its own move of the pin.
 
 ## Questions for the PM
 
+*All eleven were answered on 2026-12-30: see [the rulings](#the-pms-rulings-2026-12-30).*
+
 1. **Is the plain line built first and alone (part 1)?** I recommend yes.
 2. **On the web, is only the model's credentials used, and never its author or date?** I recommend yes. Otherwise some finished cards get a gap.
 3. **Does the web show the model the article alone at first, with no linked page?** I recommend yes. It keeps every sentence true, and costs 1 of the
@@ -358,49 +471,72 @@ will need its own recording and its own move of the pin.
 
 | Node | Status | Notes |
 |---|---|---|
-| The one build node | NOT RUN | Code waits for the ruling |
+| The one build node | PARTIAL | Part 1 of 5 is built. Parts 2 to 5 are later sessions |
 
 ## Acceptance criteria
 
 | Criterion | Status | Evidence |
 |---|---|---|
-| ac1: the proposal is ruled on | NOT RUN | Written above. The ruling is the PM's |
-| ac2: a web card carries the credentials, and the harvested cite when the step fails | NOT RUN | No code before the ruling |
-| ac3: no cut passes $0.75, and each added page obeys the worker's rules | NOT RUN | No code before the ruling. Sections 3 and 4 give the design |
-| ac4: the page's words, and one dev web cut | NOT RUN | No code before the ruling. The cut is the operator's |
+| ac1: the proposal is ruled on | PASS | Accepted with changes on 2026-12-30: see [the rulings](#the-pms-rulings-2026-12-30) |
+| ac2: a web card carries the credentials, and the harvested cite when the step fails | NOT RUN | Parts 2 and 3 |
+| ac3: no cut passes $0.75, and each added page obeys the worker's rules | NOT RUN | Parts 2 and 3. Sections 3 and 4 give the design |
+| ac4: the page's words, and one dev web cut | NOT RUN | The words for a card with none are built. The words for credentials a model wrote are part 3, and the dev web cut is part 5, the operator's |
 | ac5: an arXiv link carries the abstract page's cite | NOT RUN here | Built by `v1-e42-t33`, whose Goal is still InProgress for the operator's check. Left out of this task by the brief |
 
-The Goal stays InProgress.
+The Goal stays InProgress, so this merges as partial.
 
 ## Files changed
 
+* `debate_core`: `application/cut_jobs/finished_card.py`, `application/cut_jobs/page_words.py`, `application/cite_gaps.py`. Neither `domain` nor
+  `evidence` changed.
+* `debate_api`: `cut_pages.py`, `templates/cut_job.html`, and a comment in `static/cut.css`.
+* Tests: `test_cut_page_words.py`, `test_finished_web_card.py`, `test_cut_job_runner.py`, `test_cut_page.py`.
 * This report.
+
+`origin/dev` was merged in first (`715c5e3`). It has since gained `v1-e42-t31`, which merges with no conflict (checked, not merged).
 
 ## Tests added and removed
 
 | Tests added | Tests removed | Seconds added |
 |---|---|---|
-| 0 | 0 | 0 |
+| 6 (18 cases) | 0 | About 0.5 (measured) |
 
 ## Checks
 
 | Check | Result |
 |---|---|
 | `uv run scripts/validate_specs.py` | OK: 849 tasks |
-| `uv run scripts/check_links.py` | OK: 5,731 links and anchors |
+| `uv run scripts/check_links.py` | OK: 5,770 links and anchors |
 | `uv run scripts/check_command_blocks.py --base origin/dev` | OK |
-| Tests, ruff, pyright, `lint-imports`, the affected set | Not run: no code changed |
+| The four changed test files | 269 passed |
+| `ruff check` and `ruff format --check` on both packages | OK |
+| `pyright`, the whole project | 0 errors |
+| `lint-imports` | 24 kept, 0 broken |
+| `scripts/check_thin_handlers.py` | OK |
+| The affected set, once: `.venv/bin/python scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` | **Stopped at its 600-second limit** on a busy Mac, at 99% of the first pass. No test had failed. It never reached the slow tests |
+| The slow browser tests of the changed page, by name: `test_cut_page_in_chromium.py`, `test_tub_look_in_chromium.py`, `test_web_cut_dev_journey.py` | 65 passed in 77 s |
+| 15 test files that use the changed code directly, by name | 607 passed in 29 s |
+
+**Left to the pull request's CI,** which must be green before the merge: the tests the stopped run didn't reach (the end of the first pass and the
+other slow tests), `tests/smoke`, and the command line's `bucket_mode` tests. This is agreement 10's case of a run the 600-second bound stops.
+
 
 ## Deviations from the spec
 
-None so far. The ruling would need to change the spec in three places:
+None in part 1. The rulings change the spec in three places, for the PM to write in before part 2:
 
 * the web takes the credentials alone (question 2);
-* linked pages wait for a policy sentence (question 3). The spec has the worker read every source that `v1-e09-t42` was ruled to read;
+* linked pages are left out (ruling 3). The spec has the worker read every source that `v1-e09-t42` was ruled to read;
 * the packages. Parts 2 to 4 also touch `debate_cli` and its tests, `debate_core.integrations`, `prompts`, `scripts` and `tests/evals`, which the
   spec doesn't list.
 
 ## Decisions and assumptions
+
+* **The line has the same box as the site's other things to check,** such as "Check the date. This site could not confirm it."
+* **The coach's page of a student's cut doesn't show the line.** It shows none of the page's notes about the cite today.
+* **An author the site only guessed gets no line.** The ruling says "a confirmed author".
+
+**From the proposal:**
 
 * **The replay used a stand-in for the model.** It recorded what the model would be shown and answered nothing. So the counts say what the page
   offers, not what the model would write.
@@ -411,13 +547,16 @@ None so far. The ruling would need to change the spec in three places:
 
 ## Operator follow-ups
 
-None now. The deploys and the dev web cut come with part 5.
+* Show the coach the four sample pages.
+* After the merge, the tub's deploy for the line and the worker's for the withheld name, when the PM says so. See [Which deploys it
+  needs](#which-deploys-it-needs).
 
 ## Follow-up work
 
-* **A withheld author's name can stay in the stored card.** When the author is a gap, `without_gaps` clears the author and the credentials, but
-  not `credentials_dated`, the note `v1-e09-t52` added. That note holds both. I confirmed it with a made-up cite. No page shows it, and none of the
-  207 saved cards would hit it today (counted). But `v1-e42-t26`'s rule is that nothing kept of the card holds the value. See question 10.
+* **A withheld author's name in the stored card** is fixed by part 1.
+* **`cut` on the command line can say an author has no credentials when they do,** if the cite has an initial and the credentials have the whole name.
+  It uses the rule in `author_sources.py`, which part 1 left alone. Part 2 changes that file, so I recommend fixing it there.
+* **`search.claim`'s small gap in the budget guard** is a task of its own (ruling 9).
 * **More than half of the cites inside a cut need a repair** (34 of 61, counted). Finding out why would nearly halve the step's cost. That is
   `v1-e09-t89`'s ground.
 

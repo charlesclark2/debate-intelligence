@@ -61,6 +61,10 @@ card.select-1.0.0+card.markup-1.0.0__anthropic.claude-sonnet-4-6.json
 card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6.json --cassettes \
 ~/.debate-intelligence/golden-cassettes-card-prompts/card.select-1.1.0+card.markup-1.1.0
 
+**Dollars** (v1-e05-t26). A replay is not held to its report's `cost_usd`, which is its tokens at the prices
+of the day it was made; every token count is still compared. What a replay writes keeps the dollars of the
+recording or report it reproduces, and one line gives both totals when today's prices give another.
+
 **A record, and its replayed report** (`--write-replayed`, v1-e09-t10). From `card.markup` 1.1.0 on,
 `CardSelector` widens the model's markup spans to whole words and merges overlapping same-style spans
 before the guard; a report names the revision of that snap and merge its cut ran

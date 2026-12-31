@@ -107,8 +107,8 @@ class UsageRecord(BaseModel):
 class LongPromptPrice(BaseModel):
     """A model's rates for a call whose prompt is longer than a threshold (v1-e05-t23, ac4).
 
-    Claude Haiku 5.5 on the Claude API is one: past a prompt length its pricing page gives higher
-    input and output rates. They price the whole call, input and output, not only the tokens past
+    Claude Haiku 5.5 is one, on the Claude API and on Bedrock: past a prompt length its prices are
+    higher for input and output. They price the whole call, input and output, not only the tokens past
     the threshold, as the page states for a long prompt; the operator confirms that reading of the
     page when entering them.
     """

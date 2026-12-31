@@ -50,7 +50,13 @@ other file is scanned for everything.
 One line of `schools.md` is not the view's: what a position argues (`v1-e32-t69`), the taxonomy's own
 sentence, which may name no one anywhere. A position with only a table row in `report.md` has the line in
 `schools.md` alone, so there too a line opening with render's `ARGUES_LEAD` is scanned for everything. A
-hit in one is answered by rewording the description, a taxonomy change the coach approves.
+hit in one is answered by the coach: they read it and accept it when the word is the topic's own and names no
+school, or reword the description, a taxonomy change they approve.
+
+A position's summary (`v1-e32-t70`), the line opening with render's `SUMMARY_LEAD`, may name no one either,
+and is scanned the same way after its label. **A hit in one is never accepted**: a model wrote the line, so
+the stage that prints it drops the summary instead (:mod:`debate_core.application.landscape_summary_stage`),
+and a bundle that still holds one is held whatever digest is given.
 
 ## Which hits are the same hit next week
 
@@ -79,7 +85,12 @@ from pathlib import Path
 from typing import Final, cast
 
 from debate_core.application.caselist.path_parser import UNKNOWN_SCHOOL, UNKNOWN_TEAM_CODE
-from debate_core.arguments.landscape.render import ARGUES_LEAD, FIXED_LINES, PLANK_TABLE_HEADER
+from debate_core.arguments.landscape.render import (
+    ARGUES_LEAD,
+    FIXED_LINES,
+    PLANK_TABLE_HEADER,
+    SUMMARY_LEAD,
+)
 from debate_core.domain.caselist import Disclosure
 
 __all__ = [
@@ -128,6 +139,11 @@ class ScanHit:
     kind: ScanKind
     term: str
     line: str = field(repr=False)
+
+    @property
+    def never_accepted(self) -> bool:
+        """Whether no acceptance covers it: a hit in a summary a model wrote."""
+        return self.line.startswith(SUMMARY_LEAD)
 
     @property
     def key(self) -> str:
@@ -264,7 +280,8 @@ def scan_bundle(
     """Every term of `disclosures` found in `files`, one hit per term per line, in file and line order.
 
     In `school_view_files`, which may name schools, team codes and tournaments, only paths are hits, except
-    in a line saying what a position argues, where every term is. A tournament in one of a file's own fixed
+    in a line saying what a position argues and in a position's summary, where every term is; a summary's own
+    label is not read. A tournament in one of a file's own fixed
     lines (render's :data:`FIXED_LINES`), the whole line exactly as its template writes it, is no hit but a
     count in :attr:`BundleScan.exempted`.
     """
@@ -276,11 +293,13 @@ def scan_bundle(
         in_school_view = name in school_view_files
         fixed = FIXED_LINES.get(name, frozenset[str]())
         for number, line in enumerate(files[name].splitlines(), start=1):
-            folded = line.casefold()
-            for term in paths if in_school_view and not line.startswith(ARGUES_LEAD) else terms:
+            read = line.removeprefix(SUMMARY_LEAD)
+            folded = read.casefold()
+            names_no_one = line.startswith((ARGUES_LEAD, SUMMARY_LEAD))
+            for term in paths if in_school_view and not names_no_one else terms:
                 if term.folded not in folded:
                     continue
-                if term.pattern is not None and term.pattern.search(line) is None:
+                if term.pattern is not None and term.pattern.search(read) is None:
                     continue
                 if term.kind is ScanKind.TOURNAMENT and line in fixed:
                     exempted[(name, term.term)] += 1
@@ -370,5 +389,5 @@ class ScanAcceptanceLog:
 
 
 def pending_hits(hits: Sequence[ScanHit], accepted: frozenset[str]) -> tuple[ScanHit, ...]:
-    """The hits no earlier acceptance covers."""
-    return tuple(hit for hit in hits if hit.key not in accepted)
+    """The hits no earlier acceptance covers; one in a summary, none does."""
+    return tuple(hit for hit in hits if hit.never_accepted or hit.key not in accepted)

@@ -28,7 +28,8 @@ v1-e08-t22), the files, and every entry with its `section`, `verified` or `unver
 where its card is in the bundle, and each warning of its card under the key `cut --json` has for it,
 absent when there is nothing to say, as in a report an older build wrote. It is also the `auto_cut`
 object of the `--json` output. `articles` counts what the first line under the table does; a report an
-older build wrote has none. It holds ranks, URLs, titles, statuses, codes, ids, costs and the
+older build wrote has none. :func:`~debate_cli.search_auto_cut.auto_cut` adds `stages`, what became of each
+article (v1-e43-t02). It holds ranks, URLs, titles, statuses, codes, ids, costs and the
 warnings' counts and authors' names: never evidence text, an article's missing words, a tag or a
 cite, which are the bundle's.
 """

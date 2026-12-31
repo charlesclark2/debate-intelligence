@@ -50,12 +50,11 @@ from pydantic import BaseModel
 
 from debate_core.application.article_fetch import FetchReport
 from debate_core.application.author_sources import LINKED_PAGES_SECONDS
-from debate_core.application.batch_cut_service import Cutting, Retrieving
+from debate_core.application.batch_cut_service import Cutting, NotAskedFor, Retrieving
 from debate_core.application.budget import BudgetExceededError, UnpricedModelError
 from debate_core.application.card_types import CutRequest, CutResult
 from debate_core.application.cut_jobs.record import CutFailure, CutStage
 from debate_core.application.errors import (
-    DomainError,
     InvalidModelOutput,
     ModelAccessDenied,
     ModelDeclined,
@@ -66,6 +65,7 @@ from debate_core.application.errors import (
     ProviderError,
     ProviderRateLimited,
 )
+from debate_core.application.find_meter import cost_of_a_call
 from debate_core.application.ports.cite_pages import CitePage, CitePages, CitePageUnavailable
 from debate_core.application.ports.model_router import ModelRouter
 from debate_core.application.settings import ConfigurationError
@@ -145,28 +145,29 @@ _ERROR_TYPE: Final = re.compile(r"[a-z_]{1,64}")
 """What Anthropic's name for an error's kind looks like. Anything else is not written to the log."""
 
 
-class CutTookTooLong(OutOfTimeError):
+class CutTookTooLong(OutOfTimeError, NotAskedFor):
     """The job ran out of time: an article or a model call was not started, or a call was cut off."""
 
-    def __init__(self) -> None:
+    def __init__(self, *, article_was_asked_for: bool = True) -> None:
         super().__init__("the cut took too long, so it was stopped")
+        self.article_was_asked_for = article_was_asked_for
 
 
-class ArticleLimitReached(DomainError):
+class ArticleLimitReached(NotAskedFor):
     """The job has fetched or cut as many articles as one job may."""
 
     def __init__(self) -> None:
         super().__init__("this cut has tried as many articles as one job may")
 
 
-class CuttingTurnedOff(DomainError):
+class CuttingTurnedOff(NotAskedFor):
     """The coach turned web cutting off while the job ran, so it starts no further article."""
 
     def __init__(self) -> None:
         super().__init__("web cutting has been turned off")
 
 
-class ModelEndedTheCut(DomainError):
+class ModelEndedTheCut(NotAskedFor):
     """A model call failed in a way that ends the job, so it starts no further article."""
 
     def __init__(self) -> None:
@@ -227,7 +228,7 @@ class WatchedArticles:
         elapsed = self._clock() - self._started_at
         if elapsed >= ARTICLE_DEADLINE:
             self.out_of_time = True
-            raise CutTookTooLong
+            raise CutTookTooLong(article_was_asked_for=False)
         if self._fetches.articles >= MAX_ARTICLES_FETCHED or self.cut >= MAX_ARTICLES_CUT:
             raise ArticleLimitReached
         if self.turned_off or not await self._cutting_is_on():
@@ -360,13 +361,14 @@ class WatchedModel:
             self._count(invalid.usage)
             raise
         except TimeoutError:
-            self.cost_is_unknown = True
+            self._cost_is_not_known()
             if not limit.expired():
                 raise
             self.out_of_time = True
             raise CutTookTooLong from None
         except BaseException as failed:
-            self.cost_is_unknown = self.cost_is_unknown or not isinstance(failed, _NOT_BILLED)
+            if not isinstance(failed, _NOT_BILLED):
+                self._cost_is_not_known()
             self.unavailable = self.unavailable or isinstance(failed, ProviderError)
             if isinstance(failed, ProviderError) and failed.provider == ModelProvider.ANTHROPIC_API.value:
                 self._end_by(failed)
@@ -386,4 +388,8 @@ class WatchedModel:
     def _count(self, usage: ModelUsage | None) -> None:
         """An answer with no token counts cannot be priced, and the usage log counts it as nothing."""
         if usage is None or usage.input_tokens is None or usage.output_tokens is None:
-            self.cost_is_unknown = True
+            self._cost_is_not_known()
+
+    def _cost_is_not_known(self) -> None:
+        self.cost_is_unknown = True
+        cost_of_a_call(None)

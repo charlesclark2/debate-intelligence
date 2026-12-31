@@ -111,6 +111,19 @@ WORKER: Final = events(
     no_text(THIRD, "NOT_FOUND", "404"),
     *stages(THIRD, "reading-article", "cutting"),
 )
+COUNTING_WORKER: Final = {
+    "events": [
+        *WORKER["events"],
+        *events(
+            *(
+                f'{RUNNER}cut job {job}: stages: {{"version":1,"ended":"COMPLETE"}}'
+                for job in (FIRST, SECOND)
+            ),
+            *stages(THIRD, "stages: not recorded"),
+        )["events"],
+    ]
+}
+"""The same run on a worker that also logs each job's line of counts (v1-e43-t02)."""
 OLDER_WORKER: Final = {
     "events": [event for event in WORKER["events"] if "gave no text" not in event["message"]],
 }
@@ -143,8 +156,9 @@ def record(tmp_path: Path, audit_log: Any, worker_log: Any, *more: str) -> tuple
     return status, said
 
 
-def test_the_record_gives_each_cuts_counts_and_no_id(tmp_path: Path) -> None:
-    status, said = record(tmp_path, AUDIT, WORKER, "--card-select-typed", "1.4.0")
+@pytest.mark.parametrize("worker", [WORKER, COUNTING_WORKER], ids=["", "with lines of counts"])
+def test_the_record_gives_each_cuts_counts_and_no_id(tmp_path: Path, worker: dict[str, Any]) -> None:
+    status, said = record(tmp_path, AUDIT, worker, "--card-select-typed", "1.4.0")
 
     assert said == TABLE
     assert status == 0

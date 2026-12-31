@@ -17,6 +17,7 @@ Where things are:
 | Your decisions on headings, the ones the matcher could not place and corrections of the ones it did | `config/landscape/overrides/<topic id>.yaml`, written for you from the review queue or the placements listing ([below](#the-review-queue-and-your-decisions)) |
 | When a plan text that names no aff names the resolutional aff | `config/landscape/plan_texts/<topic id>.yaml`, e.g. [`policy-2026-27-nhi.yaml`](../../config/landscape/plan_texts/policy-2026-27-nhi.yaml) ([below](#the-resolutional-plan)) |
 | Words for a plan's mechanisms, which mark a block of a CP file `files suggest` drafts | `config/landscape/plan_mechanisms/<topic id>.yaml`, e.g. [`policy-2026-27-nhi.yaml`](../../config/landscape/plan_mechanisms/policy-2026-27-nhi.yaml); yours to edit, as [the file-recipes guide](file-recipes.md#drafting-a-counterplan-file) says. No report reads it |
+| Which positions get no AI summary, and which prompt and model your reading accepted | [`config/landscape/position_summaries.yaml`](../../config/landscape/position_summaries.yaml), yours to edit ([below](#a-positions-ai-summary-and-how-to-take-one-down)) |
 | The ids published reports have released, which no edit may delete or change | [`config/landscape/released.yaml`](../../config/landscape/released.yaml), written for you ([below](#released-ids-and-the-lock-file)) |
 | The checks every edit must pass | [`tests/config/test_landscape_taxonomies.py`](../../tests/config/test_landscape_taxonomies.py) and [`tests/config/test_landscape_released_ids.py`](../../tests/config/test_landscape_released_ids.py) |
 | The models, the source of truth if this page and they disagree | `debate_core.domain.landscape` and `debate_core.integrations.landscape.yaml_taxonomy_repository` |
@@ -768,6 +769,46 @@ is yours to approve, and is a taxonomy change like any other ([a patch bump](#bu
 **Expect the first Policy report with these lines to be held.** On 2026-12-26 a count over the newest reports
 found 4 of hspolicy26's new lines holding such a word, and none of hsld26's. Once accepted, the same lines do
 not hold a later week.
+
+### A position's AI summary, and how to take one down
+
+Under *What it argues*, a position's page in the school view may hold one or two sentences a model wrote
+from what teams disclosed (`v1-e32-t70`):
+
+```text
+Written by AI from what teams disclosed. Check the files. Teams say the plan sets off lawsuits that clog the courts.
+```
+
+It is in `schools.md` alone, never in `report.md` or a CSV. **None is shown until you have read 20 and
+passed them**: the model has to get 18 right, invent nothing and name no one.
+
+**To take a wrong summary down**, add the position to `left_out` in
+[`config/landscape/position_summaries.yaml`](../../config/landscape/position_summaries.yaml), with a
+reason that names no team, school or person:
+
+```yaml
+left_out:
+  - position: bike-lanes-da
+    reason: It says the lanes help shops, and teams say they hurt them.
+```
+
+`position` takes one position's id. A `topic` and a `kind` together take every position of that kind on that topic.
+Then [check your edit](#check-your-edit). The next report prints that position without its summary, and no
+model is asked about it again. This file is not a taxonomy: **don't bump `taxonomy_version`**, and no card
+goes to a model again because of it. A report already published keeps the summary until it is made again, so
+if it can't wait for the next one, tell the PM. To allow a summary again, delete the entry.
+
+**Why a position may have none:**
+
+* It is on the list. Policy's affs, `generic-k` and `generic-theory` are, by the PM's ruling of 2026-12-30.
+* Too little is disclosed. It takes two teams, three different tags, and one tag that two teams read.
+* The model said the tags don't support a true sentence, or its answer failed a check in code twice.
+* The summary held a school's, a team's or a tournament's name, or a word that is also one. It is dropped,
+  and nobody can accept it.
+* What it was written from is gone, after a removal for example.
+
+**What the checks can't catch** is a sentence made of the right words that says the reverse of what teams
+argue. Only a person who reads the tags finds that, so tell the team the label means what it says.
 
 ## Who reads each position: the school view
 

@@ -16,6 +16,7 @@ from typing import Final
 
 from debate_core.application.budget import BUDGET_MONTH_ZONE
 from debate_core.application.cite_answers import MAY_BE_NONE, AnswerProblem, CiteAnswers
+from debate_core.application.cut_jobs.finished_card import NoCredentials
 from debate_core.application.cut_jobs.model_company import ModelCompany
 from debate_core.application.cut_jobs.record import CutStage, CutState, KeptBack
 from debate_core.application.cut_jobs.spending import (
@@ -45,6 +46,7 @@ __all__ = [
     "kept_back_words",
     "long_card_words",
     "missing_text_words",
+    "no_credentials_words",
     "own_limits_words",
     "progress_words",
     "short_text_words",
@@ -273,6 +275,19 @@ def cite_check_words(unconfirmed: Sequence[str]) -> str | None:
     parts = _listed([_CITE_PARTS[name] for name in unconfirmed])
     them = "it" if len(unconfirmed) == 1 and unconfirmed[0] != "author_credentials" else "them"
     return f"Check {parts}. This site could not confirm {them}."
+
+
+def no_credentials_words(lacking: NoCredentials | None) -> str | None:
+    """That the site found no credentials for an author, by :attr:`FinishedCard.no_credentials`: the coach's
+    words of 2026-12-30. "Found none" is true of every such card. That the article gives none might not be."""
+    if lacking is None:
+        return None
+    whom, them = {
+        NoCredentials.THE_AUTHOR: ("the author", "the author"),
+        NoCredentials.THE_AUTHORS: ("the authors", "the authors"),
+        NoCredentials.SOME_AUTHORS: ("some of the authors", "the authors"),
+    }[lacking]
+    return f"This site found no credentials for {whom}. Look for them in the article, or look {them} up."
 
 
 def gap_card_words(answers: CiteAnswers | None, *, is_kept_back: bool) -> str:

@@ -17,6 +17,9 @@ so it is shown as text and never followed.
 :attr:`FinishedCard.unconfirmed` names the fields the coach's Word files mark `[... unverified]`. A web
 card's Word file has the cite the copy has, with no such mark (`v1-e42-t11`).
 
+**An author with no credentials** (`v1-e42-t10`). :attr:`FinishedCard.no_credentials` is for the page alone
+too. It is worked out from the stored card, so a card cut before the page said this says it as well.
+
 **A gap in the cite** (`v1-e42-t26`). :attr:`FinishedCard.cite_gaps` names the parts nobody could confirm.
 The cite has a mark in each one's place, which the copy and the Word file have too, and no field here holds
 its value. Once the person who cut the card has answered them (`v1-e42-t27`, :attr:`FinishedCard.answers`),
@@ -28,8 +31,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import date
+from enum import StrEnum
 from typing import Final
 
+from debate_core.application.author_sources import authors_without_credentials
 from debate_core.application.budget import BUDGET_MONTH_ZONE
 from debate_core.application.citation_service import format_cite, stated_day
 from debate_core.application.cite_answers import CiteAnswers, with_answers
@@ -53,6 +58,8 @@ from debate_core.evidence.run_segmentation import (
     OmissionMark,
     lay_out_evidence,
 )
+from debate_core.retrieval.author_notes import names_in_full
+from debate_core.retrieval.person_names import same_person
 
 __all__ = [
     "CONDENSED_HALF_POINTS",
@@ -60,6 +67,7 @@ __all__ = [
     "OMISSION_MARKER",
     "READ_HALF_POINTS",
     "FinishedCard",
+    "NoCredentials",
 ]
 
 READ_HALF_POINTS: Final = 22
@@ -67,6 +75,14 @@ CONDENSED_HALF_POINTS: Final = 16
 HIGHLIGHT_COLOR: Final = "cyan"
 OMISSION_MARKER: Final = " … "
 """The team format's size for text that is read and text that is not, its highlight and its cut mark."""
+
+
+class NoCredentials(StrEnum):
+    """Which of a card's confirmed authors the site found no credentials for (`v1-e42-t10`)."""
+
+    THE_AUTHOR = "the-author"
+    THE_AUTHORS = "the-authors"
+    SOME_AUTHORS = "some-authors"
 
 
 @dataclass(frozen=True, slots=True)
@@ -96,6 +112,8 @@ class FinishedCard:
     :attr:`answers` does not answer."""
     answers: CiteAnswers | None = field(default=None, repr=False)
     """What the person who cut the card answered for them (`v1-e42-t27`)."""
+    no_credentials: NoCredentials | None = None
+    """Whose credentials the page says were not found; None when it says nothing of the kind."""
 
     @classmethod
     def of(
@@ -127,6 +145,7 @@ class FinishedCard:
             unconfirmed=tuple(name for name in _unconfirmed(citation) if name not in cite_gaps),
             cite_gaps=cite_gaps,
             answers=answers,
+            no_credentials=_no_credentials(citation),
         )
 
     @property
@@ -159,6 +178,30 @@ def _unconfirmed(citation: Citation) -> tuple[str, ...]:
         return not stated.verified and (stated.is_present or name in REQUIRED_CITATION_FIELDS)
 
     return tuple(name for name in CITATION_FIELD_NAMES if is_named(name))
+
+
+def _no_credentials(citation: Citation) -> NoCredentials | None:
+    """Which confirmed authors of `citation`, with any answers in it, have no credentials there. An author a
+    person typed is never confirmed.
+
+    Only the authors `cut` looks for credentials for count. None when credentials are there and nothing says
+    whose they are."""
+    names, credentials = citation.authors.value or (), citation.author_credentials.value
+    lacking = authors_without_credentials(citation)
+    if not citation.authors.verified or not lacking:
+        return None
+    if credentials is None:
+        return NoCredentials.THE_AUTHOR if len(names) == 1 else NoCredentials.THE_AUTHORS
+    named = {name for name in names if _are_given(name, credentials)}
+    return NoCredentials.SOME_AUTHORS if named and not named.issuperset(lacking) else None
+
+
+def _are_given(name: str, credentials: str) -> bool:
+    """Whether several authors' `credentials` have `name`'s: in full anywhere, or as the name a part begins
+    with, which may have an initial where the cite has the whole name."""
+    return names_in_full(name, credentials) or any(
+        same_person(name, part.partition(",")[0]) for part in credentials.split("; ")
+    )
 
 
 def _published(citation: Citation) -> str | None:

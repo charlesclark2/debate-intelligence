@@ -960,5 +960,26 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e39-t41-a-first-sign-in-is-not-cut-off-at-five-minutes
+    - id: t42
+      kind: Task
+      name: 'A search finds earlier seasons'' cards without picking a season, and lists them lower'
+      description: >-
+        A search covers every season the site holds, with the most relevant cards first and
+        older seasons lower.
+      inputs:
+        specRef: plan_specs/v1/e39-evidence-search-pilot/t42-earlier-seasons-are-searched-without-picking-one.yaml
+        goalRef: v1-e39-t42-earlier-seasons-are-searched-without-picking-one
+      dependsOn:
+      - t18
+      - t35
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e39-t42-earlier-seasons-are-searched-without-picking-one reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e39-t42-earlier-seasons-are-searched-without-picking-one
 status:
   phase: Pending

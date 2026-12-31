@@ -57,6 +57,16 @@ spec:
     (PM note, 2026-12-28.) What can verify a PDF's cite from the PDF alone is now v1-e09-t88 and
     no longer part of v1-e09-t72. The proposal here counts again after v1-e09-t88 and may
     recommend that this is not built.
+    (PM ruling, 2026-12-30.) **HELD: the design is accepted with changes, and the build waits
+    for a count.** The gain seen so far is one article in 20, from one find, and v1-e43-t13 lets
+    a find go on past a refused page. v1-e43-t02 counts these pages as a stage of their own,
+    "Article is in a PDF". Its one run over the 20 test sentences decides. **It is built** when
+    those pages are at least 1 in 20 of the articles tried, and a free check of up to ten of
+    them finds that at least half lead to a PDF the tool can read, three or more of them 5 MB or
+    less. **Otherwise it is closed.** Both bars are the PM's choice. The coach runs the check,
+    and only counts are recorded. The graph does not hold this wait, because v1-e43-t02 ships in
+    a later release. If it is built, that is after v1-e43-t02's first part and v1-e09-t101.
+    **Nothing waits for it while it is held:** v1-e09-t102 goes ahead in its own turn.
   priority: 2
   constraints:
     packages:
@@ -121,7 +131,7 @@ spec:
         A page that is cut today, with or without a PDF beside it, is cut the same way, and the
         43 cite cards keep their cites, by tests and a replay with no request.
 status:
-  phase: Pending
+  phase: Blocked
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

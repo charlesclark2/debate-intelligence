@@ -1,0 +1,110 @@
+# TASK v1-e39-t42-earlier-seasons-are-searched-without-picking-one - A search finds earlier seasons' cards without picking a season, and lists them lower
+# Epic: E39 — Team Evidence Search (Student Pilot) | Release: v1.7 (Team evidence search pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e39-t42-earlier-seasons-are-searched-without-picking-one
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.7
+    debate/epic: v1-e39-evidence-search-pilot
+  annotations:
+    debate/title: "A search finds earlier seasons' cards without picking a season, and lists them lower"
+spec:
+  # Filed by the PM, 2026-12-30, from the coach's rule of that day.
+  description: >-
+    **Why.** The coach's rule of 2026-12-30: a card that was ever searchable stays searchable,
+    and results are relevant, with older seasons' cards lower in the list. Today a search covers
+    this season and the camp files. An earlier season is searched only when a debater picks it
+    under *Season*, one at a time.
+    **Not a priority,** by the coach's word that day. No student's access waits for it, and it
+    goes behind every P1, P2 and P3. Until it is live, the runbook's yearly steps keep last
+    season's cards in search under *Season*.
+    **Stop at a proposal; the PM rules before any code.** It answers, with figures: how the
+    seasons are searched together, what that does to the first search's wait against ADR-0019's
+    8 seconds, to the index's size and the function's storage, and to the monthly cost; and how
+    results from different seasons are put in one order, since scores from separate indexes
+    can't be compared as they are. One index of all seasons was measured on 2026-11-12 at 3.97
+    GB and a 19.1 s load, so the proposal starts from that and from v1-e39-t35's smaller format.
+    **The order.** Relevance comes first. An older season lowers a card, and a strong older
+    match can still stand above a weak new one. Each result names its season.
+    **Removals are untouched.** A takedown, a team's removal request and the data-use policy's
+    own deletions still take a card out of every season's search, within the five minutes of
+    today.
+  priority: 4
+  constraints:
+    packages:
+      - debate_core.application
+      - debate_core.integrations.local
+      - debate_api
+      - packages/debate_core/tests
+      - packages/debate_api/tests
+      - docs/adr
+      - docs/runbooks
+    forbidden:
+      - "Code before the PM's ruling on the proposal"
+      - "An older card dropped from the results because of its age"
+      - "A removed card shown from any season"
+      - "A deploy, a Terraform apply or an index publish by a session"
+  context:
+    - kind: TaskRef
+      name: v1-e39-t18-backfiles-in-the-pilot-index
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e39-t35-the-first-searchs-wait-stays-under-8-seconds-as-the-index-grows
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The proposal gives the figures and the order's rule, and says whether the data-use
+        policy already allows it. The PM rules before any code.
+    - id: ac2
+      description: >-
+        With made-up seasons, a search with no season picked finds a card of each, a strong
+        older match stands above a weak new one, and of two equal matches the newer is first, by
+        tests shown failing first.
+    - id: ac3
+      description: >-
+        A removed card is gone from every season's results within five minutes, by test.
+    - id: ac4
+      description: >-
+        The first search's wait on dev after the deploy is within what the ruling set (operator
+        records).
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e39-t42-earlier-seasons-are-searched-without-picking-one-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.7
+    debate/epic: v1-e39-evidence-search-pilot
+spec:
+  description: >-
+    A search covers every season the site holds, with the most relevant cards first and older
+    seasons lower.
+  goalRef:
+    name: v1-e39-t42-earlier-seasons-are-searched-without-picking-one
+  graph:
+    nodes:
+      - id: earlier-seasons-without-picking
+        kind: Task
+        name: All seasons searched
+        description: >-
+          A search covers every season the site holds, with the most relevant cards first and
+          older seasons lower.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: All seasons searched checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, packages/debate_api/tests, -k, search]
+status:
+  phase: Pending

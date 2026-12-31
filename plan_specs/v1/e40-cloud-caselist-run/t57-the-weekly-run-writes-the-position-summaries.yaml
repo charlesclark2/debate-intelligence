@@ -28,6 +28,14 @@ spec:
     The Terraform change is planned by the operator, read by the PM and applied on a day other
     than Wednesday, dev first. The first run with summaries is read by the PM before the next
     one.
+    (PM amendment, 2026-12-30, from the rulings on v1-e32-t70's proposal.) **P2 once a model
+    passes.** It stays P3 until then. Prod's first summaries come from this run and not from a
+    report made by hand, so that debaters don't see them come and go. It also carries two things
+    v1-e32-t70 leaves here. **The saved summaries' place in the bucket, and the removal's access
+    to it:** the operator's removal credential can read and delete that file, and a removal
+    leaves no summary of that caselist in it. **The list of positions that get no summary:** the
+    run reads v1-e32-t70's committed list, so a position on it is never sent and its saved
+    summary is never printed. A name found in a summary drops that summary alone.
   priority: 3
   constraints:
     packages:
@@ -67,6 +75,12 @@ spec:
       description: >-
         The first weekly run with summaries is read back: summaries written, reused and
         refused, and the spend (operator).
+    # PM amendment, 2026-12-30 (v1-e32-t70's rulings).
+    - id: ac5
+      description: >-
+        After a removal no summary of that caselist is left in the bucket, and the removal
+        credential can reach the saved file and nothing more than before beside it. A position on
+        the list is not sent and not printed. By tests shown failing first.
 status:
   phase: Pending
 ---

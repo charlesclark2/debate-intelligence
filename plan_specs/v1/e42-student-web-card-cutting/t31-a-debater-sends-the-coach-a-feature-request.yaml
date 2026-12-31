@@ -78,6 +78,9 @@ spec:
     and the policy. "Make a GitHub issue", its key and the line "GitHub is public" are a second
     part. Until it is built, the policy's rule ends: "A coach may post the idea on GitHub by hand,
     without the student's name or anything that shows who asked."
+    *(PM note, 2026-12-31.)* The first part is merged. The second is built only if the coach asks
+    for it once requests have come in, because its key has to be renewed each year. Until then
+    ac3, ac4, ac7, the first half of ac5 and ac10's post stay open.
   priority: 2
   constraints:
     packages:

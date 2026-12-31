@@ -2880,6 +2880,39 @@ P4 prune, which deletes the season's superseded versions.
 delete its pointer with the takedown credential and run P4: a season pointer whose current version
 is a delete marker keeps nothing, so its index's versions are deleted with the rest.
 
+### When a new season's caselists replace this season's
+
+**Due before `hsld27` and `hspolicy27` go into `caselist.sync_caselists`,** in autumn 2027, and again each
+year. The coach asked on 2026-12-29 that the cards on this season's earlier topics, such as
+de-extinction, stay searchable. All of 2026-27 they are in the default search. It holds only the
+caselists the weekly run follows, so without these steps they leave it with `hsld26`. `hspolicy26` needs
+the same steps, for this season's Policy cards. The coach's rule of 2026-12-30 is that a card that was
+ever searchable stays searchable, apart from removals. `v1-e39-t42` would search the earlier seasons without
+a season being picked. If it is live by then, its own steps replace step 3 here; if not, these steps keep the
+rule. Do them for `hspf26` only if the coach wants last
+season's Public Forum cards searched.
+
+1. **Build and publish each season's own index,** in dev and then in prod, by "Building and publishing one
+   season" above, with `hsld26` and `hspolicy26`. Do it once the season's last weekly run is in. In prod the
+   publish takes `DEBATE_ENV=prod`, `--env prod` and `--confirm-prod`, with the same `--season` and `--index`.
+2. **Offer them.** Add both to `evidence_search_earlier_seasons` in dev and in prod, beside the seasons
+   already there: one plan and one apply in each. The PM reads each plan first, and nothing is applied on a
+   Wednesday. Prod's function has 10,240 MB of temporary storage before it is given a season.
+3. **Check.** On each site, pick `hsld26 (2026-27)` under *Season* and search for a de-extinction card. Then
+   pick `hspolicy26 (2026-27)` and search for a Policy one.
+4. **Only then change `sync_caselists`.** The first index without `hsld26` and `hspolicy26` holds none of
+   their documents, so the
+   [shrink guard](caselist-scheduled-sync.md#the-shrink-guard) refuses it in each environment, and the weekly
+   run never passes the guard by itself. Plan one publish by hand with `--allow-shrink` and the reason
+   `new season, last season has its own index`.
+
+**Don't add them to `caselist.backfile_caselists` that autumn.** Searching a season doesn't need it. That
+setting makes the landscape report refuse the caselist, and by the
+[data-use policy](../policies/caselist-data-use.md#retention) 2026-27 becomes a backfile only when it leaves
+the two-season window, at the [annual purge](annual-purge.md) of September 2028. Until then `caselist runs
+--remote` doesn't name these two when a parser change leaves their cards behind, so after one check them by
+hand.
+
 ## Raising the function's temporary storage to 10,240 MB (`v1-e39-t37`)
 
 One Terraform change to one resource: the function's ephemeral storage, 4,096 to 10,240 MB. A weekly

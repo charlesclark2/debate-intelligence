@@ -74,6 +74,7 @@ def create_app(services: PilotServices) -> FastAPI:
             cart_cap=services.card_download.card_cap,
             may_cut=services.cutting.may_cut if services.cutting else lambda _session: False,
             counts_use=services.usage is not None,
+            takes_requests=services.requests is not None,
         ),
         app_script=script,
         app_stylesheet=stylesheet,

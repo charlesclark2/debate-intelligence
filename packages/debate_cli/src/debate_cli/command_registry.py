@@ -78,6 +78,7 @@ from debate_cli.commands import (
     landscape_cassettes,
     landscape_copy,
     landscape_state,
+    landscape_summary_trial,
     search,
     store,
     tub_cutting,
@@ -152,6 +153,12 @@ def register_commands(app: typer.Typer) -> None:
     argument_landscape.command("report")(landscape.report)
     argument_landscape.command("evaluate")(landscape.evaluate)
     argument_landscape.command("cassettes")(landscape_cassettes.cassettes)
+    # The coach's reading of 20 position summaries, before any report prints one (v1-e32-t70).
+    summary_test_group = command_group("summary-test", "The coach's reading of 20 position summaries.")
+    summary_test_group.command("plan")(landscape_summary_trial.plan)
+    summary_test_group.command("record")(landscape_summary_trial.record)
+    summary_test_group.command("result")(landscape_summary_trial.result)
+    argument_landscape.add_typer(summary_test_group)
     # The landscape's state in the run's bucket (v1-e40-t19): the seed, and the coach's review files.
     landscape_state_group = command_group("state", "The landscape's state in the run's bucket.")
     landscape_state_group.command("seed")(landscape_state.seed)

@@ -28,7 +28,8 @@ sentence itself, to public article search services. We never send the student's 
 We keep a student's request and the card for 90 days. The coach can see both during that time, to
 make sure the tool is used safely and for debate.
 
-The tool also counts how often each debater uses it. The coach can see this.
+The tool also counts how often each debater uses it, and keeps the requests they send us. The coach
+can see these.
 
 We follow the laws that protect children's safety and privacy online, including the Children's
 Online Privacy Protection Act (COPPA).

@@ -54,6 +54,7 @@ __all__ = [
     "SYNTHETIC_RUN_TODAY",
     "SYNTHETIC_RUN_TOPIC",
     "SyntheticRun",
+    "plant_positions_to_summarize",
     "plant_synthetic_run",
 ]
 
@@ -221,3 +222,33 @@ def _digest(text: str) -> str:
 
 def _occurrence_order(record: OccurrenceRecord) -> tuple[str, int]:
     return (record.source_sha256, record.first_element_index)
+
+
+_POSITIONS_TO_SUMMARIZE = f"""\
+schema_version: 1
+topic_id: {SYNTHETIC_RUN_TOPIC}
+taxonomy_version: 1.0.0
+event: POLICY
+positions:
+  - {{id: single-payer-aff, label: Single payer, kind: aff, side: aff}}
+  - id: costs-advantage
+    label: Costs advantage
+    kind: advantage
+    side: aff
+    description: Says the plan makes care cheaper.
+    aliases: [costs advantage, solvency, single payer]
+  - id: spending-da
+    label: Spending DA
+    kind: da
+    side: neg
+    description: Says new spending hurts the economy.
+    aliases: [spending da, framing]
+  - {{id: states-cp, label: States CP, kind: cp, side: neg, aliases: [states cp]}}
+"""
+
+
+def plant_positions_to_summarize(planted: SyntheticRun) -> None:
+    """Give `planted` a taxonomy with two positions over the minimum a summary needs (`v1-e32-t70`):
+    `costs-advantage` and `spending-da`, each with three tags, one of them read by two teams."""
+    path = planted.config_dir / "taxonomies" / f"{SYNTHETIC_RUN_TOPIC}.yaml"
+    path.write_text(_POSITIONS_TO_SUMMARIZE, encoding="utf-8")

@@ -107,7 +107,7 @@ def test_dev_routing_sends_card_selection_on_the_route_the_moved_candidate_was_m
     policy = RoutingPolicy.load(CONFIG / "model_routing.dev.yaml")
     candidate = json.loads(DEV_SELECT_REPORT.read_text(encoding="utf-8"))
 
-    assert set(policy.prompt_routes) == {"card.select", "card.markup"}
+    assert {one for one in policy.prompt_routes if one.startswith("card.")} == {"card.select", "card.markup"}
     select = policy.prompt_routes["card.select"]
     assert (select.provider, select.model_id, select.max_tokens, select.timeout_seconds, select.effort) == (
         ModelProvider.ANTHROPIC_API,

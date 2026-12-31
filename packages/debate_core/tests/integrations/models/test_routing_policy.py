@@ -935,7 +935,8 @@ def test_the_sonnet_5_6_file_sends_card_select_and_its_repair_to_it_at_a_named_e
 @pytest.mark.skipif(REPOSITORY_ROOT is None, reason="not running from a source checkout")
 def test_the_sonnet_5_6_file_is_devs_but_for_card_selects_model_and_markups_route() -> None:
     """Every class goes where dev sends it. card.markup and its repair stay on Sonnet 4.6, as v1-e09-t36
-    measured; dev's went to Sonnet 5.6 after it (v1-e09-t45). The effort is left out of the comparison
+    measured; dev's went to Sonnet 5.6 after it (v1-e09-t45). No evaluation of cards sends the summaries of
+    positions, which dev alone routes (v1-e32-t70). The effort is left out of the comparison
     because the measurement may move dev's."""
     assert REPOSITORY_ROOT is not None
     development = RoutingPolicy.load(REPOSITORY_ROOT / "config" / "model_routing.dev.yaml")
@@ -943,7 +944,7 @@ def test_the_sonnet_5_6_file_is_devs_but_for_card_selects_model_and_markups_rout
 
     assert candidate.routes == development.routes
     assert set(candidate.prompt_routes) == {"card.select"}
-    assert set(development.prompt_routes) == {"card.select", "card.markup"}
+    assert set(development.prompt_routes) == {"card.select", "card.markup", "landscape.position_summary"}
     measured = {"model_id", "effort"}
     assert candidate.prompt_routes["card.select"].model_dump(exclude=measured) == (
         development.prompt_routes["card.select"].model_dump(exclude=measured)

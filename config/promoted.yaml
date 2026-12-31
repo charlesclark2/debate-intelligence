@@ -27,6 +27,8 @@
 # v1-e09-t56's trim of a joined one, each listed by the PM's ruling of 2026-12-25.
 # card.select_again is v1-e09-t73's second question about passages that lie far apart, listed by the PM's
 # ruling of 2026-12-27.
+# landscape.position_summary is v1-e32-t70's: the coach's test records it, and no report may ask for it until
+# the coach's reading passes. Only dev routes it.
 # Promoting one is a pin, and takes its name off this list, as v1-e09-t68 did for card.mark_again, the second
 # question about a card with every word underlined.
 #
@@ -35,7 +37,7 @@
 
 format: 1
 
-evaluation_only: [card.extend, card.trim, card.select_again]
+evaluation_only: [card.extend, card.trim, card.select_again, landscape.position_summary]
 
 task_classes:
   complex_reasoning:

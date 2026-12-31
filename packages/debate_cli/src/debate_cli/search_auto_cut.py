@@ -29,7 +29,9 @@ after the bundle (v1-e08-t18), so a second run into the same directory with anot
 first run's report, and the same `--output` replaces bundle, manifest and report together. A
 `report.json` an earlier build wrote is never opened, renamed or deleted. The bundle and the manifest
 are written only when a card was cut, VERIFIED or not, and the report always: one whose `bundle` is null
-says that this run wrote no bundle, whatever bundle of the same name an earlier run left. Each is
+says that this run wrote no bundle, whatever bundle of the same name an earlier run left. The report's
+`stages` counts what became of its articles, with the seconds and dollars of each part until the report is
+written; the same line goes to a file of its own (:mod:`debate_cli.find_count`). Each is
 written in one step, a file beside it renamed into place.
 
 ## Exit codes
@@ -51,13 +53,14 @@ import tempfile
 from collections.abc import Coroutine, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Final, NoReturn
+from typing import Any, Final, NoReturn, cast
 
 import typer
 
 from debate_cli.container import LOCAL_OWNER_ID, BatchCutting
 from debate_cli.context import CliContext, command_name
 from debate_cli.exit_codes import ExitCode
+from debate_cli.find_count import FindCount
 from debate_cli.options.budget import MAX_COST_OPTION, with_max_cost
 from debate_cli.output import CommandFailure, JsonValue
 from debate_cli.presenters.batch_report_presenter import (
@@ -79,6 +82,7 @@ from debate_core.application.batch_cut_service import (
     typed_batch_need,
 )
 from debate_core.application.federated_search_types import SearchOutcome
+from debate_core.application.find_meter import Work, working_on
 from debate_core.domain.card import DEFAULT_FORMAT_PROFILE
 
 __all__ = [
@@ -180,13 +184,15 @@ def auto_cut(
     *,
     need: BatchNeed | None = None,
     claim: dict[str, JsonValue] | None = None,
+    count: FindCount,
 ) -> None:
     """Cut the search's results into the bundle, write its report, print the table, end with the code.
 
     `need` is what every card is cut for: `search --auto-cut`'s expansion's argument and need, with the
     card type they give (v1-e09-t17), when not given, and `find`'s sentence itself when it is
     (v1-e08-t31). `claim` is how `find` read its sentence, carried as `claim` in the report and in the
-    JSON output's data, before the search.
+    JSON output's data, before the search. `count` counts the command, and gives the report its `stages`
+    (v1-e43-t02).
     """
     if need is None:
         expansion = outcome.search.expansion
@@ -202,6 +208,10 @@ def auto_cut(
         need,
         AutoCutSettings(options.wanted, options.concurrency, options.card_format, options.max_cost),
         files,
+    )
+    payload["stages"] = cast(
+        JsonValue,
+        count.walked(report, found=len(candidates), short_text_characters=batch.short_text_characters),
     )
     if claim is not None:
         payload = {"claim": claim, **payload}
@@ -245,15 +255,16 @@ async def cut_and_write(
         )
         if not (report.verified or report.unverified):
             return report, AutoCutFiles(report=options.report)
-        document = await batch.export.export_docx_bundle(
-            report.verified,
-            report.unverified,
-            profile=batch.profiles[options.card_format],
-            block=need.heading,
-        )
-        manifest = await batch.export.export_json_bundle(report.verified, report.unverified)
-    write_atomically(options.output, document)
-    write_atomically(options.manifest, manifest)
+        with working_on(Work.WRITING):
+            document = await batch.export.export_docx_bundle(
+                report.verified,
+                report.unverified,
+                profile=batch.profiles[options.card_format],
+                block=need.heading,
+            )
+            manifest = await batch.export.export_json_bundle(report.verified, report.unverified)
+            write_atomically(options.output, document)
+            write_atomically(options.manifest, manifest)
     return report, AutoCutFiles(report=options.report, bundle=options.output, manifest=options.manifest)
 
 

@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Request a feature · Team evidence search{% endblock %}
+{% block page_assets %}
+<link rel="stylesheet" href="{{ cut_css }}">
+<script src="{{ cut_js }}" defer></script>{% endblock %}
+{% block main %}
+<h1>Request a feature</h1>
+{% if token %}<form method="post" action="/feature-request" data-tub-cut-form>
+<input type="hidden" name="token" value="{{ token }}" autocomplete="off">
+<div class="cut-field">
+<label for="request">What would you like this site to do?</label>
+<p id="request-help" class="help">Don't type anyone's name or paste a card. Your coach reads every request and can see that it came from you. Your coach may post the idea, without your name, on the public page where work on this site is tracked.</p>
+<textarea id="request" name="request" rows="6" maxlength="{{ longest }}" required aria-describedby="request-help"></textarea>
+</div>
+<button type="submit">Send to your coach</button>
+<p data-tub-message role="status"></p>
+</form>
+{% else %}<p class="notice">Sent. Your coach will read it.</p>
+{% endif %}{% endblock %}

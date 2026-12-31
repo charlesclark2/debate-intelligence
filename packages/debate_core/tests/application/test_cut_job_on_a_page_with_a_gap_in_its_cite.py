@@ -94,6 +94,7 @@ class LinkedPage:
             export=ExportService(articles=world.articles, clock=world.clock, render_docx=render_cards_docx),
             profile=PROFILE,
             spend=self,
+            short_text_characters=2500,
         )
 
     def record(self, record: AuditRecord) -> None:

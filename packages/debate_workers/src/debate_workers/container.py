@@ -62,6 +62,7 @@ from debate_core.application.federated_ranking import (
 from debate_core.application.federated_search import FederatedSearchService, SearchTopics
 from debate_core.application.federated_search_articles import ArticleMatchingStage
 from debate_core.application.federated_search_types import StagesInOrder
+from debate_core.application.find_meter import cost_of_a_call
 from debate_core.application.ports.card_edit_log import CardEditEntry
 from debate_core.application.ports.cite_pages import CitePages
 from debate_core.application.ports.model_router import ModelRouter
@@ -119,9 +120,10 @@ from debate_core.integrations.models.factory import RealRouterFactory, build_mod
 from debate_core.integrations.models.model_mode import ModelMode
 from debate_core.integrations.models.prompt_registry import DEFAULT_PROMPT_DIRECTORY, PromptRegistry
 from debate_core.integrations.models.routing_policy import RoutingPolicy
-from debate_core.integrations.models.usage import UsageLog
+from debate_core.integrations.models.usage import UsageLog, UsageRecord
 from debate_core.integrations.page_blocks import PageTextPassageCheck
 from debate_core.integrations.page_metadata import PageMetadata
+from debate_core.integrations.page_pdf import SHORT_TEXT_CHARACTERS
 from debate_core.integrations.parameter_store import build_ssm_client, read_secure_parameter
 from debate_core.integrations.pdf_extractor import PdfExtractor
 from debate_core.integrations.secrets_manager import quiet_wire_log
@@ -186,6 +188,15 @@ class _NoCardEdits:
         return ()
 
 
+class _MeasuredUsageLog(UsageLog):
+    """The job's usage log, which also tells the job's meter what each call cost (`v1-e43-t02`)."""
+
+    def append(self, record: UsageRecord) -> Path:
+        written = super().append(record)
+        cost_of_a_call(record.estimated_cost_usd)
+        return written
+
+
 class CutWorker:
     """Runs one cut job at a time, in one process."""
 
@@ -216,6 +227,7 @@ class CutWorker:
             ),
             clock=seams.clock,
             open_pipeline=self.open_pipeline,
+            version=self._version,
         )
 
     async def run(self, job_id: str) -> CutJob | None:
@@ -274,7 +286,7 @@ class CutWorker:
             providers=topic_providers(feeds),
         )
         registry = PromptRegistry.load(root / DEFAULT_PROMPT_DIRECTORY)
-        usage, budget = UsageLog.for_data_dir(settings.storage.data_dir), BudgetRun()
+        usage, budget = _MeasuredUsageLog.for_data_dir(settings.storage.data_dir), BudgetRun()
         articles = SqliteArticleRepository(database)
         snapshots = SnapshotService(
             blobs=FsSnapshotStore(settings.storage.data_dir), clock=clock, id_generator=ids
@@ -360,6 +372,7 @@ class CutWorker:
                 ),
                 export=ExportService(articles=articles, clock=clock, render_docx=render_cards_docx),
                 profile=load_format_profiles(root / _FORMAT_PROFILES)[_CARD_FORMAT],
+                short_text_characters=SHORT_TEXT_CHARACTERS,
                 spend=RunSpend(budget, ledger=usage, clock=clock, local_zone=usage.local_zone),
                 anthropic_usd=usage.claude_api_usd if self._calls_anthropic else None,
             )

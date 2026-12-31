@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import json
-from collections.abc import Collection
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
@@ -33,9 +33,9 @@ TITLES: Final = ("Autonomous weapons and the threshold for war", "Military AI an
 """A title for each of the reading's queries: the feed's adapter gives an item to the queries it matches."""
 
 
-def made_up_item(number: int) -> str:
+def made_up_item(number: int, titles: Sequence[str] = TITLES) -> str:
     return (
-        f"<item><title>{TITLES[number % 2]}, part {number}</title>"
+        f"<item><title>{titles[number % 2]}, part {number}</title>"
         f"<link>https://made-up-{number}.example/article</link>"
         f"<pubDate>{14 - number // 4:02} Sep 2026 12:00:00 GMT</pubDate></item>"
     )
@@ -46,11 +46,13 @@ class MadeUpFeed(RecordedProviders):
     """OpenAlex finds nothing, and the feed has 40 items, 20 for each query."""
 
     works_body: str = "openalex_empty.body.json"
+    items: int = 40
+    titles: Sequence[str] = TITLES
 
     async def handle(self, request: httpx.Request) -> httpx.Response:
-        if str(request.url) != FEED_URL:
+        if str(request.url) != FEED_URL or self.feed_status != 200:
             return await super().handle(request)
-        items = "".join(made_up_item(number) for number in range(40))
+        items = "".join(made_up_item(number, self.titles) for number in range(self.items))
         feed = f'<rss version="2.0"><channel><title>The Example Courier</title>{items}</channel></rss>'
         return httpx.Response(200, headers={"content-type": "application/rss+xml"}, content=feed.encode())
 

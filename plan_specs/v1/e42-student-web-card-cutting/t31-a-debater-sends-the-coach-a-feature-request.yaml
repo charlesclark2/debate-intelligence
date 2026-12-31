@@ -66,11 +66,18 @@ spec:
     removing an account then names requests too, and so does the draft Students and AI page.
     **When.** After v1-e42-t30, whose table it uses. **No student's access waits for it:** it is not a condition of
     v1-e42-t06. It never runs beside v1-e42-t18, v1-e42-t21, v1-e42-t24, v1-e42-t25, v1-e42-t27,
-    v1-e42-t28, v1-e42-t29, v1-e42-t30 or v1-e42-t32, which change the same pages or store. It
+    v1-e42-t28, v1-e42-t29, v1-e42-t30 or v1-e42-t32, which change the same pages or store.
+    *(PM note, 2026-12-30: nor beside v1-e42-t35 or v1-e42-t38, which change the coach's pages
+    too.)* It
     starts with a short proposal: the keys of its items, the permissions in each environment,
     and how a post is made safe against a second press and a lost answer. The PM rules on it
     before any code. The PM reads each Terraform plan before the operator applies it, the same
     day, and never on a Wednesday.
+    *(PM note, 2026-12-30, the coach's choice.)* **The form and the list come first.** The first
+    part is the form, the limit, the coach's list, "Mark as done", "Delete", the year, the removal
+    and the policy. "Make a GitHub issue", its key and the line "GitHub is public" are a second
+    part. Until it is built, the policy's rule ends: "A coach may post the idea on GitHub by hand,
+    without the student's name or anything that shows who asked."
   priority: 2
   constraints:
     packages:
@@ -154,7 +161,7 @@ spec:
         the coach posts one issue from prod and finds it on GitHub with no name on it
         (operator).
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

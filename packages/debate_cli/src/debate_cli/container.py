@@ -272,6 +272,7 @@ from debate_core.application.file_build_service import FileBuildService
 from debate_core.application.file_publish_service import FilePublishService
 from debate_core.application.file_quality_service import FileQualityService
 from debate_core.application.file_suggest_service import FileSuggestService
+from debate_core.application.find_meter import MeasuredModel, cost_of_a_call
 from debate_core.application.landscape_block_stage import CLASSIFY_BLOCK_PROMPT_ID, BlockClassificationStage
 from debate_core.application.landscape_copy import LandscapeCopySave, LandscapeCopyUpload
 from debate_core.application.landscape_model_evaluation import LandscapeModelEvaluationService
@@ -283,6 +284,19 @@ from debate_core.application.landscape_model_stage import (
 )
 from debate_core.application.landscape_run import LandscapeModelMode, LandscapeRunService
 from debate_core.application.landscape_scan import ScanAcceptanceLog
+from debate_core.application.landscape_summary_stage import (
+    POSITION_SUMMARY_MODEL_ID,
+    POSITION_SUMMARY_PROMPT_ID,
+    REPORT_CAP_USD,
+    PositionSummaryStage,
+    SummaryWriter,
+)
+from debate_core.application.landscape_summary_trial import (
+    SUMMARY_TEST_DIRECTORY,
+    SUMMARY_TEST_RUN_ID,
+    TEST_CAP_USD,
+    SummaryTest,
+)
 from debate_core.application.month_spending import (
     AwsBillReader,
     MonthNotice,
@@ -357,6 +371,7 @@ if TYPE_CHECKING:  # pragma: no cover - imported for the type checker only; see 
     )
     from debate_core.application.caselist_login import ScheduledLogin, SecretText, TabroomPasswordSecret
     from debate_core.application.cite_choice import CiteChooser
+    from debate_core.application.ports.taxonomy_repository import TaxonomyRepository
     from debate_core.application.ports.tub import AccountDirectory, AuditSink
     from debate_core.domain.model_contracts import (
         EmbeddingResponse,
@@ -566,7 +581,8 @@ class BatchCutting:
         self.service = service
         self.matching = matching
         """Matches a result past the ones the search keeps to its Article, when the walk reaches it."""
-        self._short_text_characters = short_text_characters
+        self.short_text_characters = short_text_characters
+        """A page whose saved text is shorter is not a whole article (v1-e43-t13)."""
         self.export = cutting.export
         self.profiles = cutting.profiles
         """The format profiles a bundle can be written in, by name."""
@@ -575,7 +591,7 @@ class BatchCutting:
 
     def limits(self, articles_read: int) -> ReadingLimits:
         """`find`'s and `search --auto-cut`'s limits, for a search that keeps `articles_read` results."""
-        return ReadingLimits(articles_read=articles_read, short_text_characters=self._short_text_characters)
+        return ReadingLimits(articles_read=articles_read, short_text_characters=self.short_text_characters)
 
     async def __aenter__(self) -> Self:
         return self
@@ -1228,6 +1244,7 @@ class ServiceContainer:
         with_bucket: bool,
         restored_copy: Path | None = None,
         model_stage_allowed: bool = True,
+        summary_writer: SummaryWriter | None = None,
     ) -> LandscapeRunService:
         """Build one caselist's landscape report over this machine's stores (`v1-e32-t05`).
 
@@ -1261,6 +1278,9 @@ class ServiceContainer:
         **No model stage** (`v1-e40-t19`): with `model_stage_allowed` False the run is built with none,
         so a request for `replay` or `live` is refused before anything is read. The weekly run's stage is
         built so, and asks for `none`.
+
+        **The position summaries** (`v1-e32-t70`): the saved ones are the data directory's, never the
+        copy's. Without `summary_writer` a run prints those that pass and can ask for none.
         """
         from debate_core.integrations.docx_parser import DebateDocxParser
         from debate_core.integrations.landscape.analytic_text_store import LocalAnalyticTextStore
@@ -1337,6 +1357,102 @@ class ServiceContainer:
                 parsed_store=LocalParsedStore(cards_dir),
                 suppression=suppression,
             ),
+            summaries=self._position_summary_stage(taxonomies, config_dir, summary_writer),
+        )
+
+    def _position_summary_stage(
+        self, taxonomies: TaxonomyRepository, config_dir: Path, writer: SummaryWriter | None
+    ) -> PositionSummaryStage:
+        from debate_core.integrations.landscape.position_summary_rules import load_summary_rules
+        from debate_core.integrations.landscape.position_summary_store import LocalPositionSummaryStore
+
+        return PositionSummaryStage(
+            store=LocalPositionSummaryStore(self.settings.storage.data_dir),
+            rules=load_summary_rules(config_dir, taxonomies),
+            today=lambda: self.clock()().date(),
+            writer=writer,
+        )
+
+    def _position_summary_writer(self, mode: ModelMode, *, cap_usd: float, run: BudgetRun) -> SummaryWriter:
+        """What the summaries of positions are asked through (`v1-e32-t70`): Claude Sonnet 4.6 on Amazon
+        Bedrock and nothing else, on the prompt's own route (the PM's ruling of 2026-12-30).
+
+        Its calls are held to `cap_usd` as `run`, apart from the command's other model calls. In `record` mode
+        the stage also reads back each cassette a call writes, a retry's among them.
+        """
+        from debate_cli.options.budget import with_max_cost
+        from debate_core.integrations.models.model_mode import ModelMode
+        from debate_core.integrations.models.routing_policy import RoutingPolicy
+        from debate_core.integrations.models.usage import PRICING_FILE_NAME, ModelPricing
+
+        settings = with_max_cost(self.settings, cap_usd)
+        guard = self._landscape_guard(mode, cassette_dir=None, route=None, settings=settings, run=run)
+        policy = RoutingPolicy.from_settings(settings)
+        route = policy.prompt_routes.get(POSITION_SUMMARY_PROMPT_ID)
+        if route is None or (route.provider, route.model_id) != (
+            ModelProvider.BEDROCK,
+            POSITION_SUMMARY_MODEL_ID,
+        ):
+            raise ConfigurationError(
+                f"the routing file must send {POSITION_SUMMARY_PROMPT_ID} to {POSITION_SUMMARY_MODEL_ID} on "
+                "Amazon Bedrock, on a route of its own",
+                field="models.routing_file",
+            )
+        price = ModelPricing.load(settings.models.routing_file.parent / PRICING_FILE_NAME).price_for(
+            route.model_id
+        )
+        rates = price.token_rates(None) if price is not None else None
+        if rates is None or route.max_tokens is None:
+            raise ConfigurationError(
+                f"{POSITION_SUMMARY_PROMPT_ID}'s route has no price or no max_tokens, so its cost has no "
+                "ceiling",
+                field="models.routing_file",
+            )
+        cassettes = self._landscape_cassette_dir()
+        written = (cassettes / POSITION_SUMMARY_PROMPT_ID, cassettes / REPAIR_PROMPT_ID)
+        return SummaryWriter(
+            guard=guard,
+            model_id=route.model_id,
+            usd_per_1k=rates,
+            max_tokens=route.max_tokens,
+            cassette_texts=(
+                (
+                    lambda: {
+                        str(path): path.read_text("utf-8") for one in written for path in one.glob("*.json")
+                    }
+                )
+                if mode is ModelMode.RECORD
+                else None
+            ),
+        )
+
+    def position_summary_test(
+        self, *, config_dir: Path, record: bool, restored_copy: Path | None = None
+    ) -> SummaryTest:
+        """The coach's test of the summaries (`v1-e32-t70` ac5) over this machine's reports.
+
+        Without `record` the router holds no model, so nothing can be sent. Every recording of the test is
+        one budget run, so its cap holds over a recording run again after a stop.
+        """
+        from debate_core.integrations.landscape.classification_store import LANDSCAPE_DIRECTORY
+        from debate_core.integrations.landscape.yaml_taxonomy_repository import YamlTaxonomyRepository
+        from debate_core.integrations.models.model_mode import ModelMode
+
+        writer = self._position_summary_writer(
+            ModelMode.RECORD if record else ModelMode.REPLAY,
+            cap_usd=TEST_CAP_USD,
+            run=BudgetRun(SUMMARY_TEST_RUN_ID),
+        )
+        return SummaryTest(
+            runner=self.landscape_run(
+                config_dir=config_dir,
+                with_bucket=False,
+                restored_copy=restored_copy,
+                model_stage_allowed=False,
+            ),
+            stage=self._position_summary_stage(YamlTaxonomyRepository.load(config_dir), config_dir, writer),
+            writer=writer,
+            directory=self.settings.storage.data_dir / LANDSCAPE_DIRECTORY / SUMMARY_TEST_DIRECTORY,
         )
 
     def landscape_evaluation(
@@ -1434,12 +1550,31 @@ class ServiceContainer:
         )
 
     def landscape_hand_report(
-        self, *, config_dir: Path, with_bucket: bool, restored_copy: Path | None = None
+        self,
+        *,
+        config_dir: Path,
+        with_bucket: bool,
+        restored_copy: Path | None = None,
+        ask_for_summaries: bool = False,
+        dry_run: bool = False,
     ) -> HandReport:
         """`landscape report`'s run: over the bucket's landscape state when it reads a restored copy in
-        bucket mode (the PM's ruling of 2026-11-25, 6), and otherwise :meth:`landscape_run` alone."""
+        bucket mode (the PM's ruling of 2026-11-25, 6), and otherwise :meth:`landscape_run` alone. With
+        `ask_for_summaries`, the run can ask a model for positions' summaries, under their own cap; with
+        `dry_run` too, through a router that holds no model, since a dry run only counts them."""
+        from debate_core.integrations.models.model_mode import ModelMode
+
         runner = self.landscape_run(
-            config_dir=config_dir, with_bucket=with_bucket, restored_copy=restored_copy
+            config_dir=config_dir,
+            with_bucket=with_bucket,
+            restored_copy=restored_copy,
+            summary_writer=(
+                self._position_summary_writer(
+                    ModelMode.REPLAY if dry_run else ModelMode.LIVE, cap_usd=REPORT_CAP_USD, run=BudgetRun()
+                )
+                if ask_for_summaries
+                else None
+            ),
         )
         over_the_bucket = restored_copy is not None and self._in_bucket_mode
         return HandReport(runner=runner, state=self.landscape_bucket_state() if over_the_bucket else None)
@@ -1514,14 +1649,22 @@ class ServiceContainer:
         )
 
     def _landscape_guard(
-        self, mode: ModelMode, *, cassette_dir: Path | None, route: TaskClass | None
+        self,
+        mode: ModelMode,
+        *,
+        cassette_dir: Path | None,
+        route: TaskClass | None,
+        settings: Settings | None = None,
+        run: BudgetRun | None = None,
     ) -> StructuredOutputGuard:
-        """The structured-output guard the landscape's stages ask through, over the router for `mode`."""
+        """The structured-output guard the landscape's stages ask through, over the router for `mode`.
+
+        `settings` and `run` are the command's own unless a stage has a cost cap of its own."""
         from debate_core.integrations.models.factory import build_model_router
         from debate_core.integrations.models.model_mode import ModelMode
         from debate_core.integrations.models.prompt_registry import DEFAULT_PROMPT_DIRECTORY, PromptRegistry
 
-        settings = self.settings
+        settings = settings or self.settings
         root = find_repository_root()
         if root is None or not (root / DEFAULT_PROMPT_DIRECTORY).is_dir():
             raise ConfigurationError(
@@ -1543,7 +1686,7 @@ class ServiceContainer:
             real_router=real_router,
             repository_root=root,
             clock=_PortClock(self.clock()),
-            run=self.budget_run(),
+            run=run or self.budget_run(),
             usage_log=self.usage_log(),
             cassette_dir=cassette_dir or self._landscape_cassette_dir(route),
             stand_ins={CLASSIFICATION_TASK_CLASS: route} if route is not None else None,
@@ -1595,12 +1738,13 @@ class ServiceContainer:
         container = self
 
         class _TallyingUsageLog(UsageLog):
-            """The usage log, which also tells the spend tally what each call it records cost."""
+            """The usage log, which also tells the spend tally, and a find's meter, what each call cost."""
 
             def append(self, record: UsageRecord) -> Path:
                 container._paid_call_made = True
                 written = super().append(record)
                 tally.record(record.estimated_cost_usd)
+                cost_of_a_call(record.estimated_cost_usd)
                 return written
 
         return _TallyingUsageLog.for_data_dir(self.settings.storage.data_dir)
@@ -2125,7 +2269,7 @@ class ServiceContainer:
             # A test's mock transport, or None: the network. `Any`, for the reason the fetcher's is.
             transport=cast(Any, self._instances.get("crossref_transport")),
         )
-        guard = StructuredOutputGuard(self._card_model_router(registry), registry)
+        guard = StructuredOutputGuard(MeasuredModel(self._card_model_router(registry)), registry)
         markup_version = _card_markup_version(settings, registry)
         cards = CardService(
             articles=articles,
@@ -2482,7 +2626,7 @@ class ServiceContainer:
         guard = None
         if model_expansion:
             registry = PromptRegistry.load(_committed_prompts())
-            guard = StructuredOutputGuard(self._search_model_router(registry), registry)
+            guard = StructuredOutputGuard(MeasuredModel(self._search_model_router(registry)), registry)
         providers = self.discovery_providers()
         return FederatedSearching(service=self._federated_search_over(providers, guard), providers=providers)
 
@@ -2502,7 +2646,7 @@ class ServiceContainer:
         from debate_core.integrations.models.prompt_registry import PromptRegistry
 
         registry = PromptRegistry.load(_committed_prompts())
-        guard = StructuredOutputGuard(self._search_model_router(registry), registry)
+        guard = StructuredOutputGuard(MeasuredModel(self._search_model_router(registry)), registry)
         return ClaimReader(self.argument_taxonomy(), guard=guard)
 
     def _search_topics(self) -> SearchTopics:
@@ -3695,8 +3839,8 @@ class ServiceContainer:
         )
 
     def tub_account_removal(self, environment: str, user_pool_id: str, profile: str | None) -> AccountRemoval:
-        """`tub users remove`: the account, its cuts in the job table and the bucket (`v1-e42-t09`), and the
-        counts of how it used the site (`v1-e42-t30`).
+        """`tub users remove`: the account, its cuts in the job table and the bucket (`v1-e42-t09`), the
+        counts of how it used the site (`v1-e42-t30`) and its feature requests (`v1-e42-t31`).
 
         Apart from the other account commands, so that `disable` needs nothing of web cutting: it works
         in an environment whose apply has not given `TubAccounts` the job table yet. Of those, `list` and
@@ -3705,13 +3849,19 @@ class ServiceContainer:
 
         def build() -> AccountRemoval:
             from debate_core.integrations.cognito import PILOT_REGION
-            from debate_core.integrations.cut_jobs import S3CutResultStore, build_result_bucket_client
+            from debate_core.integrations.cut_jobs import (
+                S3CutResultStore,
+                build_dynamodb_client,
+                build_result_bucket_client,
+            )
+            from debate_core.integrations.cut_jobs.feature_requests import DynamoDbFeatureRequests
             from debate_core.integrations.cut_jobs.tub_activity import (
                 DynamoDbUsageCounts,
                 build_activity_eraser_client,
             )
 
             accounts_profile = _tub_accounts_profile(environment, profile)
+            activity_table = f"debate-{environment}-tub-activity"
             return AccountRemoval(
                 directory=self._tub_directory(user_pool_id, accounts_profile),
                 jobs=self._tub_cut_jobs(environment, accounts_profile),
@@ -3722,7 +3872,12 @@ class ServiceContainer:
                 ),
                 counts=DynamoDbUsageCounts(
                     lambda: build_activity_eraser_client(region=PILOT_REGION, profile=accounts_profile),
-                    table=f"debate-{environment}-tub-activity",
+                    table=activity_table,
+                    profile=accounts_profile,
+                ),
+                requests=DynamoDbFeatureRequests(
+                    lambda: build_dynamodb_client(region=PILOT_REGION, profile=accounts_profile),
+                    table=activity_table,
                     profile=accounts_profile,
                 ),
                 audit=self._tub_audit(environment, accounts_profile),

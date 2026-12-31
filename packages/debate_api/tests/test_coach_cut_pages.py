@@ -37,6 +37,7 @@ LIST: Final = "/coach/cuts"
 DEBATERS: Final = "/coach/debaters"
 SPENDING: Final = "/coach/spending"
 USAGE: Final = "/coach/usage"
+REQUESTS: Final = "/coach/requests"
 JOINED: Final = "Joined card: the student can't copy or download it."
 REMOVED: Final = "Removed from the student's list."
 HOSTILE: Final = "<script>alert(1)</script> is a sentence"
@@ -103,6 +104,7 @@ def remove(cutting: OpenCutting, job_id: str, username: str = "debater.one") -> 
         DEBATERS,
         SPENDING,
         USAGE,
+        REQUESTS,
     ],
 )
 def test_a_student_is_refused_on_every_path_of_the_coachs_part_even_for_their_own_cut(
@@ -124,7 +126,7 @@ def test_a_student_is_refused_on_every_path_of_the_coachs_part_even_for_their_ow
 def test_no_path_of_the_coachs_part_can_be_given_to_anyone_else(cutting: OpenCutting) -> None:
     routes = RouteAccess()
     one, ones = f"{LIST}/{{job_id}}", f"{DEBATERS}/{{account}}"
-    for path in ("/coach", LIST, one, ones, SPENDING, USAGE, "/coach/anything"):
+    for path in ("/coach", LIST, one, ones, SPENDING, USAGE, REQUESTS, "/coach/anything"):
         assert routes.access_of(path) is Access.COACH
         with pytest.raises(ValueError, match="cannot be"):
             routes.register(path, Access.SIGNED_IN)
@@ -135,8 +137,9 @@ def test_no_path_of_the_coachs_part_can_be_given_to_anyone_else(cutting: OpenCut
 
     served = [route for route in cutting.world.app.routes if isinstance(route, APIRoute)]
     methods = {route.path: route.methods for route in served if route.path.startswith("/coach")}
-    buttons = dict.fromkeys((f"{one}/stop", f"{one}/give-back"), {"POST"})
-    assert methods == dict.fromkeys(("/coach", LIST, one, ones, SPENDING, USAGE), {"GET"}) | buttons
+    changes = (f"{one}/stop", f"{one}/give-back", f"{REQUESTS}/{{key}}/done", f"{REQUESTS}/{{key}}/delete")
+    pages = ("/coach", LIST, one, ones, SPENDING, USAGE, REQUESTS)
+    assert methods == dict.fromkeys(pages, {"GET"}) | dict.fromkeys(changes, {"POST"})
 
 
 def test_while_cutting_is_closed_the_coach_finds_no_page_of_cuts_and_no_link_to_one(auth_world: Any) -> None:

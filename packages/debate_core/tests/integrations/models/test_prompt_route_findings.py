@@ -77,11 +77,12 @@ def claude_route(model_id: str, effort: str | None = None) -> str:
 
 
 # ------------------------------------------------------------------------------------------------
-# Dev's committed file: card.select and card.markup, each with its repair
+# Dev's committed file: the prompts it routes on their own, each with its repair
 # ------------------------------------------------------------------------------------------------
 
-DEV_PROMPTS = ("card.markup", "card.select")
-"""The prompts dev routes on their own: card.select (v1-e09-t12) and card.markup (v1-e09-t45)."""
+DEV_PROMPTS = ("card.markup", "card.select", "landscape.position_summary")
+"""The prompts dev routes on their own: card.select (v1-e09-t12), card.markup (v1-e09-t45) and the
+summaries of positions, which stay on Claude Sonnet 4.6 on Amazon Bedrock and nothing else (v1-e32-t70)."""
 
 
 def dev_row(prompt: str) -> dict[str, Any]:
@@ -99,7 +100,9 @@ def dev_row(prompt: str) -> dict[str, Any]:
     }
 
 
-def test_dev_s_file_gives_each_card_prompt_and_its_repair_a_route_in_place_of_complex_reasoning_s() -> None:
+def test_dev_s_file_gives_each_of_its_prompts_and_its_repair_a_route_in_place_of_complex_reasoning_s() -> (
+    None
+):
     found = prompt_route_findings(RoutingPolicy.load(DEV_ROUTING_FILE), CLASSES)
 
     assert found == tuple(
@@ -107,7 +110,10 @@ def test_dev_s_file_gives_each_card_prompt_and_its_repair_a_route_in_place_of_co
         for prompt in DEV_PROMPTS
         for asked, repair_of in ((prompt, None), ("model.repair", prompt))
     )
-    assert {(one.provider, one.class_provider) for one in found} == {("anthropic_api", "bedrock")}
+    cards = {one.provider for one in found if "card." in f"{one.prompt} {one.repair_of}"}
+    assert cards == {"anthropic_api"}
+    summaries = [one for one in found if "landscape." in f"{one.prompt} {one.repair_of}"]
+    assert {(one.provider, one.model_id) for one in summaries} == {("bedrock", "anthropic.claude-sonnet-4-6")}
 
 
 def test_dev_s_findings_as_doctor_s_json_reports_them() -> None:

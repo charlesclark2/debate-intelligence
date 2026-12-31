@@ -344,6 +344,24 @@ def test_a_coachs_stop_is_one_item_that_no_time_ends(dynamodb_store: DynamoDbCut
     assert dynamodb_store.stopped_since(ACCOUNT) == CREATED_AT, "it stands until it is erased"
 
 
+def test_a_second_stop_shuts_the_place_that_the_first_one_gave_back_without_an_end(
+    dynamodb_store: DynamoDbCutJobStore, table: Any
+) -> None:
+    """Giving cutting back leaves the place with an `expires_at` and no cut in it. Erased with a new stop
+    still standing, it would be open again to a tub from before `v1-e42-t24`."""
+
+    def place() -> dict[str, Any]:
+        return table.get_item(Key={"pk": f"HOLD#{ACCOUNT}", "sk": "RUNNING"})["Item"]
+
+    dynamodb_store.stop_cutting(ACCOUNT, at=CREATED_AT)
+    dynamodb_store.give_cutting_back(ACCOUNT, at=DONE.at)
+    assert "expires_at" in place() and "held_by" not in place()
+
+    dynamodb_store.stop_cutting(ACCOUNT, at=DONE.at)
+
+    assert "expires_at" not in place()
+
+
 def test_a_stop_this_build_cannot_read_starts_no_cut(dynamodb_store: DynamoDbCutJobStore, table: Any) -> None:
     dynamodb_store.turn(on=True, at=CREATED_AT)
     table.put_item(Item={"pk": f"HOLD#{ACCOUNT}", "sk": "STOP", "stopped": "yes"})

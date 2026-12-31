@@ -37,12 +37,14 @@ One row per row of the policy's retention table, plus the stores the spec names 
 | The download inbox | With its caselist | The inventory dates every archive in this Mac's inbox. The cloud run's inbox lives in its task and is gone when the task stops | [3](#step-3--the-inventory-what-each-store-holds-by-season) |
 | OpenEv camp files | The topic year they were cut for, plus the following season, by the same rule as disclosures | The inventory dates each camp release by its topic year | [3](#step-3--the-inventory-what-each-store-holds-by-season) |
 | Per-school landscape views | When their season leaves the window, backfile or not | **Deleted**, every version, in the bucket and on this Mac | [2](#step-2--landscape-school-views) |
+| Saved summaries of positions, and the cassettes of their prompt (on this Mac only) | With the per-school views they are printed in, and always for a backfile | **Deleted** for each caselist with no school view left in the window | [2](#step-2--landscape-school-views) |
 | Circuit-wide landscape reports | Nothing | Kept. Never listed for deletion | [2](#step-2--landscape-school-views) |
 | The local classifier's files and the model cassettes (on this Mac only) | With a purged season | **Deleted** for a caselist the inventory marks `PURGE` | [4](#step-4--a-caselist-the-inventory-marks-purge) |
 | Team files built from disclosed cards | Nothing. Kept indefinitely (team work product) | Counts them, and checks no card in them is from a purged season | [7](#step-7--built-files) |
 | The student search pilot's index | Superseded versions, within 30 days | Checks the current index holds no purged caselist; deletes superseded versions with `tub index prune`, the removal runbook's P4 | [5](#step-5--the-student-search-pilots-index) |
 | The pilot's access audit | After 400 days | Nothing: log retention deletes it | — |
 | How the site is used: each student's counts, and the team's by month (policy 1.35, from `v1-e42-t30`) | A student's after 90 days, or sooner when the account is removed. The team's, which hold no name, after 400 | Nothing: the table's expiry deletes them | — |
+| A student's feature request on the tub (policy 1.37, from `v1-e42-t31`) | One year from the day it was sent, or sooner when a coach deletes it or the account is removed | Nothing: the table's expiry deletes it | — |
 | A student's web cut on the tub (policy 1.25, from `v1-e42-t02`; version 1.30, from `v1-e42-t23`) | After 90 days from the request, or sooner when the account is removed. From `v1-e42-t23`'s tub on, in each environment; 7 days until then. A student who takes a cut off their list erases nothing | Nothing: the job table's and the result bucket's expiry delete it | — |
 | The article fetched for a web cut | When its job ends | Nothing: the worker deletes it | — |
 | What a web cut sends to Anthropic (policy 1.27) | Within 30 days, or later if flagged | Nothing: Anthropic deletes it. It is on none of our stores | — |
@@ -370,6 +372,70 @@ Success looks like a `0` for each request file (no errors), then the `deleted` l
 the dry run again. It prints `0 bucket version(s) and 0 local file(s) to delete` and the same number of
 bundles. The newest bundle of an aged-out caselist is republished without its school views only if
 the PM wants it, as after a removal. Note the two counts for [Step 10](#step-10--record-the-counts).
+
+**Then the saved summaries of positions** (`v1-e32-t70`). A model's summary of a position is printed in
+`schools.md`, and this Mac keeps it to print again. It is kept as long as those views are, and never
+for a backfile. This deletes, for each caselist that is a backfile or has no landscape bundle dated in
+the window, here or in the bucket:
+
+* its saved file, `<data dir>/landscape/position_summaries/<caselist>.jsonl`, and what an interrupted
+  write left beside it;
+* the cassettes of the summaries' prompt that name it, their retries' among them. Its other cassettes
+  stay: they go only with a purged season ([Step 4](#step-4--a-caselist-the-inventory-marks-purge)).
+
+It also deletes the coach's test, `<data dir>/landscape/position_summary_test/`, whatever its season,
+since it was finished long before. Count the coach's marks first if they are not counted, and delete
+`position-summary-marks.csv` from the Downloads folder. Without `delete` in the last line's `MODE` it
+only counts.
+
+**Operator command** (expected runtime seconds; reads only)
+Where: your Mac, in the purge window, after the check above
+```bash
+MODE=count
+if purge_guard; then
+  cat > "$PURGE/position-summaries.py" <<'SUMMARIES'
+import json, shutil, sys
+from datetime import date
+from pathlib import Path
+
+settings = json.load(open(sys.argv[1]))["data"]["settings"]
+listing = json.loads(Path(sys.argv[2]).read_text() or "{}")
+window, deleting = date.fromisoformat(sys.argv[3]), sys.argv[4] == "delete"
+data_dir = Path(settings["storage.data_dir"])
+landscape, reports = data_dir / "landscape", data_dir / "reports" / "landscape"
+backfiles = set(settings.get("caselist.backfile_caselists") or [])
+bundles = [one["Key"].split("/")[2:4] for one in listing.get("Versions", [])]
+bundles += [[path.parent.name, path.name] for path in reports.glob("*/*") if path.is_dir()]
+kept = {caselist for caselist, day in bundles if date.fromisoformat(day) >= window} - backfiles
+
+saved = sorted((landscape / "position_summaries").glob("*"))
+gone = [path for path in saved if path.name.endswith(".incoming") or path.name.split(".")[0] not in kept]
+cassettes = []
+for path in sorted((landscape / "model-cassettes").glob("*/*.json")):
+    recorded = json.loads(path.read_text())
+    prompt = recorded["request"].get("prompt") or {}
+    asked = prompt.get("variables", {}).get("failed_prompt") or path.parent.name
+    if asked.split("@")[0] == "landscape.position_summary":
+        cassettes.append((path, set(recorded.get("caselists") or [])))
+gone_cassettes = [path for path, named in cassettes if not named or named - kept]
+test = landscape / "position_summary_test"
+if deleting:
+    for path in gone + gone_cassettes:
+        path.unlink()
+    if test.exists():
+        shutil.rmtree(test)
+verb = "deleted" if deleting else "would delete"
+print(f"{verb} {len(gone)} saved file(s), and kept {len(saved) - len(gone)}")
+print(f"{verb} {len(gone_cassettes)} cassette(s), and kept {len(cassettes) - len(gone_cassettes)}")
+print("the coach's test: " + ("none" if not test.exists() and not deleting else verb))
+SUMMARIES
+  python3 -I "$PURGE/position-summaries.py" "$PURGE/settings.json" "$VIEWS/versions.json" "$WINDOW_START" "$MODE"
+fi
+```
+Success looks like three lines of counts. A traceback means a file there is not what this runbook
+knows, and nothing was deleted: tell the PM. **Then delete**: paste the block again with `MODE=delete`
+as its first line. **The check:** the block as it is, with `MODE=count`, then says `would delete 0`
+twice and `the coach's test: none`.
 
 ## Step 3 — The inventory: what each store holds, by season
 
@@ -868,6 +934,7 @@ comment), counts only: no key, no path, no school, team code or name.
 |---|---|---|
 | dev, prod | Restored copies, at the start and at the end | Steps 1 and 9 |
 | dev, prod | School-view bucket versions and local files deleted, and bundles listed | Step 2's dry run before and after |
+| dev, prod | Saved summary files and their cassettes deleted and kept, and whether the coach's test was there | Step 2's last block, before and after |
 | dev, prod | The inventory's count line for `bucket`, `bundle` and `local` | Step 3 |
 | dev, prod | Each `PURGE` and `STOP` line, as printed (a slug, dates and counts), and what the PM ruled | Steps 3 and 4 |
 | dev, prod | The index's count line; the prune's version, delete marker and key counts; this Mac's index builds | Step 5 |

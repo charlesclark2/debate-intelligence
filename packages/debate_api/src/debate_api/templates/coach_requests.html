@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Requests · Team evidence search{% endblock %}
+{% block page_assets %}
+<link rel="stylesheet" href="{{ cut_css }}">
+<script src="{{ cut_js }}" defer></script>{% endblock %}
+{% block main %}
+<nav class="back-link" aria-label="Back"><a href="/coach">Back to Coach</a></nav>
+<h1>Requests</h1>
+{% if requests %}<ul class="result-list">
+{% for one, sent in requests %}<li class="result">
+<p id="request-{{ loop.index }}" class="request-words">{{ one.words }}</p>
+<p class="help">{{ one.username }} · {{ sent }}</p>
+{% if one.is_done %}<p class="cut-mark">Done</p>
+{% endif %}<div class="request-actions">
+{% if not one.is_done %}<form method="post" action="/coach/requests/{{ one.key }}/done">
+<button type="submit" class="secondary" aria-describedby="request-{{ loop.index }}">Mark as done</button>
+<p data-tub-message role="status"></p>
+</form>
+{% endif %}<form method="post" action="/coach/requests/{{ one.key }}/delete" data-tub-confirm="Delete this request? You can&#39;t bring it back.">
+<button type="submit" class="secondary" aria-describedby="request-{{ loop.index }}">Delete</button>
+<p data-tub-message role="status"></p>
+</form>
+</div>
+</li>
+{% endfor %}</ul>
+{% if older %}<p><a href="/coach/requests?before={{ older }}">Older requests</a></p>
+{% endif %}{% else %}<p>No requests yet.</p>
+{% endif %}{% endblock %}

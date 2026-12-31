@@ -21,7 +21,8 @@
 <li><a href="/landscape"{% if here == "landscape" %} aria-current="page"{% endif %}>Landscape</a></li>
 {% if may_cut %}<li><a href="/cut"{% if here == "cut" %} aria-current="page"{% endif %}>Cut a card</a></li>
 {% endif %}<li><a href="/account"{% if here == "account" %} aria-current="page"{% endif %}>Your account</a></li>
-{% endif %}{% if role == "coach" and signed_in %}<li><a href="/coach"{% if here == "coach" %} aria-current="page"{% endif %}>Coach</a></li>
+{% if may_request %}<li><a href="/feature-request"{% if here == "feature-request" %} aria-current="page"{% endif %}>Request a feature</a></li>
+{% endif %}{% endif %}{% if role == "coach" and signed_in %}<li><a href="/coach"{% if here == "coach" %} aria-current="page"{% endif %}>Coach</a></li>
 {% endif %}{% if team_website %}<li><a href="{{ team_website }}">Team website</a></li>
 {% endif %}</ul>
 <form method="post" action="/auth/sign-out">

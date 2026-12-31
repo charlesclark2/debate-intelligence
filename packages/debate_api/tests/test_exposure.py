@@ -47,6 +47,8 @@ CONCRETE_PATHS: Final = {
     "/cards/{caselist}/{cluster_id}/copy": [FEATURED + "/copy", f"/cards/hsld26/{999:064x}/copy"],
     "/download": ["/download"],
     "/cart/added": ["/cart/added"],
+    "/feature-request": ["/feature-request"],
+    "/feature-request/sent": ["/feature-request/sent"],
     "/account": ["/account"],
     "/account/email": ["/account/email"],
     "/account/email/verify": ["/account/email/verify"],
@@ -93,6 +95,13 @@ CONCRETE_PATHS: Final = {
     "/coach/debaters/{account}": ["/coach/debaters/0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0"],
     "/coach/spending": ["/coach/spending"],
     "/coach/usage": ["/coach/usage"],
+    "/coach/requests": ["/coach/requests"],
+    "/coach/requests/{key}/done": [
+        "/coach/requests/20261230T180503250000Z-0123456789abcdef0123456789abcdef/done"
+    ],
+    "/coach/requests/{key}/delete": [
+        "/coach/requests/20261230T180503250000Z-0123456789abcdef0123456789abcdef/delete"
+    ],
     "/cut": ["/cut"],
     "/cut/{job_id}": ["/cut/0123456789abcdef0123456789abcdef"],
     "/cut/{job_id}/status": ["/cut/0123456789abcdef0123456789abcdef/status"],

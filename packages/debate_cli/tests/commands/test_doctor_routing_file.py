@@ -197,7 +197,7 @@ def test_doctor_routing_file_row_as_a_person_sees_it(routing_file: Path) -> None
 
 
 # ------------------------------------------------------------------------------------------------
-# Dev's file: card.markup's and card.select's own routes and their repairs' (v1-e09-t14, v1-e09-t45)
+# Dev's file: each of its prompts' own routes and their repairs' (v1-e09-t14, v1-e09-t45, v1-e32-t70)
 # ------------------------------------------------------------------------------------------------
 
 
@@ -235,7 +235,7 @@ def test_doctor_routing_file_names_each_prompt_s_own_route_and_its_repair_s_on_d
         for prompt, row in rows.items()
         for asked, repair_of in ((prompt, None), ("model.repair", prompt))
     ]
-    assert list(rows) == ["card.markup", "card.select"]
+    assert list(rows) == ["card.markup", "card.select", "landscape.position_summary"]
 
 
 def test_doctor_routing_file_rows_for_dev_s_prompt_routes_as_a_person_sees_them(routing_file: Path) -> None:
@@ -246,13 +246,14 @@ def test_doctor_routing_file_rows_for_dev_s_prompt_routes_as_a_person_sees_them(
 
     assert exit_code == ExitCode.OK, text
     for prompt, route in own_routes.items():
-        own = f"{route['provider']} {route['model_id']}, effort {route['effort']}"
+        effort = f", effort {route['effort']}" if "effort" in route else ""
+        own = f"{route['provider']} {route['model_id']}{effort}"
         assert (
             f"Prompt route {prompt}: {own}, in place of complex_reasoning's "
             f"{complex_reasoning['provider']} {complex_reasoning['model_id']}"
         ) in text
         assert f"Prompt route {prompt}'s repair (model.repair): on {prompt}'s route, {own}" in text
-    assert text.count("Prompt route") == 4
+    assert text.count("Prompt route") == 6
 
 
 def test_doctor_routing_file_row_for_model_repair_s_own_route(routing_file: Path) -> None:

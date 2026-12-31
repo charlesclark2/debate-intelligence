@@ -1,10 +1,11 @@
-"""`tub users remove`: an account, its cuts and the counts of its use, for good (`v1-e42-t09`, ADR-0021 (1)).
+"""`tub users remove`: an account, its cuts, the counts of its use and its feature requests, for good
+(`v1-e42-t09`, ADR-0021 (1)).
 
 In this order, and each step waits for the one before:
 
-1. Read the account, ask the job table for its jobs, and delete its day of use from 100 days ago, which is
-   past its end already. Nothing is changed yet, so an environment whose apply has not given `TubAccounts`
-   both tables refuses here and leaves the account as it was.
+1. Read the account, ask the job table for its jobs, delete its day of use from 100 days ago, which is past
+   its end already, and ask which feature requests it sent. Nothing is changed yet, so an environment whose
+   apply has not given `TubAccounts` all of that refuses here and leaves the account as it was.
 2. Sign it out everywhere and disable it, so that it cannot sign in again. Recorded as `account-disabled`.
 3. Keep it from cutting, in one step on the table. A session that is still open for its last five minutes
    can then ask for nothing.
@@ -15,13 +16,15 @@ In this order, and each step waits for the one before:
 6. Erase the counts of how it used the site (`v1-e42-t30`): today's, tomorrow's and its line with the username
    become an empty mark, which a session still open can't count past, and the days before them are deleted.
    The team's months name nobody, and stay.
-7. Delete the account. It goes after those, because without it nobody can say whose jobs are whose.
-8. Have the job table erase a coach's stop of the account's cutting (`v1-e42-t24`), a day on. It waits for the
+7. Erase its feature requests (`v1-e42-t31`): today and tomorrow are marked first, so that a session still
+   open sends no more, and then every request goes, each before what finds it.
+8. Delete the account. It goes after those, because without it nobody can say whose jobs are whose.
+9. Have the job table erase a coach's stop of the account's cutting (`v1-e42-t24`), a day on. It waits for the
    account to be gone, so that a removal that is given up never leaves a stop that ends by itself.
-9. Record `account-removed`.
+10. Record `account-removed`.
 
-**A failure up to step 7 is answered by running the command again.** Each step does nothing when it was
-already done, and what is left is found afresh. Steps 8 and 9 cannot be repeated, because by then there is no
+**A failure up to step 8 is answered by running the command again.** Each step does nothing when it was
+already done, and what is left is found afresh. Steps 9 and 10 cannot be repeated, because by then there is no
 account to name. :class:`AccountRemovedUnrecorded` says that the removal itself is complete, and
 :class:`AccountRemovedStopLeft` that only the stop may stay: an opaque id, a yes and a date.
 
@@ -40,6 +43,7 @@ from typing import Final
 from debate_core.application.budget import BUDGET_MONTH_ZONE, budget_day
 from debate_core.application.errors import DomainError, NotFound, StoreAccessDenied, StoreError
 from debate_core.application.ports.cut_jobs import AccountCutRemover, CutResultRemover
+from debate_core.application.ports.feature_requests import RequestEraser
 from debate_core.application.ports.tub import AccountDirectory, AuditSink, DirectoryAccount
 from debate_core.application.ports.tub_usage import UsageEraser
 from debate_core.application.tub.accounts import AccountSummary, account_change, summary_of
@@ -64,6 +68,9 @@ COUNTS_MARKED_FOR: Final = timedelta(days=2)
 """How long an account's counts stay refused after a removal: past tomorrow, and so past any open session. An
 account whose removal was given up and that was enabled again is counted once the table deleted the marks."""
 
+REQUESTS_MARKED_FOR: Final = COUNTS_MARKED_FOR
+"""How long an account's feature requests stay refused after a removal, for the same reason."""
+
 _OLDEST_COUNTS: Final = 100
 """Days back to where no count can be left: it is kept for 90, and the table deletes it within a few more."""
 
@@ -73,11 +80,17 @@ COUNTS_NEED_THEIR_APPLY: Final = (
     "docs/runbooks/cut-worker.md. tub users disable works without it"
 )
 
+REQUESTS_NEED_THEIR_APPLY: Final = (
+    "tub users remove also erases the feature requests the account sent, and may not reach them here yet. "
+    'Their permission comes with v1-e42-t31\'s apply in this environment: "Feature requests" in '
+    "docs/runbooks/cut-worker.md. tub users disable works without it"
+)
+
 _NOTHING_CHANGED: Final = "the account was not removed, and nothing was changed"
 _NOTHING_DELETED: Final = "the removal is not finished, and nothing is deleted yet"
 _PARTLY_DELETED: Final = (
-    "the removal is not finished: the account can neither sign in nor cut, but it and some of its cuts "
-    "or counts are still there"
+    "the removal is not finished: the account can neither sign in nor cut, but it and some of its cuts, "
+    "counts or requests are still there"
 )
 
 
@@ -97,25 +110,26 @@ class AccountRemovalNotFinished(DomainError):
 
 
 class AccountRemovedUnrecorded(DomainError):
-    """The account, its cuts and its counts are gone; only the audit record of it could not be written."""
+    """The account and all that was kept of it are gone; only the audit record of it could not be written."""
 
     def __init__(self, account_subject: str) -> None:
         self.account_subject = account_subject
         super().__init__(
-            "the account, its cuts and its counts are deleted, but the audit log could not record it. Do "
-            "not run the command again: there is no account left to remove. Note the account id and the time "
-            "by hand"
+            "the account, its cuts, its counts and its requests are deleted, but the audit log could not "
+            "record it. Do not run the command again: there is no account left to remove. Note the account "
+            "id and the time by hand"
         )
 
 
 class AccountRemovedStopLeft(DomainError):
-    """The account, its cuts and its counts are gone; the stop of its cutting may still be there."""
+    """The account and all that was kept of it are gone; the stop of its cutting may still be there."""
 
     def __init__(self) -> None:
         super().__init__(
-            "the account, its cuts and its counts are deleted, but the mark that a coach had stopped its "
-            "cutting may still be in the job table. It holds an account id that names nobody any more, that "
-            "it was stopped and when. Do not run the command again: there is no account left to remove"
+            "the account, its cuts, its counts and its requests are deleted, but the mark that a coach had "
+            "stopped its cutting may still be in the job table. It holds an account id that names nobody any "
+            "more, that it was stopped and when. Do not run the command again: there is no account left to "
+            "remove"
         )
 
 
@@ -129,6 +143,7 @@ class AccountRemoval:
         jobs: AccountCutRemover,
         results: CutResultRemover,
         counts: UsageEraser,
+        requests: RequestEraser,
         audit: AuditSink,
         clock: Callable[[], datetime],
     ) -> None:
@@ -136,22 +151,19 @@ class AccountRemoval:
         self._jobs = jobs
         self._results = results
         self._counts = counts
+        self._requests = requests
         self._audit = audit
         self._clock = clock
 
     def remove(self, username: str) -> AccountSummary:
-        """Delete the account, its cuts and its counts; :class:`AccountRemovalNotFinished` if it can't."""
+        """Delete the account and all that is kept of it; :class:`AccountRemovalNotFinished` if it can't."""
         account = self._directory.get(parse_username(username))
         with _stopping(_NOTHING_CHANGED):
             self._jobs.jobs_of(account.subject)
-        try:
+        with _stopping(_NOTHING_CHANGED, without_its_apply=COUNTS_NEED_THEIR_APPLY):
             self._counts.delete_day(account.subject, self._days_ago(_OLDEST_COUNTS))
-        except StoreAccessDenied as refused:
-            raise AccountRemovalNotFinished(
-                _NOTHING_CHANGED, str(refused), hint=COUNTS_NEED_THEIR_APPLY
-            ) from refused
-        except StoreError as stopped:
-            raise _stopped(_NOTHING_CHANGED, stopped) from stopped
+        with _stopping(_NOTHING_CHANGED, without_its_apply=REQUESTS_NEED_THEIR_APPLY):
+            self._requests.requests_of(account.subject)
         with _stopping(_NOTHING_DELETED):
             self._shut_out(account)
             now = self._clock()
@@ -171,6 +183,7 @@ class AccountRemoval:
                 self._results.delete(job_id)
                 self._jobs.delete_job(job_id)
             self._erase_counts(account.subject)
+            self._erase_requests(account.subject)
             self._delete(account)
         stop_left = self._stop_left(account.subject)
         try:
@@ -206,6 +219,14 @@ class AccountRemoval:
         for number in range(1, _OLDEST_COUNTS + 1):
             self._counts.delete_day(account, self._days_ago(number))
 
+    def _erase_requests(self, account: str) -> None:
+        """The marks go first here too: after them none is sent, so the list that follows is all of them."""
+        self._requests.mark_removed(
+            account, (self._days_ago(0), self._days_ago(-1)), until=self._clock() + REQUESTS_MARKED_FOR
+        )
+        for key in self._requests.requests_of(account):
+            self._requests.erase(account, key)
+
     def _days_ago(self, number: int) -> date:
         return budget_day(self._clock()) - timedelta(days=number)
 
@@ -221,16 +242,16 @@ class AccountRemoval:
 
 
 @contextmanager
-def _stopping(how_far: str) -> Generator[None]:
-    """Say how far the removal got when a service stops it, and keep that service's own advice."""
+def _stopping(how_far: str, *, without_its_apply: str | None = None) -> Generator[None]:
+    """Say how far the removal got when a service stops it, and keep that service's own advice, or say which
+    apply is missing when the coach may not do this yet."""
     try:
         yield
     except StoreError as stopped:
-        raise _stopped(how_far, stopped) from stopped
-
-
-def _stopped(how_far: str, why: StoreError) -> AccountRemovalNotFinished:
-    return AccountRemovalNotFinished(how_far, str(why), hint=getattr(why, "hint", None))
+        hint = getattr(stopped, "hint", None)
+        if without_its_apply is not None and isinstance(stopped, StoreAccessDenied):
+            hint = without_its_apply
+        raise AccountRemovalNotFinished(how_far, str(stopped), hint=hint) from stopped
 
 
 def _clock_time(moment: datetime) -> str:

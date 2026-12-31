@@ -831,32 +831,7 @@ class DynamoDbCutJobStore:
         }
 
     def _transacted(self, writes: Sequence[Mapping[str, Any]]) -> Mapping[int, _Item]:
-        """Make `writes` together, or none of them.
-
-        Returns the places of those whose condition refused them, each with the item it met where the
-        write asked for it; empty when all were made. DynamoDB also cancels a transaction that meets
-        another on the same item, which says nothing about its conditions, so that one is sent again.
-        boto3 gives each transaction its own token, so one that is sent again is not made twice.
-        """
-        for wait in (*_COLLISION_WAITS, None):
-            try:
-                self._client.transact_write_items(TransactItems=writes)
-            except ClientError as error:
-                reasons = cast("Sequence[Mapping[str, Any]]", error.response.get("CancellationReasons") or [])
-                codes = [reason.get("Code") for reason in reasons]
-                if "TransactionConflict" in codes and wait is not None:
-                    self._sleep(wait)
-                    continue
-                refused = {
-                    place: cast(_Item, reasons[place].get("Item") or {})
-                    for place, code in enumerate(codes)
-                    if code == "ConditionalCheckFailed"
-                }
-                if not refused or "TransactionConflict" in codes:
-                    raise
-                return refused
-            return {}
-        raise AssertionError("the last try returns or raises")
+        return _transacted(self._client, writes, sleep=self._sleep)
 
     def _item(self, key: Mapping[str, Any]) -> _Item | None:
         with self._translated("GetItem"):
@@ -873,6 +848,37 @@ class DynamoDbCutJobStore:
     def _translated(self, operation: str) -> Generator[None]:
         with _translated(operation, self._table, self._profile):
             yield
+
+
+def _transacted(
+    client: DynamoDbClient, writes: Sequence[Mapping[str, Any]], *, sleep: Callable[[float], None]
+) -> Mapping[int, _Item]:
+    """Make `writes` together, or none of them.
+
+    Returns the places of those whose condition refused them, each with the item it met where the
+    write asked for it; empty when all were made. DynamoDB also cancels a transaction that meets
+    another on the same item, which says nothing about its conditions, so that one is sent again.
+    boto3 gives each transaction its own token, so one that is sent again is not made twice.
+    """
+    for wait in (*_COLLISION_WAITS, None):
+        try:
+            client.transact_write_items(TransactItems=writes)
+        except ClientError as error:
+            reasons = cast("Sequence[Mapping[str, Any]]", error.response.get("CancellationReasons") or [])
+            codes = [reason.get("Code") for reason in reasons]
+            if "TransactionConflict" in codes and wait is not None:
+                sleep(wait)
+                continue
+            refused = {
+                place: cast(_Item, reasons[place].get("Item") or {})
+                for place, code in enumerate(codes)
+                if code == "ConditionalCheckFailed"
+            }
+            if not refused or "TransactionConflict" in codes:
+                raise
+            return refused
+        return {}
+    raise AssertionError("the last try returns or raises")
 
 
 def _composed(partition: str, sort: str) -> dict[str, Any]:

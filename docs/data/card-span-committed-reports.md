@@ -39,7 +39,7 @@ into a folder outside the checkout, for a report that reproduces.
 * **Why.** A report's `cost_usd` is its tokens at the prices of the day it was made. A replay works its own out at
   today's prices, so the two differ once a price changes. `reproduces` leaves every `cost_usd` out, in each card's
   row, in the totals and in any nested block. Every other figure must match, each card's input and output tokens
-  included. The same holds for a replay of a `--cuts-only` or `--cuts-from` recording.
+  included. The same holds for a replay of a `--cuts-only` recording.
 * **A report keeps its dollars.** What a replay writes when it reproduces a recording or a committed report, a plain
   replay's report and `--score-again-into` included, carries that report's dollars and not today's. A replay that
   reproduces neither is another measurement, and is priced at today's.

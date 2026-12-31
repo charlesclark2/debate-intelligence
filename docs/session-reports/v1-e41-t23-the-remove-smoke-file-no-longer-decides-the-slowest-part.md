@@ -6,11 +6,11 @@
 | Spec | [`plan_specs/v1/e41-delivery-tooling-upkeep/t23-the-remove-smoke-file-no-longer-decides-the-slowest-part.yaml`](../../plan_specs/v1/e41-delivery-tooling-upkeep/t23-the-remove-smoke-file-no-longer-decides-the-slowest-part.yaml) |
 | Epic / release | `v1-e41-delivery-tooling-upkeep` / `v1.8` |
 | Branch | `task/v1-e41-t23-the-remove-smoke-file-no-longer-decides-the-slowest-part` |
-| Session status | PARTIAL: a proposal, waiting for the PM's ruling. No code was written. |
+| Session status | COMPLETE: the PM ruled on 2026-12-31 to close the task with nothing built. No code was written. |
 
 ## Summary
 
-**I recommend closing this task with nothing built.** The remove smoke file no longer decides the
+**The task closes with nothing built, as I recommended and the PM ruled on 2026-12-31.** The remove smoke file no longer decides the
 slowest part. What decides it is which runner a part gets: GitHub's runners differ almost twofold in
 speed, and in 14 of dev's last 16 full runs the slowest part was the one on the slowest runner.
 
@@ -19,8 +19,8 @@ among the tests that only read saves about 3. If the file cost nothing at all, t
 23 seconds, still under the half minute you set as the line.
 
 Two things found on the way matter more. Test parts are over the 2-minute line on most pull requests, and
-the repository's own rule for that is more parts (question 3). One test with too little real time failed dev
-twice on 30 December, and another is close to its limit (section 6, question 4).
+the repository's own rule for that is more parts (question 3). And a test that failed dev twice on 30 December found a real
+fault: `landscape copy`, when interrupted, can return while its download still runs (section 6).
 
 ## The proposal
 
@@ -228,9 +228,19 @@ milliseconds, and tests on virtual time.
 
 | Test | Real time it allows | What was seen |
 |---|---|---|
-| `packages/debate_cli/tests/bucket_mode/test_landscape_copy_command.py::test_an_interrupted_step_leaves_no_local_copy` (3 cases) | A signal races a 0.3 s sleep in another thread | Failed dev's pushes 52688743805 and 52841418909 on 30 December, on two different cases, and passed on the pushes after each. I did not find the cause, so that it is time is my inference. |
+| `packages/debate_cli/tests/bucket_mode/test_landscape_copy_command.py::test_an_interrupted_step_leaves_no_local_copy` (3 cases) | Not the cause: the fault is in the command | Failed dev's pushes 52688743805 and 52841418909 on 30 December, on two different cases, and passed on the pushes after each. The test is right. See the correction below. |
 | `packages/debate_core/tests/retrieval/test_author_notes.py::test_no_page_stalls_the_reading[10,000 bios]` | 5 s | 4.0 s on the Mac with coverage on, as a push runs it. Not seen failing yet. |
 | `packages/debate_core/tests/application/test_author_sources.py::test_a_byline_in_capitals_or_a_crowd_of_authors_does_not_stall_a_cite` | 20 s, raised from 5 s on 29 December | At 5 s it was the failure in 34 of the last 40 failed `ci` runs. Since the change it has taken up to 12.5 s. |
+
+**Correction to the first row (PM, 2026-12-31).** I had put this failure down to too little real time, as an
+inference. The PM found the cause, and it is a fault in the command:
+
+* SIGTERM and SIGHUP raise an exception in the main thread wherever it stands.
+* When that is inside `ThreadPoolExecutor`'s start of a new thread, the executor never records the thread, so
+  the loop's end does not wait for it.
+* The command then deletes its local copy and returns while the download still runs.
+
+The PM reproduced it with a small script on Python 3.12; I did not repeat that. The fault gets its own task.
 
 **Little to spare, not seen failing**
 
@@ -265,6 +275,17 @@ milliseconds, and tests on virtual time.
    to build nothing leaves nothing to test. I recommend you amend ac1 to say so and set the phase yourself. I
    have left it `InProgress`.
 
+**The PM's rulings, 2026-12-31, on the proposal at `5dee6cf`.** Every recommendation is accepted, with the
+correction to section 6 above. The questions stay as they were asked.
+
+1. Yes: the task closes with nothing built.
+2. Nothing.
+3. Yes, as a P3 task.
+4. Yes, as two tasks. The fault in `landscape copy` is one of them.
+5. Yes, in question 3's task.
+6. As recommended: ac1 is amended to record the ruling. The PM had this session make the change and set the
+   Goal's and the Plan's phase to `Succeeded`.
+
 
 ## Plan nodes
 
@@ -272,7 +293,7 @@ milliseconds, and tests on virtual time.
 
 | Node | Status | Notes |
 |---|---|---|
-| `the-remove-smoke-file-no-longer-decides` | Not started | Stops at the proposal for the PM's ruling, as the spec says. |
+| `the-remove-smoke-file-no-longer-decides` | Closed, nothing built | The proposal was made and ruled on. The PM ruled on 2026-12-31 that nothing is built. |
 
 ## Acceptance criteria
 
@@ -280,12 +301,13 @@ milliseconds, and tests on virtual time.
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| ac1: the proposal is ruled on, and what is ruled is built with the partition proof holding at every size, and the slowest part reported before and after | NOT RUN | The proposal is above and needs the PM's ruling. Nothing is built. The slowest part before and after each option, on the recorded durations, is in section 2. |
+| ac1 (as amended): the proposal is ruled on by the PM, nothing is built, and the report gives the slowest part today and what each option would do to it | PASS | The PM's ruling of 2026-12-31 on `5dee6cf`: "close it with nothing built". The slowest part today is in section 1, and each option's effect on it in section 2. |
 | Node: Slowest part tests pass (`uv run pytest tests/scripts -k "parts or durations"`) | NOT RUN | No code changed. |
 
 ## Files changed
 
-* This report only.
+* This report.
+* The task's spec: ac1's description, and the Goal's and the Plan's phase.
 
 ## Tests added and removed
 
@@ -298,7 +320,8 @@ why. Evidence text, removals, access control and spending limits keep their thor
 
 ## Deviations from the spec
 
-None.
+None from the spec as amended. The PM's ruling of 2026-12-31 replaced ac1's description, which had asked for
+what is ruled to be built.
 
 ## Decisions and assumptions
 
@@ -330,7 +353,7 @@ None.
 | The 10 remaining read-only tests with the probe | 10 passed in 38 s |
 | The time-limited tests of section 6 that are quick to run, with coverage | 250 passed in 35 s |
 | `scripts/validate_specs.py`, `scripts/check_links.py`, `scripts/check_command_blocks.py` | All pass: 916 spec files, 5,786 links, no `#` comment in a command block |
-| The affected set, ruff, pyright, lint-imports | Not run: only this report changed |
+| The affected set, ruff, pyright, lint-imports | Not run: no code changed, only this report and the task's spec |
 
 The scripts are in this session's scratchpad and are not committed.
 
@@ -346,7 +369,11 @@ None.
 <!-- Bugs, gaps or ideas outside this task's scope, each with the task or epic it belongs to.
 The PM decides whether they become spec changes or new tasks. -->
 
-Questions 3, 4 and 5 are the follow-ups. Each is outside this task's scope and none was started.
+The PM accepted three tasks on 2026-12-31. This session filed and started none of them.
+
+* Raise `MOST_PARTS` (P3), and give the whole-suite proof a file that is spread (questions 3 and 5).
+* The fault in `landscape copy`: an interrupted command can return while its download still runs (section 6).
+* The other tests in section 6 that allow too little real time (question 4).
 
 ## PM review
 

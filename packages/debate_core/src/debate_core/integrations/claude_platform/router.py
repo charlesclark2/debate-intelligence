@@ -106,6 +106,7 @@ from debate_core.integrations.claude_platform.failures import (
     translate_claude_error,
     translate_credential_error,
 )
+from debate_core.integrations.models.cached_tokens import cached_input_tokens
 from debate_core.integrations.models.received_answer import hand_over_answer
 from debate_core.integrations.models.routing_policy import CLAUDE_PROVIDERS, RoutingPolicy
 from debate_core.integrations.retry_after import retry_after_seconds
@@ -409,7 +410,7 @@ class ClaudeModelRouter:
         request = messages_request(route, rendered.user, rendered.system, schema)
         invoked_at = self._now()
         message, latency_ms = await self._send(route, task_class, request)
-        usage = _usage_of(message, latency_ms)
+        usage = _usage_of(message, route, latency_ms)
         output = _structured_output(message, schema, prompt, route, usage)
         return ModelResponse[schema](
             output=output,
@@ -538,14 +539,17 @@ class ClaudeModelRouter:
 # --------------------------------------------------------------------------------------------
 
 
-def _usage_of(message: anthropic.types.Message, latency_ms: float) -> ModelUsage:
+def _usage_of(message: anthropic.types.Message, route: ResolvedRoute, latency_ms: float) -> ModelUsage:
     """The call's tokens: every input token, cached or not, and every output token.
 
-    No call caches a prompt today, so the input is `input_tokens`. A cached prompt's tokens would
-    be added at the input rate, which over-counts its cost and never under-counts it.
+    No call caches a prompt today, so the input is `input_tokens`. A cached prompt's tokens are added at
+    the input price, which is too high for tokens read from a cache and too low for tokens written to one
+    (:mod:`debate_core.integrations.models.cached_tokens`, which warns of them).
     """
     usage = message.usage
-    cached = (usage.cache_creation_input_tokens or 0) + (usage.cache_read_input_tokens or 0)
+    cached = cached_input_tokens(
+        route.model_id, read=usage.cache_read_input_tokens, written=usage.cache_creation_input_tokens
+    )
     return ModelUsage(
         input_tokens=usage.input_tokens + cached, output_tokens=usage.output_tokens, latency_ms=latency_ms
     )

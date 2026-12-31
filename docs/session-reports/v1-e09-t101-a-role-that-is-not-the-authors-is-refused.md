@@ -179,9 +179,17 @@ Shapes I met that aren't among the four, by source id. None was touched.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-30
 
-**Notes:**
+**Notes:** Accepted, complete, on the second review. The first, at ed19705, found one false statement and two lost roles on made-up pages. All three are fixed at 0248063.
+
+- **Read:** the fix line by line, and the report. The other changes were read at the first review.
+- **Tried:** 17 made-up sentences with thanks, 8 lines with "contact", 7 pages with a hidden job, and the shapes of the first review again. A current job stays current, a post beside thanks stays, and nobody else's post is given to the author. Where a sentence leaves it open, the role is refused, which is right.
+- **Tests:** joined with dev after v1-e42-t31, 6,876 passed and none failed: the readers, evidence, cites and authors in `debate_core`, `tests/evals`, `tests/docs` and `tests/specs`. Lint, links and specs are clean.
+- **Planted faults:** 23 over the two reviews, 18 caught. The five that weren't are gaps in the tests: a job called present again, "deputy editor" beside "Editor", a former job inside the hidden description, the same comparison on a linked page, and two hidden jobs with one title. The first four get a test in v1-e09-t102. The fifth is too rare to need one.
+- **Rulings of the first review stand:** an unclear hidden job keeps its credential, and the PDF first-page byline reader is a task of its own.
+- **Not repeated by the PM:** the comparison over the stored sources and the 43 eval cards. It rests on the session's count.
+- **Left to CI, which must be green before the merge:** the rest of the suite, `tests/smoke`, `bucket_mode` and the types over all the tests.

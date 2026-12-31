@@ -77,7 +77,9 @@ def test_when_dev_cannot_be_read_the_spending_page_says_so_and_shows_prod(cuttin
 
 
 def test_devs_spending_page_has_devs_month_alone_and_says_when_nobody_has_cut(auth_world: Any) -> None:
+    """Cutting is off here, which is said only under a table."""
     cutting = OpenCutting(auth_world, caps=WEB_CUT_CAPS["dev"], environment="dev")
+    cutting.jobs.on = False
 
     page = main_of(cutting, SPENDING)
 
@@ -86,6 +88,22 @@ def test_devs_spending_page_has_devs_month_alone_and_says_when_nobody_has_cut(au
         f"Back to Coach Spending and cards {month_line('dev', 0)} {cards_words(None)} "
         f"No cuts yet this month. {limits_words(WEB_CUT_CAPS['dev'])}"
     )
+
+
+def test_the_spending_page_says_under_its_table_that_cutting_is_off_and_nothing_when_that_cannot_be_read(
+    cutting: OpenCutting,
+) -> None:
+    cut_by(cutting, "debater.one")
+    while_on = main_of(cutting, SPENDING)
+
+    cutting.jobs.on = False
+    while_off = main_of(cutting, SPENDING)
+    cutting.jobs.failing = {"is_on"}
+    unread = main_of(cutting, SPENDING)
+
+    said = "Cutting is turned off right now, so nobody can start a cut, whatever this table says is left."
+    assert while_off == while_on.replace("</table>\n", f"</table>\n<p>{said}</p>\n") != while_on
+    assert unread == while_on
 
 
 def test_opening_the_spending_page_is_recorded_before_it_is_sent_and_no_username_is_kept_anywhere(

@@ -12,6 +12,7 @@
 {% for name, cuts, cost, left in rows %}<tr><th scope="row">{{ name }}</th><td>{{ cuts }}</td><td>{{ cost }}</td><td>{{ "–" if left is none else left }}</td></tr>
 {% endfor %}</tbody>
 </table>
-{% else %}<p>No cuts yet this month.</p>
+{% if cutting_is_off %}<p>{{ cutting_is_off }}</p>
+{% endif %}{% else %}<p>No cuts yet this month.</p>
 {% endif %}<p>{{ limits }}</p>
 {% endblock %}

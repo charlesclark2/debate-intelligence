@@ -84,6 +84,13 @@ textarea { width: 100%; }
 
 .wide-table td { white-space: nowrap; }
 
+/* Debaters' feature requests (v1-e42-t31), as they typed them, and the buttons under each. */
+.request-words { white-space: pre-line; overflow-wrap: anywhere; }
+
+.request-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+
+.request-actions [data-tub-message]:empty { display: none; }
+
 @media (min-width: 48rem) {
   .debaters th, .debaters td { padding: 0.5rem 0.75rem; }
 

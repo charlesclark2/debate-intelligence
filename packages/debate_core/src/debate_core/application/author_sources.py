@@ -47,6 +47,7 @@ from debate_core.retrieval.author_notes import (
 )
 from debate_core.retrieval.citation_harvest import CitationCandidates, Harvested
 from debate_core.retrieval.cite_regions import EDGE_PARAGRAPHS, CiteRegion, LinkedPage, RegionKind
+from debate_core.retrieval.credential_dates import without_former_jobs
 from debate_core.retrieval.joined_letters import plain_letters
 from debate_core.retrieval.person_names import same_person
 from debate_core.retrieval.writers_page import on_the_same_site
@@ -120,10 +121,13 @@ class AuthorSources:
         everyone = _distinct((*cited, *harvested, *bylined))
         people = everyone[:MAX_AUTHORS_READ]
         each = _NOTES_FOR_ONE if len(people) == 1 else _NOTES_FOR_EACH
+        here = citation.publication.value
+        for name in people:
+            page = without_former_jobs(page, name, everyone, here=here)
         notes = {name: author_notes(page, name, everyone, closing=closing) for name in people}
         regions = [_region(note) for name in people for note in notes[name][:each]]
         if not cited and html is not None and (lines := under_the_title(page, title)) is not None:
-            regions.insert(0, CiteRegion(RegionKind.UNDER_TITLE, lines))
+            regions.insert(0, CiteRegion(RegionKind.UNDER_TITLE, lines, headings=page.headings))
         if html is not None and not citation.author_credentials.is_present:
             published = _published(cited, bylined, people)
             silent = [name for name in published if not _says_what_they_do(notes.get(name, ()))]
@@ -156,6 +160,7 @@ class AuthorSources:
                         continue
                     each = _NOTES_FOR_ONE if len(names) == 1 else _NOTES_FOR_EACH
                     for name in names:
+                        read = without_former_jobs(read, name, everyone)
                         notes = author_notes(read, name, everyone, their_own_page=full_text is None)
                         regions += [_region(note, page=address, linked=kind) for note in notes[:each]]
         except TimeoutError:

@@ -16,7 +16,8 @@ cutting's are in :mod:`debate_api.cutting`, :mod:`debate_api.cut_pages` (`v1-e42
 :mod:`debate_api.cite_form` (`v1-e42-t27`), open only on a function that was given its settings, and only to
 an account given cutting. The coach's pages of students' cuts are :mod:`debate_api.coach_cut_pages`'s
 (`v1-e42-t23`), every one a `GET`. The counts of how the site is used, and the request the cart sends for one,
-are :mod:`debate_api.usage_counts`'s (`v1-e42-t30`).
+are :mod:`debate_api.usage_counts`'s (`v1-e42-t30`), and debaters' feature requests are
+:mod:`debate_api.feature_requests`'s (`v1-e42-t31`).
 """
 
 from __future__ import annotations
@@ -42,6 +43,14 @@ from debate_api.cookies import ALL_COOKIES, ENROLMENT_COOKIE, SESSION_COOKIE, SI
 from debate_api.cut_pages import cut_card_copy, cut_card_file, cut_form, cut_job_page
 from debate_api.cutting import cut_status, remove_cut, start_cut
 from debate_api.download import card_download
+from debate_api.feature_requests import (
+    delete_request,
+    mark_request_done,
+    request_form,
+    request_was_sent,
+    requests_page,
+    send_request,
+)
 from debate_api.landscape_pages import (
     landscape_caselists,
     landscape_position,
@@ -78,6 +87,8 @@ ROUTE_ACCESS: Final = {
     "/account/email": Access.SIGNED_IN,
     "/account/email/verify": Access.SIGNED_IN,
     "/account/email/remove": Access.SIGNED_IN,
+    "/feature-request": Access.SIGNED_IN,
+    "/feature-request/sent": Access.SIGNED_IN,
     "/landscape": Access.SIGNED_IN,
     "/landscape/{caselist}": Access.SIGNED_IN,
     "/landscape/{caselist}/report/{part}": Access.SIGNED_IN,
@@ -101,6 +112,9 @@ ROUTE_ACCESS: Final = {
     "/coach/debaters/{account}": Access.COACH,
     "/coach/spending": Access.COACH,
     "/coach/usage": Access.COACH,
+    "/coach/requests": Access.COACH,
+    "/coach/requests/{key}/done": Access.COACH,
+    "/coach/requests/{key}/delete": Access.COACH,
     "/cut": Access.CUTTING,
     "/cut/{job_id}": Access.CUTTING,
     "/cut/{job_id}/status": Access.CUTTING,
@@ -144,6 +158,9 @@ def register_routes(app: FastAPI, routes: RouteAccess) -> None:
     app.add_api_route("/account/email", add_email, methods=["POST"], include_in_schema=False)
     app.add_api_route("/account/email/verify", confirm_email, methods=["POST"], include_in_schema=False)
     app.add_api_route("/account/email/remove", remove_email, methods=["POST"], include_in_schema=False)
+    app.add_api_route("/feature-request", request_form, methods=["GET"], include_in_schema=False)
+    app.add_api_route("/feature-request", send_request, methods=["POST"], include_in_schema=False)
+    app.add_api_route("/feature-request/sent", request_was_sent, methods=["GET"], include_in_schema=False)
     app.add_api_route("/landscape", landscape_caselists, methods=["GET"], include_in_schema=False)
     app.add_api_route("/landscape/{caselist}", landscape_report, methods=["GET"], include_in_schema=False)
     app.add_api_route(
@@ -227,6 +244,13 @@ def register_routes(app: FastAPI, routes: RouteAccess) -> None:
     )
     app.add_api_route("/coach/spending", spending_page, methods=["GET"], include_in_schema=False)
     app.add_api_route("/coach/usage", usage_page, methods=["GET"], include_in_schema=False)
+    app.add_api_route("/coach/requests", requests_page, methods=["GET"], include_in_schema=False)
+    app.add_api_route(
+        "/coach/requests/{key}/done", mark_request_done, methods=["POST"], include_in_schema=False
+    )
+    app.add_api_route(
+        "/coach/requests/{key}/delete", delete_request, methods=["POST"], include_in_schema=False
+    )
     app.add_api_route("/cut", cut_form, methods=["GET"], include_in_schema=False)
     app.add_api_route("/cut", start_cut, methods=["POST"], include_in_schema=False)
     app.add_api_route("/cut/{job_id}", cut_job_page, methods=["GET"], include_in_schema=False)
@@ -380,6 +404,7 @@ def coach(request: Request) -> HTMLResponse:
         environment=state.services.configuration.environment,
         cutting_open=state.services.cutting is not None,
         usage_open=state.services.usage is not None,
+        requests_open=state.services.requests is not None,
     )
 
 

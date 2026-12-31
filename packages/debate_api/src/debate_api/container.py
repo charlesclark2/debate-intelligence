@@ -35,7 +35,8 @@ reads to a directory of its own in the function's ephemeral storage, `/tmp/tub-i
 `s3:GetObject` on `manifests/_suppression/suppression-list.jsonl` and on current objects under `raw/`,
 for a download's sources, and `s3:ListBucket` limited to the prefix `reports/landscape/` with
 `s3:GetObject` under it, for the landscape pages, and `dynamodb:UpdateItem` and `dynamodb:Query` on the three
-kinds of item that hold the counts of how the site is used. The Cognito
+kinds of item that hold the counts of how the site is used, and what the three that hold debaters' feature
+requests need (`v1-e42-t31`). The Cognito
 calls need no IAM grant: the token-authorized ones send the student's access token through an
 unsigned client, and the OAuth endpoints take the client secret.
 """
@@ -58,7 +59,7 @@ from debate_api.app_logging import configure_app_logging
 from debate_api.configuration import PilotConfiguration, parse_cookie_keys
 from debate_api.cutting import Cutting, may_cut
 from debate_api.landscape_markdown import render_bundle
-from debate_api.state import PilotServices, UsageServices
+from debate_api.state import PilotServices, RequestServices, UsageServices
 from debate_core.application.card_download import CardDownloadService
 from debate_core.application.caselist.camp_metadata import load_camp_aliases
 from debate_core.application.cut_jobs.service import CutJobService
@@ -75,6 +76,7 @@ from debate_core.application.tub.access_audit import AccessAuditService
 from debate_core.application.tub.account_page import AccountPageService
 from debate_core.application.tub.landscape_pages import TOPIC_ROWS_AT_ONCE, LandscapeShelf
 from debate_core.application.tub.landscape_topic_names import landscape_topic_names
+from debate_core.application.tub.request_pages import CoachsRequests, RequestSending
 from debate_core.application.tub.sign_in import SignInService
 from debate_core.application.tub.usage_counting import UsageCounting
 from debate_core.application.tub.usage_page import SiteUsage
@@ -99,6 +101,7 @@ from debate_core.integrations.cut_jobs import (
     build_team_months_client,
 )
 from debate_core.integrations.cut_jobs.choice_files import ARGUMENT_TAXONOMY_FILE, CutChoiceFiles
+from debate_core.integrations.cut_jobs.feature_requests import DynamoDbFeatureRequests
 from debate_core.integrations.cut_jobs.tub_activity import DynamoDbUsageCounts, build_activity_client
 from debate_core.integrations.docx_file_writer.base_template import load_base_template
 from debate_core.integrations.docx_file_writer.writer import DocxEvidenceFileWriter
@@ -265,6 +268,7 @@ def build_pilot_services(environ: Mapping[str, str]) -> PilotServices:
         seasons=seasons,
         cutting=_cutting(configuration, audit),
         usage=_usage(configuration, audit),
+        requests=_requests(configuration, audit),
     )
 
 
@@ -279,6 +283,20 @@ def _usage(configuration: PilotConfiguration, audit: AuditSink) -> UsageServices
     counting = UsageCounting(store=counts, clock=_now)
     counting.connect()
     return UsageServices(counting=counting, page=SiteUsage(counts=counts, audit=audit, clock=_now))
+
+
+def _requests(configuration: PilotConfiguration, audit: AuditSink) -> RequestServices | None:
+    """Debaters' feature requests, or None while the function was not told that it may keep them. Its client
+    is built when the first one is sent or read."""
+    if configuration.activity_table is None or not configuration.feature_requests:
+        return None
+    store = DynamoDbFeatureRequests(
+        partial(build_dynamodb_client, region=configuration.region), table=configuration.activity_table
+    )
+    return RequestServices(
+        sending=RequestSending(store=store, clock=_now),
+        coachs=CoachsRequests(store=store, audit=audit, clock=_now),
+    )
 
 
 def _cutting(configuration: PilotConfiguration, audit: AuditSink) -> Cutting | None:

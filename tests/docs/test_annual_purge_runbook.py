@@ -547,6 +547,7 @@ RETENTION_ROWS: Final = {
     "The student search pilot's index": "The student search pilot's index",
     "The student search pilot's access audit": "The pilot's access audit",
     "The student search pilot's usage counts (E39)": "How the site is used",
+    "A student's feature request (E42)": "A student's feature request on the tub",
     "A student's web cut (E42)": "A student's web cut on the tub",
     "The article fetched for a web cut (E42)": "The article fetched for a web cut",
     "What a web cut sends to Anthropic": "What a web cut sends to Anthropic",

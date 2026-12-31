@@ -1,14 +1,14 @@
-# The tub's table of what the site is used for (v1-e42-t30), one in each environment. It holds counts alone:
-# each debater's by day, the team's by month, and a debater's username with the day of the last sign-in.
-# debate_core.integrations.cut_jobs.tub_activity writes it. v1-e42-t31 adds requests and reviews to it, under
-# partition keys of their own.
+# The tub's table of what the site is used for (v1-e42-t30), one in each environment. It holds counts: each
+# debater's by day, the team's by month, and a debater's username with the day of the last sign-in. Under
+# partition keys of their own it also holds debaters' feature requests (v1-e42-t31), which are words.
+# debate_core.integrations.cut_jobs.tub_activity writes the first, and .feature_requests the second.
 #
 # It is not the table of cuts, because the cut worker can read every item of that one. Nothing here gives the
 # worker anything.
 #
-# An item ends by its TTL, `expires_at`: a debater's after 90 days, the team's after 400. There is no
-# point-in-time recovery, no stream and no backup, each of which would keep a removed debater's counts longer,
-# and no index: every read is of one partition key.
+# An item ends by its TTL, `expires_at`: a debater's counts after 90 days, the team's after 400, a request
+# after 365. There is no point-in-time recovery, no stream and no backup, each of which would keep what a
+# removed debater did or wrote longer, and no index: every read is of one partition key.
 
 # tflint-ignore: aws_resource_missing_tags
 resource "aws_dynamodb_table" "activity" {
@@ -44,7 +44,7 @@ locals {
   # two policies that name it. The PM reads them there before the apply.
   activity_table_arn = "arn:aws:dynamodb:${data.aws_region.current.name}:${data.aws_caller_identity.current.account_id}:table/${local.activity_table_name}"
 
-  # The counts' own partitions. Requests and reviews get others, so neither statement below reaches them.
+  # The counts' own partitions. The requests have others, so the two statements on counts don't reach them.
   usage_of_debaters = ["USAGE#DAYS", "USAGE#DEBATERS"]
   usage_partitions  = concat(local.usage_of_debaters, ["USAGE#TEAM"])
 
@@ -75,4 +75,84 @@ locals {
       StringEqualsIfExists        = { "dynamodb:ReturnValues" = "NONE" }
     }
   }
+
+  # A feature request (v1-e42-t31), what finds an account's, and what counts a day's. The second kind has a
+  # partition for each account and holds no words.
+  requests         = "REQUESTS"
+  request_finders  = "REQUESTS#OF#*"
+  request_day_sent = "REQUESTS#DAYS"
+
+  function_request_statements = [
+    {
+      # The coach's pages list, mark and delete, and a debater's page sends. No scan. This delete is the
+      # tub's only one on the table.
+      Sid      = "KeepListMarkAndDeleteFeatureRequests"
+      Effect   = "Allow"
+      Action   = ["dynamodb:Query", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:DeleteItem"]
+      Resource = local.activity_table_arn
+      Condition = {
+        "ForAllValues:StringEquals" = { "dynamodb:LeadingKeys" = [local.requests] }
+        Null                        = { "dynamodb:LeadingKeys" = "false" }
+      }
+    },
+    {
+      # Written and deleted with its request. The tub can't look for one account's requests.
+      Sid      = "KeepWhatFindsAnAccountsFeatureRequests"
+      Effect   = "Allow"
+      Action   = ["dynamodb:PutItem", "dynamodb:DeleteItem"]
+      Resource = local.activity_table_arn
+      Condition = {
+        "ForAllValues:StringLike" = { "dynamodb:LeadingKeys" = [local.request_finders] }
+        Null                      = { "dynamodb:LeadingKeys" = "false" }
+      }
+    },
+    {
+      Sid      = "CountADebatersFeatureRequestsOfADay"
+      Effect   = "Allow"
+      Action   = "dynamodb:UpdateItem"
+      Resource = local.activity_table_arn
+      Condition = {
+        "ForAllValues:StringEquals" = { "dynamodb:LeadingKeys" = [local.request_day_sent] }
+        Null                        = { "dynamodb:LeadingKeys" = "false" }
+      }
+    },
+  ]
+
+  accounts_request_statements = [
+    {
+      # `tub users remove` finds an account's requests without reading one, and deletes this last.
+      Sid      = "FindARemovedAccountsFeatureRequests"
+      Effect   = "Allow"
+      Action   = ["dynamodb:Query", "dynamodb:DeleteItem"]
+      Resource = local.activity_table_arn
+      Condition = {
+        "ForAllValues:StringLike" = { "dynamodb:LeadingKeys" = [local.request_finders] }
+        Null                      = { "dynamodb:LeadingKeys" = "false" }
+      }
+    },
+    {
+      # Neither this nor the next may ask for what it changed, so no command's answer has a request in it.
+      Sid      = "EraseARemovedAccountsFeatureRequests"
+      Effect   = "Allow"
+      Action   = "dynamodb:DeleteItem"
+      Resource = local.activity_table_arn
+      Condition = {
+        "ForAllValues:StringEquals" = { "dynamodb:LeadingKeys" = [local.requests] }
+        Null                        = { "dynamodb:LeadingKeys" = "false" }
+        StringEqualsIfExists        = { "dynamodb:ReturnValues" = "NONE" }
+      }
+    },
+    {
+      # The mark that keeps a session still open from sending another.
+      Sid      = "RefuseARemovedAccountsFeatureRequests"
+      Effect   = "Allow"
+      Action   = "dynamodb:UpdateItem"
+      Resource = local.activity_table_arn
+      Condition = {
+        "ForAllValues:StringEquals" = { "dynamodb:LeadingKeys" = [local.request_day_sent] }
+        Null                        = { "dynamodb:LeadingKeys" = "false" }
+        StringEqualsIfExists        = { "dynamodb:ReturnValues" = "NONE" }
+      }
+    },
+  ]
 }

@@ -1,6 +1,6 @@
 """The runbook's blocks that apply the coach's cutting permissions and the cut worker's third key, and check
 them (`v1-e42-t09`, ac8; `v1-e42-t14`, ac5; prod's one plan with `v1-e42-t23`'s in it, ac6, and
-`v1-e42-t30`'s).
+`v1-e42-t30`'s and `v1-e42-t31`'s).
 
 The functions are read out of `docs/runbooks/cut-worker.md` and run as the operator pastes them, with
 `terraform`, `aws` and `date` stubbed and `/tmp` a folder of the test's own. A saved plan holds secrets in
@@ -35,20 +35,30 @@ TUESDAY, WEDNESDAY = "2", "3"
 
 _MODULE = "module.evidence_search."
 _ACCOUNTS = "aws_ssoadmin_permission_set"
-THE_COACHS_PERMISSIONS = {
+
+
+def _policy(*given: str) -> str:
+    return json.dumps({"Statement": [{"Sid": name} for name in ("WasThere", *given)]})
+
+
+def _settings(*given: str) -> list[dict[str, dict[str, str]]]:
+    return [{"variables": dict.fromkeys(("WAS_THERE", *given), "x")}]
+
+
+THE_COACHS_PERMISSIONS: dict[str, dict[str, object]] = {
     _MODULE + "aws_cognito_user_group.card_cutting": {
         "actions": ["create"],
         "before": None,
         "after": {"name": "card-cutting"},
     },
     **{
-        _MODULE + address: {"actions": ["update"], "before": {changed: 1}, "after": {changed: 2}}
-        for address, changed in {
-            "aws_iam_role_policy.function": "policy",
-            "aws_lambda_function.pilot": "environment",
-            f"{_ACCOUNTS}.accounts[0]": "description",
-            f"{_ACCOUNTS}_inline_policy.accounts[0]": "inline_policy",
-        }.items()
+        _MODULE + address: {"actions": ["update"], "before": {changed: before}, "after": {changed: after}}
+        for address, changed, before, after in (
+            ("aws_iam_role_policy.function", "policy", _policy(), _policy("SubmitACutJob")),
+            ("aws_lambda_function.pilot", "environment", _settings(), _settings("TUB_CUT_TABLE")),
+            (f"{_ACCOUNTS}.accounts[0]", "description", 1, 2),
+            (f"{_ACCOUNTS}_inline_policy.accounts[0]", "inline_policy", _policy(), _policy("SetTheSwitch")),
+        )
     },
 }
 THE_KEY = {
@@ -75,9 +85,51 @@ THE_NINETY_DAYS = {
 THE_TABLE_OF_USE = {
     _MODULE + "aws_dynamodb_table.activity": {"actions": ["create"], "before": None, "after": {"name": "x"}}
 }
-"""All that `v1-e42-t30` adds to the nine: its other four changes, and `v1-e42-t29`'s two, are to resources
-that are among them."""
-ALL_OF_PRODS = THE_COACHS_PERMISSIONS | THE_KEY | THE_NINETY_DAYS | THE_TABLE_OF_USE
+"""All that `v1-e42-t30` adds to the nine: its other four changes, `v1-e42-t29`'s two and `v1-e42-t31`'s four
+are to resources that are among them."""
+_THE_TUBS = ("ReadDevsTeamTotalsOnly", "CountHowTheSiteIsUsedAndReadTheCounts")
+_THE_TUBS_REQUESTS = (
+    "KeepListMarkAndDeleteFeatureRequests",
+    "KeepWhatFindsAnAccountsFeatureRequests",
+    "CountADebatersFeatureRequestsOfADay",
+)
+_THE_COACHS_REQUESTS = (
+    "FindARemovedAccountsFeatureRequests",
+    "EraseARemovedAccountsFeatureRequests",
+    "RefuseARemovedAccountsFeatureRequests",
+)
+
+
+def all_of_prods(
+    tubs: tuple[str, ...], coachs: tuple[str, ...], settings: tuple[str, ...]
+) -> dict[str, dict[str, object]]:
+    """Prod's ten changes, with what the later tasks give in the resources they share."""
+    given = {
+        "aws_iam_role_policy.function": ("policy", _policy("SubmitACutJob", *tubs)),
+        "aws_lambda_function.pilot": ("environment", _settings("TUB_CUT_TABLE", *settings)),
+        f"{_ACCOUNTS}_inline_policy.accounts[0]": ("inline_policy", _policy("SetTheSwitch", *coachs)),
+    }
+    return (
+        THE_COACHS_PERMISSIONS
+        | {
+            _MODULE + address: THE_COACHS_PERMISSIONS[_MODULE + address] | {"after": {changed: after}}
+            for address, (changed, after) in given.items()
+        }
+        | THE_KEY
+        | THE_NINETY_DAYS
+        | THE_TABLE_OF_USE
+    )
+
+
+_THE_COACHS = ("EraseARemovedAccountsCountsOfUse",)
+_THE_SETTINGS = ("TUB_CUT_DEV_TABLE", "TUB_ACTIVITY_TABLE")
+ALL_OF_PRODS = all_of_prods(
+    (*_THE_TUBS, *_THE_TUBS_REQUESTS),
+    (*_THE_COACHS, *_THE_COACHS_REQUESTS),
+    (*_THE_SETTINGS, "TUB_FEATURE_REQUESTS"),
+)
+WITHOUT_REQUESTS = all_of_prods(_THE_TUBS, _THE_COACHS, _THE_SETTINGS)
+HALF_OF_REQUESTS = all_of_prods((*_THE_TUBS, *_THE_TUBS_REQUESTS), _THE_COACHS, _THE_SETTINGS)
 COOKIE_KEYS = {"actions": ["update"], "before": {"value_wo_version": None}, "after": {"value_wo_version": 1}}
 
 TERRAFORM = r"""
@@ -200,13 +252,23 @@ def without(changes: dict[str, dict[str, object]], address: str) -> dict[str, di
     return {name: change for name, change in changes.items() if name != address}
 
 
-def test_prods_one_plan_is_kept_when_it_holds_the_changes_of_every_task_since(world: World) -> None:
+@pytest.mark.parametrize(
+    ("changes", "whose"),
+    [
+        (ALL_OF_PRODS, "It holds v1-e42-t29, v1-e42-t30 and v1-e42-t31."),
+        (WITHOUT_REQUESTS, "It holds v1-e42-t29 and v1-e42-t30, and not v1-e42-t31."),
+    ],
+    ids=["with-feature-requests", "without"],
+)
+def test_prods_one_plan_is_kept_and_named_for_the_tasks_whose_changes_it_holds(
+    world: World, changes: dict[str, dict[str, object]], whose: str
+) -> None:
     subprocess.run(["git", "init", "-q", "-b", "main"], cwd=world.checkout, check=True)
-    world.plan(ALL_OF_PRODS)
+    world.plan(changes)
 
     said = world.run("cutting_access_plan prod")
 
-    assert "OK: the ten changes expected and no other." in said
+    assert f"OK: the ten changes expected and no other. {whose}" in said
     assert world.saved_for_prod.exists()
     assert not world.saved.exists()
 
@@ -235,8 +297,8 @@ THE_TUBS_ROLE = _MODULE + "aws_iam_role_policy.function"
 THE_TUB_REDEPLOYED = {
     _MODULE + "aws_lambda_function.pilot": {
         "actions": ["update"],
-        "before": {"environment": 1, "image_uri": 1},
-        "after": {"environment": 2, "image_uri": 2},
+        "before": {"environment": _settings(), "image_uri": 1},
+        "after": {"environment": _settings("TUB_CUT_TABLE"), "image_uri": 2},
     }
 }
 
@@ -252,6 +314,7 @@ THE_TUB_REDEPLOYED = {
         ("prod", without(ALL_OF_PRODS, THE_TUBS_ROLE)),
         ("prod", ALL_OF_PRODS | {_MODULE + "aws_ssm_parameter.cookie_keys": COOKIE_KEYS}),
         ("prod", ALL_OF_PRODS | THE_TUB_REDEPLOYED),
+        ("prod", HALF_OF_REQUESTS),
         ("prod", THE_COACHS_PERMISSIONS | THE_KEY),
         ("prod", THE_COACHS_PERMISSIONS | THE_KEY | THE_NINETY_DAYS),
         ("prod", THE_KEY),
@@ -267,6 +330,7 @@ THE_TUB_REDEPLOYED = {
         "prod-one-of-ten-missing",
         "prod-one-extra",
         "prod-the-tubs-image-too",
+        "prod-half-of-feature-requests",
         "prod-without-the-ninety-days",
         "prod-the-nine-before-the-table-of-use",
         "prod-the-key-alone",

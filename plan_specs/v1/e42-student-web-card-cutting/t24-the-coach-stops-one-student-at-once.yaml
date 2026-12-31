@@ -81,7 +81,7 @@ spec:
         The coach has approved the words and used the button in dev on a made-up student
         (coach).
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

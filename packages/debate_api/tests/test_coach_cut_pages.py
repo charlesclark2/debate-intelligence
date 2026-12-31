@@ -135,7 +135,8 @@ def test_no_path_of_the_coachs_part_can_be_given_to_anyone_else(cutting: OpenCut
 
     served = [route for route in cutting.world.app.routes if isinstance(route, APIRoute)]
     methods = {route.path: route.methods for route in served if route.path.startswith("/coach")}
-    assert methods == dict.fromkeys(("/coach", LIST, one, ones, SPENDING, USAGE), {"GET"}), "read only"
+    buttons = dict.fromkeys((f"{one}/stop", f"{one}/give-back"), {"POST"})
+    assert methods == dict.fromkeys(("/coach", LIST, one, ones, SPENDING, USAGE), {"GET"}) | buttons
 
 
 def test_while_cutting_is_closed_the_coach_finds_no_page_of_cuts_and_no_link_to_one(auth_world: Any) -> None:
@@ -304,7 +305,8 @@ def test_a_cuts_coach_page_shows_who_asked_for_what_the_article_and_the_card_and
     assert build_source_snapshot().canonical_url in said
     body = page.split('<div class="card-text">', 1)[1].split("</div>", 1)[0]
     assert html.unescape(re.sub(r"<[^>]+>", "", body.replace("<br>", "\n"))) == card.evidence_text
-    assert not re.search(r"<form|<button|data-tub|download>|/copy|\.docx|/delete", page), "it is read only"
+    assert not re.search(r"data-tub-copy|download>|/copy|\.docx|/delete", page), "it gives nothing away"
+    assert re.findall(r'<form[^>]* action="([^"]+)"', page) == [f"{LIST}/{job_id}/stop"]
     assert cutting.jobs.jobs == before
 
 
@@ -334,6 +336,138 @@ def test_the_coachs_own_cut_and_an_id_nobody_has_are_no_page_of_a_students_cut(c
     nothing = as_answered(cutting.world.browser.get("/no-such-page"))
     for job_id in (own, "0" * 32, "not-an-id"):
         assert as_answered(cutting.world.browser.get(f"{LIST}/{job_id}")) == nothing
+
+
+# ------------------------------------------------------------------------------------------------
+# Stopping one student's cutting, and giving it back (`v1-e42-t24`)
+# ------------------------------------------------------------------------------------------------
+
+STOPPED: Final = (
+    "Your coach has stopped card cutting for your account. You can still search. Talk to your coach."
+)
+
+
+def press(cutting: OpenCutting, job_id: str, button: str) -> Any:
+    """What the coach is answered on pressing a button of the cut's page."""
+    coach = cutting.coach()
+    return cutting.world.post(f"{LIST}/{job_id}/{button}", {}, csrf_token=coach.csrf_token)
+
+
+def test_a_coach_stops_a_student_who_is_signed_in_and_only_a_coach_gives_it_back(search_world: Any) -> None:
+    """The student's session is the one from before the stop throughout, and is never renewed."""
+    cutting = OpenCutting(search_world)
+    session = cutting.student("debater.one")
+    job_id = cutting.submitted(session)
+    path = f"{LIST}/{job_id}"
+    asks = "Stop this student's cutting? They can't start another cut until a coach gives it back."
+    assert f'data-tub-confirm="{asks}"'.replace("'", "&#39;") in main_of(cutting, path)
+    cutting.world.audit.records.clear()
+
+    assert press(cutting, job_id, "stop").json() == {"location": path}
+
+    said = words(main_of(cutting, path))
+    assert "A coach stopped this student's cutting on November 2, 2026." in said
+    assert "Give cutting back" in said and "Stop cutting" not in said
+    cutting.world.use_session(session)
+    cutting.jobs.calls.clear()
+    form = cutting.world.browser.get("/cut").text
+    assert cutting.jobs.calls.count("stopped_since") == 1, "one read more"
+    assert "<form" not in form.split('<main id="main">', 1)[1]
+    assert f"{STOPPED} Your cut that is running will finish." in words(form)
+    cutting.end(job_id, card=verified())
+    assert "running" not in words(cutting.world.browser.get("/cut").text.split("<h2>", 1)[0])
+    refused = cutting.submit(session, token="synthetic-token-0002")
+    assert (refused.status_code, refused.json()) == (409, {"message": STOPPED})
+    assert cutting.starter.started == [job_id]
+    assert cutting.world.browser.get(f"/cut/{job_id}/copy").status_code == 200, "the card is theirs"
+    found = cutting.world.browser.get("/search?q=zephyr")
+    assert found.status_code == 200 and 'href="/cards/' in found.text
+
+    assert press(cutting, job_id, "give-back").json() == {"location": path}
+
+    cutting.world.use_session(session)
+    assert cutting.submit(session, token="synthetic-token-0003").status_code == 202
+    coach, account = cutting.coach().subject, cutting.jobs.jobs[job_id].owner
+    stops = [one for one in cutting.world.audit.records if "student-cutting" in one.action.value]
+    assert [(one.action.value, one.actor_subject, one.account_subject) for one in stops] == [
+        ("student-cutting-stopped", coach, account),
+        ("student-cutting-given-back", coach, account),
+    ]
+
+
+@pytest.mark.parametrize("button", ["stop", "give-back"])
+def test_a_student_can_stop_nobody_and_give_nothing_back(cutting: OpenCutting, button: str) -> None:
+    job_id = cut_by(cutting, "debater.one")
+    if button == "give-back":
+        press(cutting, job_id, "stop")
+    before = dict(cutting.jobs.stops)
+    session = cutting.student("debater.one")
+    cutting.jobs.calls.clear()
+    cutting.world.audit.records.clear()
+
+    answer = cutting.world.post(f"{LIST}/{job_id}/{button}", {}, csrf_token=session.csrf_token)
+
+    assert answer.status_code == 403
+    assert (cutting.jobs.stops, cutting.jobs.calls, cutting.world.audit.records) == (before, [], [])
+
+
+@pytest.mark.parametrize("button", ["stop", "give-back"])
+def test_a_coachs_own_account_cannot_be_stopped(cutting: OpenCutting, button: str) -> None:
+    own = cutting.submitted(cutting.coach())
+    cutting.world.audit.records.clear()
+
+    for job_id in (own, "0" * 32, "not-an-id"):
+        assert press(cutting, job_id, button).status_code == 404
+    assert (cutting.jobs.stops, cutting.world.audit.records) == ({}, [])
+
+
+@pytest.mark.parametrize(
+    ("button", "broken", "stands", "says"),
+    [
+        ("stop", "table", False, "The stop could not be saved, so this student may still be able to cut."),
+        ("stop", "audit", True, "This student's cutting is stopped, but the site's log could not record it."),
+        (
+            "give-back",
+            "table",
+            True,
+            "Cutting could not be given back, so this student may still be stopped.",
+        ),
+        (
+            "give-back",
+            "audit",
+            True,
+            "Cutting could not be given back, so this student may still be stopped.",
+        ),
+    ],
+)
+def test_a_stop_is_made_before_it_is_recorded_and_ended_after(
+    cutting: OpenCutting, button: str, broken: str, stands: bool, says: str
+) -> None:
+    job_id = cut_by(cutting, "debater.one")
+    if button == "give-back":
+        press(cutting, job_id, "stop")
+    if broken == "audit":
+        cutting.world.audit.failing = True
+    else:
+        cutting.jobs.failing = {"stop_cutting", "give_cutting_back"}
+
+    answer = press(cutting, job_id, button)
+
+    assert answer.status_code == 503 and answer.json()["message"].startswith(says)
+    assert bool(cutting.jobs.stops) is stands
+
+
+def test_while_a_stop_cannot_be_read_no_cut_starts_and_no_form_is_shown(cutting: OpenCutting) -> None:
+    job_id = cut_by(cutting, "debater.one")
+    session = cutting.student("debater.one")
+    cutting.jobs.failing = {"stopped_since"}
+
+    form = cutting.world.browser.get("/cut")
+
+    assert form.status_code == 503 and "<form" not in form.text.split('<main id="main">', 1)[1]
+    assert cutting.submit(session, token="synthetic-token-0002").status_code == 503
+    assert cutting.starter.started == [job_id]
+    assert "This student's cutting" not in words(main_of(cutting, f"{LIST}/{job_id}", 503))
 
 
 # ------------------------------------------------------------------------------------------------

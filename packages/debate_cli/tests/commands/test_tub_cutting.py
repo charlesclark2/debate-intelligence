@@ -13,6 +13,7 @@ import json
 import logging
 import re
 from collections.abc import Sequence
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -70,6 +71,16 @@ class Pool:
         if self.failing:
             raise StoreUnavailable("ListUsers", "the pool", "told to fail")
         return list(self.accounts.values())
+
+    def add_to_group(self, username: str, group: str) -> None:
+        self.changes.append(f"add {group}")
+        account = self.accounts[username]
+        self.accounts[username] = replace(account, groups=account.groups | {group})
+
+    def remove_from_group(self, username: str, group: str) -> None:
+        self.changes.append(f"remove {group}")
+        account = self.accounts[username]
+        self.accounts[username] = replace(account, groups=account.groups - {group})
 
     def sign_out_everywhere(self, username: str) -> None:
         self.changes.append("sign-out")
@@ -208,6 +219,71 @@ def test_the_cutting_commands_reach_their_own_environment_as_its_accounts_profil
     assert {reached["profile"] for reached in pilot.reached} == {"debate-prod-tub-accounts"}
     named = {name: value for reached in pilot.reached for name, value in reached.items()}
     assert (named["table"], named["log_group"]) == ("debate-prod-tub-cut", "debate-prod-tub-audit")
+
+
+# ------------------------------------------------------------------------------------------------
+# One student: the grant, beside a coach's stop on the site (`v1-e42-t24`)
+# ------------------------------------------------------------------------------------------------
+
+STOPPED_AT = datetime(2026, 12, 31, 3, 0, tzinfo=UTC)
+"""9 PM on December 30 in Chicago."""
+
+
+def test_giving_cutting_never_says_a_stopped_student_can_cut_and_ends_the_stop_only_when_asked(
+    pilot: Pilot,
+) -> None:
+    of_the_pool = ("--env", "dev", "--pool-id", POOL)
+    pilot.jobs.stop_cutting(ACCOUNT, at=STOPPED_AT)
+
+    def gives(*words: str) -> str:
+        result = tub("users", "cutting", NAME, *words, *of_the_pool, json_output=False)
+        assert result.exit_code == ExitCode.OK, result.output
+        return " ".join(result.stdout.split())
+
+    def listed() -> tuple[str, Any]:
+        [account] = data(tub("users", "list", *of_the_pool))["accounts"]
+        table = tub("users", "list", *of_the_pool, json_output=False).stdout
+        [row] = [line for line in table.splitlines() if NAME in line]
+        return re.split(r"\s*[│|]\s*", row.strip("│| "))[-1], account["cutting_stopped"]
+
+    assert gives("on") == (
+        f"Gave cutting to {NAME}. It still can't cut: a coach stopped its cutting on the site on "
+        "December 30, 2026, and that stop stands. To end it, press Give cutting back on one of its cuts "
+        "on the site, or run: "
+        f"debate-research tub users cutting {NAME} on --end-stop --env dev --pool-id {POOL}"
+    )
+    assert data(tub("users", "cutting", NAME, "on", *of_the_pool))["cutting_stopped"] is True
+    assert listed() == ("stopped", True)
+    gives("off")
+    assert listed() == ("no", None)
+    assert pilot.jobs.stops == {ACCOUNT: STOPPED_AT}, "neither on nor off touches it"
+    pilot.records.clear()
+
+    assert "The stop a coach made on the site is ended too." in gives("on", "--end-stop")
+
+    assert (pilot.jobs.stops, listed()) == ({}, ("yes", False))
+    assert [(one.action.value, one.account_subject) for one in pilot.records[:2]] == [
+        ("card-cutting-allowed", ACCOUNT),
+        ("student-cutting-given-back", ACCOUNT),
+    ]
+    assert "stop" not in gives("on").replace("stops everyone", "")
+    refused = tub("users", "cutting", NAME, "off", "--end-stop", *of_the_pool)
+    assert refused.exit_code == ExitCode.USAGE_ERROR
+
+
+def test_while_the_stops_cannot_be_read_cutting_is_not_given_and_the_list_says_so(pilot: Pilot) -> None:
+    of_the_pool = ("--env", "dev", "--pool-id", POOL)
+    pilot.pool.add_to_group(NAME, "card-cutting")
+    pilot.pool.changes.clear()
+    pilot.jobs.failing = {"stopped_since"}
+
+    given = tub("users", "cutting", NAME, "on", *of_the_pool)
+    listed = tub("users", "list", *of_the_pool)
+
+    assert (given.exit_code, pilot.pool.changes) == (ExitCode.RETRIEVAL_FAILURE, [])
+    assert data(listed)["accounts"][0]["cutting_stopped"] is None
+    assert "may be stopped" in " ".join(listed.stderr.split())
+    assert "yes, unless stopped" in tub("users", "list", *of_the_pool, json_output=False).stdout
 
 
 # ------------------------------------------------------------------------------------------------

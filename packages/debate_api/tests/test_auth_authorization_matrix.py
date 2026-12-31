@@ -112,6 +112,12 @@ ROUTE_REQUESTS: list[RouteRequest] = [
     RouteRequest("GET", "/coach", "/coach"),
     RouteRequest("GET", "/coach/cuts", "/coach/cuts"),
     RouteRequest("GET", "/coach/cuts/{job_id}", "/coach/cuts/0123456789abcdef0123456789abcdef"),
+    RouteRequest(
+        "POST", "/coach/cuts/{job_id}/stop", "/coach/cuts/0123456789abcdef0123456789abcdef/stop", {}
+    ),
+    RouteRequest(
+        "POST", "/coach/cuts/{job_id}/give-back", "/coach/cuts/0123456789abcdef0123456789abcdef/give-back", {}
+    ),
     RouteRequest("GET", "/coach/spending", "/coach/spending"),
     RouteRequest("GET", "/coach/usage", "/coach/usage"),
     RouteRequest("GET", "/coach/debaters/{account}", "/coach/debaters/0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0"),
@@ -130,6 +136,8 @@ COACH_ONLY = {
     "/coach",
     "/coach/cuts",
     "/coach/cuts/{job_id}",
+    "/coach/cuts/{job_id}/stop",
+    "/coach/cuts/{job_id}/give-back",
     "/coach/debaters/{account}",
     "/coach/spending",
     "/coach/usage",

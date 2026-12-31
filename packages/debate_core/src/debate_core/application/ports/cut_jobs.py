@@ -23,14 +23,17 @@ from debate_core.application.errors import StoreError
 __all__ = [
     "AccountCutRemover",
     "CardsCounted",
+    "CoachCutGiver",
     "CoachCutJobs",
     "CoachCutResults",
+    "CoachCutStopper",
     "CoachCutSwitch",
     "CutCreation",
     "CutJobStore",
     "CutResultRemover",
     "CutResultStore",
     "CutSpendReader",
+    "CutStopReader",
     "CutSwitch",
     "CutWorkerNotStarted",
     "CutWorkerStarter",
@@ -96,7 +99,39 @@ class CutSpendReader(Protocol):
         ...
 
 
-class CutJobStore(CutSwitch, Protocol):
+class CutStopReader(Protocol):
+    """Whether a coach stopped one account's cutting (`v1-e42-t24`).
+
+    The stop is a record of its own. It has no end: only a coach's giving back ends it, and nothing that
+    changes the account's running place does. One that can't be read raises, and is never taken for none.
+    """
+
+    def stopped_since(self, account: str) -> datetime | None:
+        """When the stop that stands was made; None when none does."""
+        ...
+
+
+class CoachCutGiver(CutStopReader, Protocol):
+    """The stop as the coach's command line has it: it can be ended, and not made."""
+
+    def give_cutting_back(self, account: str, *, at: datetime) -> None:
+        """End the account's stop; nothing changes for one that has none."""
+        ...
+
+
+class CoachCutStopper(CoachCutGiver, Protocol):
+    """The stop as the coach's page has it, which finds the account by one of its cuts."""
+
+    def read(self, job_id: str) -> CutJob | None:
+        """The job as written, expired or not."""
+        ...
+
+    def stop_cutting(self, account: str, *, at: datetime) -> None:
+        """Refuse the account every new job from here on, in one step. One that is running goes on."""
+        ...
+
+
+class CutJobStore(CutSwitch, CutStopReader, Protocol):
     """The job table. Each write names the state it expects, so two writers cannot both win."""
 
     def count_submission(self, account: str, now: datetime, *, past_limit: bool = False) -> bool:
@@ -109,10 +144,10 @@ class CutJobStore(CutSwitch, Protocol):
     def create(self, job: CutJob, *, caps: CutCaps, instead_of: str | None = None) -> CutCreation:
         """Write a new job with its reservation, in one step, or write nothing and say why.
 
-        It is refused while the switch is off, while another job holds the account's place, and when a
-        whole reservation would pass a cap. For a job that is `past_limit`, the account's own two caps are
-        not asked and its tally still goes up; the team's are asked as always. `instead_of` names a job that
-        is known to be over and may be put out of that place.
+        It is refused while the switch is off, while a coach's stop stands for the account, while another job
+        holds the account's place, and when a whole reservation would pass a cap. For a job that is
+        `past_limit`, the account's own two caps are not asked and its tally still goes up; the team's are
+        asked as always. `instead_of` names a job that is known to be over and may be put out of that place.
         """
         ...
 
@@ -160,6 +195,11 @@ class AccountCutRemover(Protocol):
 
     def delete_job(self, job_id: str) -> None:
         """Delete the job's record; nothing if it is gone. What it spent stays counted."""
+        ...
+
+    def forget_stop(self, account: str, *, until: datetime) -> None:
+        """Have the table erase the stop of an account that is gone, once `until` has passed; nothing if
+        there is none. Until then it stands."""
         ...
 
 
@@ -230,7 +270,7 @@ class StudentCutResults(CutResultStore, Protocol):
         ...
 
 
-class CoachCutJobs(Protocol):
+class CoachCutJobs(CutStopReader, Protocol):
     """The job table as the coach's pages read it (`v1-e42-t23`, `v1-e42-t28`): by day, then by account. It
     only reads."""
 

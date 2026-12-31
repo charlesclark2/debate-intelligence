@@ -43,6 +43,7 @@ from debate_core.application.cut_jobs.spending import (
 from debate_core.application.ports.cut_jobs import (
     AccountCutRemover,
     CardsCounted,
+    CoachCutStopper,
     CoachCutSwitch,
     CutCreation,
     CutSpendReader,
@@ -85,7 +86,13 @@ TWO_ANSWERS = CiteAnswers(
 
 
 class SwitchedCutJobStore(
-    CutSpendReader, CoachCutSwitch, AccountCutRemover, StudentCutJobs, SpendingCutJobs, Protocol
+    CutSpendReader,
+    CoachCutSwitch,
+    CoachCutStopper,
+    AccountCutRemover,
+    StudentCutJobs,
+    SpendingCutJobs,
+    Protocol,
 ):
     """A whole store: the tub's and the worker's part, and what the coach's pages and commands use."""
 
@@ -417,6 +424,119 @@ class CutJobStoreContract:
         assert store.finish(first, claim_id="late", end=DONE), "it settles though its place is taken"
         third = a_cut_job("2" * 32)
         assert store.create(third, caps=ROOMY_CAPS).running_job == OTHER_JOB_ID
+
+    def test_a_stopped_account_starts_no_cut_job_until_a_coach_gives_it_back(
+        self, store: SwitchedCutJobStore
+    ) -> None:
+        """`v1-e42-t24`. No time ends the stop, and no other account is held by it."""
+        store.turn(on=True, at=CREATED_AT)
+        assert store.stopped_since(ACCOUNT) is None
+        store.stop_cutting(ACCOUNT, at=CREATED_AT)
+
+        for asked_at in (CREATED_AT, CREATED_AT + timedelta(days=400)):
+            refused = store.create(a_cut_job(created_at=asked_at), caps=ROOMY_CAPS)
+            assert refused == CutCreation(CutRefusal.STOPPED)
+        assert store.stopped_since(ACCOUNT) == CREATED_AT
+        assert (store.read(JOB_ID), store.team_day(DAY)) == (None, (Tally(), frozenset()))
+        assert store.stopped_since(OTHER_ACCOUNT) is None
+        assert store.create(a_cut_job(OTHER_JOB_ID, owner=OTHER_ACCOUNT), caps=ROOMY_CAPS) == CutCreation()
+
+        store.give_cutting_back(ACCOUNT, at=DONE.at)
+
+        assert store.stopped_since(ACCOUNT) is None
+        assert store.create(a_cut_job(created_at=DONE.at), caps=ROOMY_CAPS) == CutCreation()
+
+    def test_a_cut_job_that_is_running_when_its_account_is_stopped_finishes_and_lifts_no_stop(
+        self, store: SwitchedCutJobStore
+    ) -> None:
+        running = reserve(store, a_cut_job())
+        store.stop_cutting(ACCOUNT, at=CREATED_AT)
+        assert store.claim(JOB_ID, claim_id="first", now=CREATED_AT) is not None, "a queued one starts too"
+        assert store.finish(running, claim_id="first", end=DONE)
+        assert store.team_day(DAY)[0].committed_microusd == 123_456, "it settles as any other"
+
+        next_one = a_cut_job(OTHER_JOB_ID, created_at=DONE.at)
+        for instead_of in (None, JOB_ID):
+            refused = store.create(next_one, caps=ROOMY_CAPS, instead_of=instead_of)
+            assert refused == CutCreation(CutRefusal.STOPPED)
+
+    def test_giving_cutting_back_leaves_a_cut_job_that_still_runs_in_its_place(
+        self, store: SwitchedCutJobStore
+    ) -> None:
+        reserve(store, a_cut_job())
+        store.stop_cutting(ACCOUNT, at=CREATED_AT)
+        store.stop_cutting(ACCOUNT, at=CREATED_AT)
+        store.give_cutting_back(ACCOUNT, at=CREATED_AT)
+
+        one_more = a_cut_job(OTHER_JOB_ID, created_at=CREATED_AT + timedelta(minutes=1))
+        refused = store.create(one_more, caps=ROOMY_CAPS)
+
+        assert refused == CutCreation(CutRefusal.ALREADY_RUNNING, running_job=JOB_ID)
+        assert store.create(one_more, caps=ROOMY_CAPS, instead_of=JOB_ID) == CutCreation()
+
+    @pytest.mark.parametrize("cut_first", [False, True], ids=["nothing-running", "a-cut-running"])
+    def test_what_a_removal_does_to_an_accounts_place_neither_ends_a_stop_nor_is_ended_by_one(
+        self, store: SwitchedCutJobStore, cut_first: bool
+    ) -> None:
+        """A removal that was given up keeps the account from cutting for a day, whatever a coach does."""
+        store.turn(on=True, at=CREATED_AT)
+        if cut_first:
+            reserve(store, a_cut_job())
+        store.stop_cutting(ACCOUNT, at=CREATED_AT)
+        may_run_until = store.keep_from_cutting(ACCOUNT, now=CREATED_AT, until=CREATED_AT + timedelta(days=1))
+        assert may_run_until == (CREATED_AT + LONGEST_JOB if cut_first else None), "it waits for a cut"
+
+        def asked_after(hours: int) -> CutCreation:
+            asked = a_cut_job(OTHER_JOB_ID, created_at=CREATED_AT + timedelta(hours=hours))
+            return store.create(asked, caps=ROOMY_CAPS)
+
+        assert asked_after(48) == CutCreation(CutRefusal.STOPPED), "the block is over and the stop is not"
+        store.give_cutting_back(ACCOUNT, at=CREATED_AT)
+        assert asked_after(1) == CutCreation(CutRefusal.ALREADY_RUNNING)
+        assert asked_after(48) == CutCreation()
+
+    @pytest.mark.parametrize("stopped", [False, True], ids=["", "stopped-too"])
+    @pytest.mark.parametrize(
+        ("caps", "refusal"),
+        [
+            (ROOMY_CAPS, None),
+            (ROOMY_CAPS, CutRefusal.TURNED_OFF),
+            (ROOMY_CAPS, CutRefusal.ALREADY_RUNNING),
+            (replace(ROOMY_CAPS, account_day_cuts=1), CutRefusal.ACCOUNT_DAY),
+            (replace(ROOMY_CAPS, team_day_microusd=1_499_999), CutRefusal.TEAM_DAY),
+            (replace(ROOMY_CAPS, team_month_microusd=1_499_999), CutRefusal.TEAM_MONTH),
+        ],
+        ids=[
+            "already-there",
+            "cutting-is-off",
+            "another-is-running",
+            "account-day",
+            "team-day",
+            "team-month",
+        ],
+    )
+    def test_each_refusal_is_told_apart_beside_a_stop(
+        self, store: SwitchedCutJobStore, caps: CutCaps, refusal: CutRefusal | None, stopped: bool
+    ) -> None:
+        """`v1-e42-t24`: the stop is one more condition of the write, and moves the place of no other."""
+        if refusal is CutRefusal.ALREADY_RUNNING:
+            reserve(store, a_cut_job())
+        else:
+            self._spent_one(store, UNKNOWN_COST)
+        store.turn(on=refusal is not CutRefusal.TURNED_OFF, at=CREATED_AT)
+        if stopped:
+            store.stop_cutting(ACCOUNT, at=CREATED_AT)
+        before = (store.team_day(DAY), store.account_day(ACCOUNT, DAY))
+
+        made = store.create(a_cut_job(OTHER_JOB_ID if refusal else JOB_ID), caps=caps)
+
+        if refusal is None:
+            assert made == CutCreation(already_there=True)
+        elif stopped and refusal is not CutRefusal.TURNED_OFF:
+            assert made == CutCreation(CutRefusal.STOPPED)
+        else:
+            assert made.refusal is refusal
+        assert (store.team_day(DAY), store.account_day(ACCOUNT, DAY)) == before
 
     def test_no_cut_job_is_written_until_cutting_is_turned_on(self, store: SwitchedCutJobStore) -> None:
         assert not store.is_on()

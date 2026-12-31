@@ -17,7 +17,8 @@ may choose one more cut past them (`v1-e42-t18`): the field `past_limit`, which 
 any other session, whatever a form says.
 
 **A refusal** says why in one sentence a student can act on: `400` for a form to correct, `429` for the
-hour's submissions, `409` for the switch, a cut already running and the caps (`v1-e42-t03`). A coach who may
+hour's submissions, `409` for the switch, a coach's stop of the account (`v1-e42-t24`), a cut already running
+and the caps (`v1-e42-t03`). A coach who may
 go past the limit that refused is also given `past_limit`, the words `cut.js` puts beside that choice.
 """
 
@@ -49,6 +50,7 @@ from debate_core.application.cut_jobs.service import (
     CutStillRunning,
 )
 from debate_core.application.cut_jobs.spending import CutRefusal
+from debate_core.application.cut_jobs.stops import CutStops
 from debate_core.application.cut_jobs.student_cuts import StudentCuts
 from debate_core.application.cut_jobs.team_spending import TeamSpending
 from debate_core.application.errors import StoreError
@@ -76,6 +78,8 @@ class Cutting:
     """Whether this account has been given cutting. For anyone else the routes do not exist."""
     students: StudentCuts
     """The coach's reads of every student's cuts (`v1-e42-t23`), for the pages under `/coach`."""
+    stops: CutStops
+    """The coach's stop of one student's cutting (`v1-e42-t24`), for the two buttons there."""
     spending: TeamSpending
     """The coach's read of what cuts cost this month (`v1-e42-t29`), for the page of it there."""
     choices: Callable[[], CutChoices]

@@ -451,7 +451,7 @@ def _of(region: CiteRegion, name: str, names: Sequence[str]) -> list[str]:
     """What `region` says about the author `name`, one of the cite's `names`."""
     if region.about is not None:
         return [region.text] if same_person(region.about, name) else []
-    lines = SourcePage(tuple(region.text.split(LINE_BREAK)))
+    lines = SourcePage(tuple(region.text.split(LINE_BREAK)), headings=region.headings)
     closing = (region.text,) if region.kind is RegionKind.CLOSING else ()
     return [note.text for note in author_notes(lines, name, names, closing=closing)]
 

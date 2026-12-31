@@ -18,6 +18,20 @@ A passage ends where it turns to somebody else (:func:`_turns_to_another`): "Mar
 Pike, chief economist at ..." gives her no title, and neither does "She is chief economist ..." after "Mara
 Quell wrote to Dana Pike".
 
+Four things that stand where a role does are none (`v1-e09-t101`):
+
+* a **label of the page** under the name (:func:`_is_a_label`): "More from this expert", or the heading of the
+  next section;
+* the post of **a person the article mentions or quotes**: "a term coined / by Dana Pike, the first fellow of
+  ..." breaks a sentence, and opens as a byline does (:func:`_goes_on_with_by`); and what a speaker says after
+  their name and a colon (:func:`_is_what_they_say`) is about somebody else;
+* an institution the author only **thanks for its support**
+  (:func:`~debate_core.retrieval.bio_sentences.without_thanks`);
+* a present job in the hidden data that the bio on the page calls former: :func:`shown_about` is what the page
+  shows, and :mod:`~debate_core.retrieval.credential_dates` compares the two.
+
+A surname that two of the work's authors share names neither when it stands alone.
+
 No page may stall this code, because `cut` waits for it and no timeout can stop it: no pattern tries one text
 in many ways, and the mentions, names and notes read are capped.
 
@@ -36,14 +50,15 @@ from __future__ import annotations
 import html
 import re
 import unicodedata
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from itertools import islice
 from typing import Any, Final, cast
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import parse_qsl, urljoin, urlsplit
 
 from debate_core.retrieval.arxiv_abstract import arxiv_link
 from debate_core.retrieval.author_names import is_one_full_name
+from debate_core.retrieval.bio_sentences import sentences, without_thanks
 from debate_core.retrieval.canonical_url import InvalidUrlError, canonicalize_url
 from debate_core.retrieval.citation_harvest import page_facts
 from debate_core.retrieval.json_ld import json_ld_people
@@ -54,6 +69,7 @@ from debate_core.retrieval.writers_page import on_the_same_site
 __all__ = [
     "MAX_NOTE_CHARS",
     "AuthorNote",
+    "HiddenJob",
     "SourcePage",
     "author_link",
     "author_notes",
@@ -65,6 +81,7 @@ __all__ = [
     "read_page",
     "says_author_at",
     "sentences",
+    "shown_about",
     "states_role",
     "under_the_title",
     "unstated_words",
@@ -112,10 +129,6 @@ _DOES: Final = rf"{_DEGREES}\s+(?:also\s+|now\s+)?{_VERB}"
 _GOES_ON: Final = re.compile(
     r"(?:He|She|They|His|Her|Their|Previously|Formerly|Additionally|Prior to|Before joining|Before that)\b"
 )
-_NO_SENTENCE_END: Final = re.compile(
-    r"(?:\b(?:[A-Z]\.)+|\b(?:Dr|Mr|Mrs|Ms|Prof|Hon|St|Jr|Sr|Inc|Gov|Sen|Rep|Gen|Lt|Col|Maj|Capt|No|vs|Ph\.D)\.)$"
-)
-_SENTENCE_END: Final = re.compile(r"[.!?][”\"')\]]*\s+(?=[“\"(]?[A-Z])")
 _LABEL: Final = re.compile(
     r"(?P<label>Affiliations?|Institutions?|Division|Department|E-?mails?|Role|ORCID|Address)\s*:\s*"
 )
@@ -137,8 +150,11 @@ _SPEAKING: Final = (
     r"(?:interviewed|quoted|hired|joined|edited|succeeded|accompanied|mentored|advised|supervised|asked|"
     r"told|taught) by|(?:studies|studied|serves|served|works|worked|trained) under|"
     r"tells?|told|asks?|asked|interview(?:s|ed|ing)?|meets?|met|quotes?|quoted|profile[sd]|thank(?:s|ed)|"
+    r"(?:grateful|thankful|indebted) to|hire[sd]?|"
     r"succeed(?:s|ed)|replace[sd])"
 )
+_WHERE: Final = re.compile(r",\s+where\b")
+_MEETS: Final = re.compile(rf"\b{_SPEAKING}\b")
 _THAT: Final = re.compile(
     r"\b(?:reports?|reported|writes?|wrote|written|says?|said|argue[sd]?|finds?|found|shows?|showed|shown|"
     r"believe[sd]?|warn(?:s|ed)?|note[sd]?|claim(?:s|ed)?|announce[sd]?|explain(?:s|ed)?|learn(?:s|ed)?)"
@@ -152,6 +168,17 @@ _NAMED: Final = re.compile(rf"(?P<before>work(?:s|ed|ing)? with|[\w’'-]+|,)\s+
 _WITH_A_ROLE: Final = re.compile(
     rf"{_NAMED.pattern},\s+(?!(?:and|or|where|as)\b)(?:[\w&’'.-]+\s+){{0,5}}?(?i:{ROLE})\b"
 )
+_IN_A_WORK_ABOUT: Final = re.compile(
+    r"\b(?:profile|biography|portrait|obituary|interview|conversation|story|article|essay|book|film)s?\s+"
+    rf"(?:of|on|about|with)\s+(?P<name>{_NAME}),\s+(?!(?:and|or|where|as)\b)"
+    rf"(?:[\w&’'.-]+\s+){{0,5}}?(?i:{ROLE})\b"
+)
+"""Somebody the author wrote about, and their role: "a profile of Dana Pike, chief economist at ..."."""
+_A_FORMER_ONE: Final = re.compile(
+    rf"\b(?:{_SPEAKING}|about|with)\s+(?:(?:an?|the|its|his|her|their|two|several)\s+)?"
+    rf"(?=former\s+(?:[\w&’'.-]+\s+){{0,3}}?{ROLE}\b)"
+)
+"""Somebody the author met or wrote about, by what they were: "interviewed a former editor at ..."."""
 _ROLE_THEN_NAME: Final = re.compile(rf"\b(?:{ROLE}\s+)+(?P<name>{_NAME})")
 _NOT_A_PERSON_AFTER: Final = re.compile(
     r"at|of|for|in|from|on|the|an?|to|with|by|its|his|her|their|via|and|,|near|than|since|as|includ(?:es|ing)|"
@@ -160,6 +187,26 @@ _NOT_A_PERSON_AFTER: Final = re.compile(
 )
 """What stands before the name of an institution, a place or a beat, and not before a person's: "at Harbor
 News, editor of ...", against "that Dana Pike, chief economist at ..."."""
+_POINTS_AT_THE_PAGE: Final = re.compile(
+    r"^\W*(?:about|more|follow|meet|ask)\b(?!-)|^\W*contact(?:\s*:|\s+(?:the|an?|his|her|their)\b)|"
+    rf"^\W*contact\s+(?={ROLE}\W*$)|\b(?:this|these|that|those|our|your|my)\b",
+    re.IGNORECASE,
+)
+"""Words that speak of somebody from outside, before a role: "More from this expert", "Meet the editor". A
+job may begin with "contact" ("Contact tracing researcher"), so that one counts only before "the" and the
+like, or before a bare role."""
+_MANY: Final = re.compile(rf"(?:[\w&’'.-]+ ){{0,3}}?{ROLE}(?<=s)", re.IGNORECASE)
+"""A line that names more people than one, and nothing else: "Contributors", "Related experts"."""
+_CARRIES_ON: Final = re.compile(r"by\s")
+_ENDS_A_SENTENCE: Final = re.compile(r"[.!?:;][”\"')\]]*\s*$")
+_WHO_DID: Final = re.compile(r",\s+who\s+\w+ed\b")
+_SPOKEN: Final = re.compile(r"\b(?:I|[Ww]e|[Yy]ou|me|us|[Yy]our|our|my|[Ll]et['’]s)\b|[?!]\W*$")
+"""Words of somebody talking, to somebody. "US" and "Our World" are names."""
+_WHO: Final = re.compile(r",?\s+(?:who|whose)\b")
+_ONCE: Final = re.compile(
+    r"\W*(?:(?:an?|the)\s+)?(?:former(?:ly)?|previously|once|retired|until)\b[^.;:!?]*,\s*$", re.IGNORECASE
+)
+"""What a bio may set before the name: "A former editor at Harbor News, Mara Quell is ..."."""
 _ONLY_THEY: Final = re.compile(r"(?:They|Their)\b")
 _SIGNED: Final = re.compile(
     rf"(?:^|\band\s+|;\s*)(?P<name>{_NAME}),\s+(?:[\w&’'.-]+\s+){{0,3}}?(?i:{ROLE})\b"
@@ -202,6 +249,20 @@ class AuthorNote:
 
 
 @dataclass(frozen=True, slots=True)
+class HiddenJob:
+    """What a page's JSON-LD gives as a person's job, which no reader sees."""
+
+    name: str
+    title: str
+    employers: tuple[str, ...]
+    description: str
+
+    @property
+    def said(self) -> str:
+        return "; ".join(dict.fromkeys(filter(None, (self.title, *self.employers, self.description))))
+
+
+@dataclass(frozen=True, slots=True)
 class SourcePage:
     """What a page's bytes hold that the notes and links are read from."""
 
@@ -215,6 +276,12 @@ class SourcePage:
     """The page's own `citation_fulltext_html_url`, when it states one."""
     own_lines: frozenset[str] | None = None
     """The blocks of the article's own column; None when the page does not tell them apart."""
+    headings: tuple[tuple[str, int], ...] = ()
+    """The text and rank of the blocks that are headings, 1 the highest."""
+    jobs: tuple[HiddenJob, ...] = ()
+    """The entries of :attr:`people`, each with the job apart from the description."""
+    canonical: str | None = None
+    """The address the page gives as its own."""
 
 
 # --------------------------------------------------------------------------------------------
@@ -247,7 +314,9 @@ def names_in_full(name: str, text: str) -> bool:
     return pattern is not None and re.search(pattern, _plain(text), re.IGNORECASE) is not None
 
 
-def _mentions(block: str, name: str, *, first_name_alone: bool = False) -> list[tuple[int, int]]:
+def _mentions(
+    block: str, name: str, *, first_name_alone: bool = False, surname_alone: bool = True
+) -> list[tuple[int, int]]:
     """Where `block` names the author: in full, or by a surname no other first name stands before."""
     words, text = [_plain(word) for word in name_words(name)], _plain(block)
     if not words or words[-1].casefold() not in text.casefold() and not first_name_alone:
@@ -255,7 +324,7 @@ def _mentions(block: str, name: str, *, first_name_alone: bool = False) -> list[
     full = _full_name(name)
     found = re.finditer(full, text, re.IGNORECASE) if full is not None else ()
     spans = [match.span() for match in islice(found, _MENTIONS_READ)]
-    for single in [words[-1], *([words[0]] if first_name_alone else [])]:
+    for single in [*words[-1:] * surname_alone, *words[:1] * first_name_alone]:
         if len(single) < 2:
             continue
         alone = re.finditer(rf"(?<![\w-]){re.escape(single)}(?!\w)", text)
@@ -288,36 +357,74 @@ def author_notes(
     `others` are the work's other authors, whose names end a passage. `closing` holds the source's last
     paragraphs, where a sole author may write "I am ...". On `their_own_page` a first name alone is theirs.
     """
-    rest = [
-        other
-        for other in others
-        if not same_person(other, name) and not folded(other).startswith(folded(name).strip())
-    ][:_OTHERS_READ]
+    rest = _others(name, others)
+    alone = their_own_page or not _share_a_surname(name, rest)
+    ranks = _ranks(page.headings)
     entries = [f"{stated}: {said}" for stated, said in page.people if said and same_person(stated, name)]
     subject: list[str] = []
     beside: list[str] = []
     their_bio = their_own_page
     for index, block in enumerate(page.blocks):
-        spans = _mentions(block, name, first_name_alone=their_bio)
+        spans = _mentions(block, name, first_name_alone=their_bio, surname_alone=alone)
         their_bio = their_own_page
         named = [found for other in rest for found in _mentions(block, other)] if spans else []
         for span in spans:
             if said := _sentences_about(page.blocks, index, span, name, named):
                 subject.append(said)
                 their_bio = True
-            elif said := _set_beside(page.blocks, index, span, rest, named):
+            elif said := _set_beside(page.blocks, index, span, rest, named, ranks):
                 beside.append(said)
     if not rest:
         subject += [text for text in closing if _FIRST_PERSON.match(text)]
     ordered = (*entries, *sorted(subject, key=lambda said: not states_role(said)), *beside)
-    texts = list(dict.fromkeys(_cut(_without_author_at(" ".join(text.split()))) for text in ordered))
+    texts = list(dict.fromkeys(map(_as_a_note, ordered)))
     texts = [text for text in texts if text][:_NOTES_KEPT]
-    hidden = {_cut(_without_author_at(" ".join(text.split()))) for text in entries}
+    hidden = set(map(_as_a_note, entries))
     return tuple(
         AuthorNote(name, text, states_role(text), _is_cut_off(page.blocks, text), text in hidden)
         for text in texts
         if not any(text != other and text in other for other in texts)
     )
+
+
+def _others(name: str, others: Iterable[str]) -> list[str]:
+    """The people of `others` who are not `name`."""
+    return [
+        other
+        for other in others
+        if not same_person(other, name) and not folded(other).startswith(folded(name).strip())
+    ][:_OTHERS_READ]
+
+
+def _share_a_surname(name: str, others: Iterable[str]) -> bool:
+    mine = [folded(word) for word in name_words(name)[-1:]]
+    return any([folded(word) for word in name_words(other)[-1:]] == mine for other in others)
+
+
+def _as_a_note(text: str) -> str:
+    return _cut(without_thanks(_without_author_at(" ".join(text.split()))))
+
+
+def shown_about(page: SourcePage, name: str, others: Iterable[str] = ()) -> str:
+    """What `page` shows its reader about `name`, a sentence a line, for telling when they held a role: each
+    sentence that opens with the name, or with what they once were, and the ones that go on about them. Never
+    a role to write: a note is."""
+    rest = _others(name, others)
+    alone = not _share_a_surname(name, rest)
+    kept: list[str] = []
+    for index, block in enumerate(page.blocks):
+        for span in _mentions(block, name, surname_alone=alone):
+            start = max(0, span[0] - _READ_AHEAD)
+            opening = sentences(f"{block[start : span[0]]}X")[-1].removesuffix("X")
+            if opening.strip() and not _ONCE.match(opening) and not _is_a_title(opening.strip()):
+                continue
+            sentence = opening + sentences(block[span[0] : span[0] + _READ_AHEAD])[0]
+            kept.append(sentence[: _turns_to_another(sentence, name)])
+            if goes_on := _sentences_about(page.blocks, index, span, name, ()):
+                kept.append(goes_on)
+        if len(kept) >= _NOTES_KEPT:
+            break
+    return "\n".join(dict.fromkeys(kept))
 
 
 def _is_cut_off(blocks: Sequence[str], note: str) -> bool:
@@ -393,7 +500,8 @@ def _turns_to_another(sentence: str, name: str) -> int | None:
     sentence, may be theirs: "reports **that** ...", "wrote to **Dana Pike**", "**Dana Pike**, chief economist
     at ...". None when it does not. An institution's name is not a person's."""
     places = [match.start("that") for match in _THAT.finditer(sentence)]
-    for pattern in (_SPOKEN_TO, _WITH_A_ROLE, _ROLE_THEN_NAME):
+    places += [match.end() for match in _A_FORMER_ONE.finditer(sentence)]
+    for pattern in (_SPOKEN_TO, _WITH_A_ROLE, _IN_A_WORK_ABOUT, _ROLE_THEN_NAME):
         places += [match.start() for match in pattern.finditer(sentence) if _is_another(match, name)]
     return min(places, default=None)
 
@@ -407,8 +515,10 @@ def _names_only_another(sentences: Sequence[str], name: str) -> bool:
 
 
 def _is_another(match: re.Match[str], name: str) -> bool:
-    """Whether the name in `match` is a person's, and not `name`'s."""
+    """Whether the name in `match` is a person's, and not `name`'s. "Harbor News, where ..." is a place."""
     before = match.groupdict().get("before", "").casefold()
+    if _WHERE.match(match.string, match.end("name")) is not None:
+        return False
     return (
         _NOT_A_PERSON_AFTER.fullmatch(before) is None
         and CREDENTIAL.search(match["name"]) is None
@@ -435,9 +545,12 @@ def _set_beside(
     span: tuple[int, int],
     others: Sequence[str],
     named: Sequence[tuple[int, int]],
+    ranks: Mapping[str, int],
 ) -> str | None:
     """What a byline, a list of authors or a heading sets beside the author's name."""
     block = blocks[index]
+    if _goes_on_with_by(blocks, index):
+        return None
     end = min((start for start, _ in named if start >= span[1]), default=len(block))
     before, written, after = block[: span[0]], block[span[0] : span[1]], block[span[1] : end]
     if labelled := _labelled(blocks, index, after, stopped=end < len(block), others=others):
@@ -449,8 +562,10 @@ def _set_beside(
     titled = 0 < len(lead) <= 60 and _is_a_title(lead)
     if lead and not titled:
         return None
-    stated = re.match(r"\s*[,/|(–—:-]\s*(?P<beside>\S.*)", after)
+    stated = re.match(r"\s*(?P<mark>[,/|(–—:-])\s*(?P<beside>\S.*)", after)
     beside = sentences(stated["beside"][:_READ_AHEAD])[0] if stated is not None else ""
+    if stated is not None and stated["mark"] == ":" and _is_what_they_say(blocks, written, beside):
+        return None
     beside = beside[: _turns_to_another(beside, written)]
     beside = re.sub(r"[\s,;&]*(?:\band)?[\s,;&]*$", "", beside)
     if beside:
@@ -458,12 +573,15 @@ def _set_beside(
         states = _ROLE_LINE.match(beside) is not None or (
             CREDENTIAL.search(beside) is not None and len(beside) <= 250
         )
-        if not states and not (short and (by or titled)):
+        if _is_a_label(beside, of_one=True) or not states and not (short and (by or titled)):
             beside = ""
     if not beside and not after.strip() and index + 1 < len(blocks):
         line = blocks[index + 1]
-        a_role = len(line) <= 160 and _ROLE_LINE.match(line) and _SAYS.search(line) is None
-        beside = line if a_role else ""
+        a_role = _ROLE_LINE.match(line) if len(line) <= 160 and _SAYS.search(line) is None else None
+        if a_role is not None and _MEETS.search(a_role[0]) is not None:
+            a_role = None
+        a_label = _is_a_label(line, of_one=not named) or _opens_a_section(blocks, index, others, ranks)
+        beside = line if a_role and not a_label else ""
     if not beside and not titled:
         return None
     above = blocks[index - 1] if index and not by else ""
@@ -471,6 +589,66 @@ def _set_beside(
         lead = f"{above} {lead}".strip()
     full = f"{lead} {written}".strip()
     return f"{full}, {beside}" if beside else full
+
+
+def _goes_on_with_by(blocks: Sequence[str], index: int) -> bool:
+    """Whether the line at `index` carries on the sentence of the line above, with "by" and somebody it
+    mentions: "Low water is a term coined in 1955 / by Mara Quell, a hydrologist, who ...". It runs on past
+    what they are, as no byline does, and the line above has a verb and no end."""
+    block = blocks[index]
+    if _CARRIES_ON.match(block) is None:
+        return False
+    if index and (_ENDS_A_SENTENCE.search(blocks[index - 1]) or _SAYS.search(blocks[index - 1]) is None):
+        return False
+    return _WHO_DID.search(sentences(block[:_READ_AHEAD])[0]) is not None
+
+
+def _is_what_they_say(blocks: Sequence[str], name: str, words: str) -> bool:
+    """Whether `words`, after a name and a colon, are what the person says, as an interview prints them, and
+    not who they are. Where the name opens several paragraphs so, only a line without a verb is a role."""
+    if _SPOKEN.search(words) is not None:
+        return True
+    if _SAYS.search(words) is None:
+        return False
+    if _ROLE_LINE.match(_WHO.split(words)[0]) is None:
+        return True
+    return len({block for block in blocks if block.startswith(f"{name}:")}) > 1
+
+
+def _is_a_label(line: str, *, of_one: bool) -> bool:
+    """Whether `line`, which holds a role, speaks about the page or of several people, and does not say what
+    the person beside it is. `of_one`: only one person stands beside it."""
+    if of_one and _MANY.fullmatch(line.strip()) is not None:
+        return True
+    role = _ROLE_WORD.search(line)
+    points = _POINTS_AT_THE_PAGE.search(line)
+    return role is not None and points is not None and points.start() < role.start()
+
+
+def _ranks(headings: Iterable[tuple[str, int]]) -> dict[str, int]:
+    """Each heading's rank, the lowest one it has."""
+    ranks: dict[str, int] = {}
+    for text, rank in headings:
+        ranks[text] = max(rank, ranks.get(text, 0))
+    return ranks
+
+
+def _opens_a_section(
+    blocks: Sequence[str], index: int, others: Sequence[str], ranks: Mapping[str, int]
+) -> bool:
+    """Whether the line under the name at `index` is the heading of what comes next: it ranks with the
+    heading the names stand under ("Authors / Mara Quell / Advisor / Ines Reed"), or over the name's own."""
+    rank = ranks.get(blocks[index + 1])
+    if rank is None:
+        return False
+    if (names_own := ranks.get(blocks[index])) is not None:
+        return rank < names_own
+    for block in reversed(blocks[:index]):
+        if (above := ranks.get(block)) is not None:
+            return rank <= above
+        if not any(_mentions(block, other) for other in others):
+            return False
+    return False
 
 
 def _is_a_title(lead: str) -> bool:
@@ -506,19 +684,6 @@ def _labelled(
         if kind != "role" and value and len(value) <= 160:
             kept.append(f"{label['label']}: {value}")
     return "; ".join(kept) or None
-
-
-def sentences(text: str) -> list[str]:
-    """`text` cut at each sentence end; an initial or a title's dot ("Dr.") ends none."""
-    parts: list[str] = []
-    start = 0
-    for end in _SENTENCE_END.finditer(text):
-        stop = end.start() + 1
-        if _NO_SENTENCE_END.search(text, max(start, stop - 40), stop) is None:
-            parts.append(text[start : end.end()].strip())
-            start = end.end()
-    parts.append(text[start:].strip())
-    return [part for part in parts if part] or [""]
 
 
 def _cut(text: str) -> str:
@@ -570,8 +735,9 @@ def bylined_names(
     title ("Mara Quell is legal director of ..."). A line of a menu, a footer or a comment is not the page's
     byline (`v1-e09-t71`)."""
     names: list[str] = []
-    for block in _masthead(page.blocks, title):
-        if page.own_lines is not None and block not in page.own_lines:
+    masthead = _masthead(page.blocks, title)
+    for index, block in enumerate(masthead):
+        if page.own_lines is not None and block not in page.own_lines or _goes_on_with_by(masthead, index):
             continue
         opening = block[:_LONGEST_SUBJECT]
         if (byline := _BYLINE.match(block)) is not None:
@@ -615,18 +781,16 @@ def read_page(raw: bytes, *, content_type: str | None, url: str) -> SourcePage |
     if facts is None:
         return None
     people: list[tuple[str, str]] = []
+    jobs: list[HiddenJob] = []
     links = [(text, address) for text, href in facts.links if (address := _address(url, href))]
     for node in json_ld_people(facts.json_ld):
         name = _said(node.get("name"))
         if not name:
             continue
-        stated = [
-            _said(node.get("jobTitle")),
-            *_named(node.get("worksFor")),
-            *_named(node.get("affiliation")),
-            _said(node.get("description")),
-        ]
-        people.append((name, "; ".join(dict.fromkeys(filter(None, stated)))))
+        employers = filter(None, (*_named(node.get("worksFor")), *_named(node.get("affiliation"))))
+        job = HiddenJob(name, _said(node.get("jobTitle")), tuple(employers), _said(node.get("description")))
+        jobs.append(job)
+        people.append((name, job.said))
         if address := _address(url, _said(node.get("url"))):
             links.append((name, address))
     full_text = next(iter(facts.meta.get("citation_fulltext_html_url", [])), "")
@@ -636,6 +800,9 @@ def read_page(raw: bytes, *, content_type: str | None, url: str) -> SourcePage |
         tuple(links),
         _address(url, full_text),
         own_lines=frozenset(line.as_printed for line in facts.own_lines),
+        headings=facts.headings,
+        jobs=tuple(dict.fromkeys(jobs)),
+        canonical=_address(url, facts.canonical or ""),
     )
 
 
@@ -668,11 +835,19 @@ def _address(base: str, href: str) -> str | None:
     return address
 
 
-def _is_the_page(address: str, url: str) -> bool:
+def _is_the_page(address: str, url: str, canonical: str | None) -> bool:
+    """Whether `address` leads back to the page read from `url`: the same address, or the one the page gives
+    as its own, whatever either of the two adds to it. A site may answer with "?error=..." added."""
+    return any(_is_one_page(address, own) for own in (url, canonical) if own is not None)
+
+
+def _is_one_page(first: str, second: str) -> bool:
     try:
-        return canonicalize_url(address) == canonicalize_url(url)
+        one, two = (urlsplit(canonicalize_url(address)) for address in (first, second))
     except InvalidUrlError:
-        return address == url
+        return first == second
+    asked, held = ({*parse_qsl(part.query, keep_blank_values=True)} for part in (one, two))
+    return (one.netloc, one.path) == (two.netloc, two.path) and (asked <= held or held <= asked)
 
 
 def author_link(page: SourcePage, name: str, url: str) -> str | None:
@@ -687,7 +862,7 @@ def author_link(page: SourcePage, name: str, url: str) -> str | None:
             and on_the_same_site(address, url)
             and urlsplit(address).path.strip("/")
             and "search" not in urlsplit(address).path.lower().split("/")
-            and not _is_the_page(address, url)
+            and not _is_the_page(address, url, page.canonical)
         ):
             return address
     return None
@@ -699,7 +874,7 @@ def full_text_link(page: SourcePage, url: str) -> str | None:
     paper = arxiv_link(url)
     if paper is None:
         address = page.full_text
-        return address if address is not None and not _is_the_page(address, url) else None
+        return None if address is None or _is_the_page(address, url, page.canonical) else address
     if not paper.is_abstract_page:
         return None
     for _, address in page.links:

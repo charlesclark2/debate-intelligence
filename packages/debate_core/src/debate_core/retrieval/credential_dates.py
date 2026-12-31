@@ -7,6 +7,10 @@ by rule, and are told here, with no model:
   the Harbor Institute" makes them a *former* one, whatever the page's hidden data says. A role no sentence
   dates, such as the title under a name, is left as it is. Where a page has both and they cannot be told
   apart, there is no credential;
+* **whether a job in the page's hidden data is one the bio on the page calls former**
+  (:func:`without_former_jobs`, `v1-e09-t101`): the bio its reader sees wins, and the hidden job is no
+  credential. Only when it is plainly the same author and the same job: a former job elsewhere, or another
+  one there ("former assistant editor", beside a hidden "Managing editor"), says nothing about it;
 * **which year a bio is as of** (:func:`year_of_the_bio`): the year the page prints for the bio itself ("bio
   updated May 2021"), or the latest year the bio names after the article's own, because it was written then
   or later.
@@ -18,17 +22,26 @@ from __future__ import annotations
 
 import re
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import Enum, auto
 from typing import Final
 
-from debate_core.retrieval.author_notes import SourcePage, sentences, states_role, unstated_words
+from debate_core.retrieval.author_notes import (
+    HiddenJob,
+    SourcePage,
+    sentences,
+    shown_about,
+    states_role,
+    unstated_words,
+)
 from debate_core.retrieval.person_names import ROLE, same_person
 
 __all__ = [
     "Said",
+    "names_a_former_job",
     "names_only_past_roles",
     "roles_as_the_page_dates_them",
+    "without_former_jobs",
     "year_of_the_bio",
 ]
 
@@ -103,6 +116,8 @@ class _Named:
     sentence: str
     tense: _Tense
     after: str
+    before: str = ""
+    """The words between what dates the role and the role: "assistant", in "a former assistant editor"."""
 
 
 def roles_as_the_page_dates_them(
@@ -217,10 +232,100 @@ def _named(sentence: str, role: str) -> list[_Named]:
         elif marker["present"] or (
             marker["perfect"] and _HAS.search(sentence, 0, marker.start()) is not None
         ):
-            found.append(_Named(sentence, _Tense.PRESENT, after))
+            found.append(_Named(sentence, _Tense.PRESENT, after, sentence[marker.end() : place.start()]))
         elif marker["past"]:
-            found.append(_Named(sentence, _Tense.PAST, after))
+            found.append(_Named(sentence, _Tense.PAST, after, sentence[marker.end() : place.start()]))
     return found
+
+
+# --------------------------------------------------------------------------------------------
+# A job in the hidden data that the bio calls former
+# --------------------------------------------------------------------------------------------
+
+_APART: Final = re.compile(r",|\band\b", re.IGNORECASE)
+
+
+def without_former_jobs(
+    page: SourcePage, name: str, others: Sequence[str], *, here: str | None = None
+) -> SourcePage:
+    """`page` without each job its hidden data gives `name` as present, and the bio it shows calls former.
+    `here` is the publication, where a job is that names no employer. The rest of the entry stays."""
+    theirs = [job for job in page.jobs if same_person(job.name, name) and states_role(job.said)]
+    if not theirs:
+        return page
+    shown = shown_about(page, name, others)
+    people = dict.fromkeys(page.people)
+    for job in theirs:
+        said = [one for one in sentences(job.description) if not _gives_a_former_job(one, shown, here)]
+        if not _has_a_former_title(job, shown, here):
+            said = [replace(job, description=" ".join(said)).said]
+        people = dict.fromkeys(
+            (job.name, " ".join(said)) if entry == (job.name, job.said) else entry for entry in people
+        )
+    return page if tuple(people) == page.people else replace(page, people=tuple(people))
+
+
+def names_a_former_job(
+    credentials: str, page: SourcePage, name: str, others: Sequence[str], *, here: str | None = None
+) -> bool:
+    """Whether the job `credentials` takes from the hidden data of `page` is itself one the bio it shows calls
+    former. Another job there may be: "a former editor at Tide News", beside "Director, Harbor Institute"."""
+    theirs = [
+        job
+        for job in page.jobs
+        if same_person(job.name, name) and job.title and not unstated_words(job.title, credentials)
+    ]
+    placed = [job for job in theirs if any(place and place in credentials for place in job.employers)]
+    shown = shown_about(page, name, others) if theirs else ""
+    return bool(theirs) and all(_has_a_former_title(job, shown, here) for job in placed or theirs)
+
+
+def _has_a_former_title(job: HiddenJob, shown: str, here: str | None) -> bool:
+    """Whether the bio calls every role of the job's title former: not "Director and editor", for "a former
+    editor"."""
+    told = f"{shown}\n{job.description}"
+    return all(_is_former(role, job.employers, told, here) for _, role in _role_pieces(job.title))
+
+
+def _gives_a_former_job(sentence: str, shown: str, here: str | None) -> bool:
+    """Whether a `sentence` of the hidden data gives a job as present that the page's `shown` text calls
+    former."""
+    return any(
+        found.tense is _Tense.PRESENT
+        and _is_former(f"{_APART.split(found.before)[-1]} {role}", (found.after,), shown, here)
+        for role in _roles(sentence)
+        for found in _named(sentence, role)
+    )
+
+
+def _is_former(title: str, employers: Sequence[str], told: str, here: str | None) -> bool:
+    """Whether a sentence of `told` gives the job `title`, held at one of `employers`, as past, and none as
+    present. It is that job when it is held there, or at no place the sentence names, and is called nothing
+    the title does not say: "a former editor at Harbor News", for its "Tides editor"."""
+    held_at = [place for place in employers if place] or [place for place in (here,) if place]
+    is_past = False
+    for sentence in (one for line in told.split("\n") for one in sentences(line)):
+        for found in (found for role in _roles(title) for found in _named(sentence, role)):
+            if found.tense is _Tense.UNDATED or unstated_words(_APART.split(found.before)[-1], title):
+                continue
+            if held_at and any(map(str.isalpha, found.after)):
+                if not any(_is_one_place(found.after, place) for place in held_at):
+                    continue
+            elif unstated_words(title, sentence):
+                continue
+            if found.tense is _Tense.PRESENT:
+                return False
+            is_past = True
+    return is_past
+
+
+def _roles(text: str) -> set[str]:
+    return {role[0].casefold().removesuffix("s") for role in _ANY_ROLE.finditer(text)}
+
+
+def _is_one_place(first: str, second: str) -> bool:
+    """Whether one of two places is named wholly within the other: "Harbor News" and "Harbor News in Ohio"."""
+    return not unstated_words(first, second) or not unstated_words(second, first)
 
 
 # --------------------------------------------------------------------------------------------

@@ -68,7 +68,8 @@ def gaps_of(citation: Citation) -> tuple[str, ...]:
 
 
 def without_gaps(citation: Citation, gaps: Sequence[str]) -> Citation:
-    """`citation` with nothing left of the fields `gaps` names. An author's credentials go with the author."""
+    """`citation` with nothing left of the fields `gaps` names. An author's credentials go with the
+    author, and so does the note of what year they are as of, which names the author (`v1-e09-t52`)."""
     if not gaps:
         return citation
     changes: dict[str, object] = {name: type(getattr(citation, name))() for name in gaps if name in GAP_MARKS}
@@ -76,6 +77,7 @@ def without_gaps(citation: Citation, gaps: Sequence[str]) -> Citation:
         raise ValueError("only an author, a title, a publication or a date can be a gap in a cite")
     if "authors" in changes:
         changes["author_credentials"] = type(citation.author_credentials)()
+        changes["credentials_dated"] = ()
         changes["authors_are_organizations"] = False
     if "published_at" in changes:
         changes["published_at_precision"] = DatePrecision.DAY

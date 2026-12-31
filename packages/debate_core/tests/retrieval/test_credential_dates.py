@@ -7,9 +7,10 @@ from __future__ import annotations
 
 import pytest
 
-from debate_core.retrieval.author_notes import SourcePage
+from debate_core.retrieval.author_notes import HiddenJob, SourcePage
 from debate_core.retrieval.credential_dates import (
     Said,
+    names_a_former_job,
     names_only_past_roles,
     roles_as_the_page_dates_them,
     year_of_the_bio,
@@ -117,6 +118,7 @@ BIO = "Mara Quell is a senior fellow at the Harbor Institute."
         ),
         pytest.param((f"{BIO} Their book Silt came out in 2015.",), None, id="a year before the article's"),
         pytest.param((f"{BIO} They hold a grant until 2031, won in 2020.",), 2020, id="after the fetch"),
+        pytest.param((BIO, "Bio updated May 2031"), None, id="a date printed for the bio, after the fetch"),
         pytest.param((f"{BIO} Their book Low Water is forthcoming in 2022.",), None, id="a book to come"),
         pytest.param((BIO, "Page updated May 2021"), None, id="a date printed for the page"),
         pytest.param((BIO, "Silt rose in 2022, the port says."), None, id="a year in the article"),
@@ -127,3 +129,19 @@ def test_a_bio_is_as_of_the_date_it_prints_or_the_latest_year_it_names_after_the
 ) -> None:
     found = year_of_the_bio(SourcePage(blocks), "Mara Quell", (BIO,), published=2018, fetched=2026)
     assert found == year
+
+
+def test_a_former_job_is_told_from_the_same_persons_others_in_the_hidden_data() -> None:
+    mara = "Mara Quell"
+    jobs = (
+        HiddenJob(mara, "Researcher", ("Harbor Institute",), ""),
+        HiddenJob(mara, "Researcher", ("Port College",), ""),
+        HiddenJob(mara, "Editor", ("Tide News",), ""),
+    )
+    page = SourcePage((WAS,), jobs=jobs)
+
+    assert names_a_former_job("Researcher, Harbor Institute", page, mara, ())
+    assert not names_a_former_job("Researcher, Port College", page, mara, ())
+    assert not names_a_former_job("Editor, Tide News", page, mara, ())
+    unplaced = SourcePage((WAS,), jobs=(HiddenJob(mara, "Researcher", (), ""), jobs[2]))
+    assert names_a_former_job("Researcher", unplaced, mara, ())

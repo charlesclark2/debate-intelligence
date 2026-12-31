@@ -36,6 +36,12 @@ spec:
     **Beside v1-e09-t79.** That task follows a PDF the journal's own page declares. This one
     follows an address the search already has, on any allowed site. Whichever is second uses the
     first one's shared place, and an article is never fetched twice by the two.
+    (PM ruling, 2026-12-31.) **CANCELLED: its free check came back under the bar set before it
+    ran.** The check read 3 of the 19 copies that saved finds name. That needed 17 of the 50
+    copies OpenAlex and Crossref name, and it read 11. The free copies mostly sit behind the
+    same blocks and robots rules as the pages. Nothing was built. The report has the figures and
+    the check's limits. v1-e43-t14 keeps the rule for a draft that a person pastes, and
+    v1-e09-t79 is a different question and stays held.
   priority: 2
   constraints:
     packages:
@@ -85,7 +91,7 @@ spec:
         The report says how many finds on the test set reach a full article with and without it,
         and how many of the added cards are verified (operator).
 status:
-  phase: InProgress
+  phase: Cancelled
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

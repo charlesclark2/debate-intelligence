@@ -412,5 +412,25 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e43-t14-a-pasted-link-to-a-draft-is-cited-as-a-draft
+    - id: t15
+      kind: Task
+      name: 'Two out-of-date sentences and two missing tests of the search''s second try are put right'
+      description: >-
+        Two sentences in debate_core.domain say what the search does today, and two rules of the
+        second try are held by tests.
+      inputs:
+        specRef: plan_specs/v1/e43-finds-measured-from-sentence-to-card/t15-what-the-second-try-left-is-put-right.yaml
+        goalRef: v1-e43-t15-what-the-second-try-left-is-put-right
+      dependsOn:
+      - t12
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e43-t15-what-the-second-try-left-is-put-right reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e43-t15-what-the-second-try-left-is-put-right
 status:
   phase: Pending

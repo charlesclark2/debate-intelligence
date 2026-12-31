@@ -1,0 +1,103 @@
+# TASK v1-e42-t43-the-spending-page-marks-a-stopped-debater - The spending page marks a debater whom a coach has stopped
+# Epic: E42 — Students Cut a Card on the Tub | Release: v1.9 (Students cut a card on the tub) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e42-t43-the-spending-page-marks-a-stopped-debater
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.9
+    debate/epic: v1-e42-student-web-card-cutting
+  annotations:
+    debate/title: "The spending page marks a debater whom a coach has stopped"
+spec:
+  # Filed by the PM, 2026-12-31, from the review of v1-e42-t38.
+  description: >-
+    **Why.** *Cuts left today* shows a number also for a debater whom a coach has stopped.
+    v1-e42-t38 says on the page when cutting is off for everyone. This does the same for one
+    debater's stop.
+    **What is built.** A mark on that debater's row of the Spending and cards page. The page's
+    store can already ask for a stop (`stopped_since`), so it takes one read for each row, seven
+    at the most today. The session proposes the words, and the coach approves them before the
+    merge.
+    **The stop alone, never the cutting grant.** The grant lives in Cognito. Reading it would
+    give the function that faces the internet a permission on the user pool, for something `tub
+    users list` already shows. The accounts guide goes on saying to look there.
+    **A stop that can't be read** shows no mark, and the page opens with its figures as today.
+    The accounts guide's text under *Cuts left today* is corrected in the same change.
+    **When.** After v1-e42-t38. The tub alone is deployed. No student's access waits for it. It
+    never runs beside another task that changes the coach's pages: v1-e42-t21, t32, t35 or t42.
+  priority: 3
+  constraints:
+    packages:
+      - debate_core.application
+      - packages/debate_core/tests
+      - debate_api
+      - packages/debate_api/tests
+      - docs/guides
+    forbidden:
+      - "A new permission, a Terraform change or a read of the user pool"
+      - "A figure of the page changed"
+      - "A stop set or lifted from this page"
+      - "A live model call or a live request by a session or a test"
+  context:
+    - kind: TaskRef
+      name: v1-e42-t38-the-spending-page-says-when-cutting-is-off
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e42-t24-the-coach-stops-one-student-at-once
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        A debater whom a coach has stopped has the approved mark on their row, a debater given
+        cutting back has none, and the coaches' row never has one, by tests shown failing first.
+    - id: ac2
+      description: >-
+        With a stop that can't be read, the page opens with its figures and without that mark,
+        by test.
+    - id: ac3
+      description: >-
+        The figures, the audit record and who may open the page are unchanged, and the page
+        makes at most one more read for each row, by tests.
+    - id: ac4
+      description: >-
+        The coach has approved the words before the merge.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e42-t43-the-spending-page-marks-a-stopped-debater-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.9
+    debate/epic: v1-e42-student-web-card-cutting
+spec:
+  description: >-
+    A coach reading Cuts left today can see which debaters a coach has stopped, so the number
+    isn't read as cuts they can start.
+  goalRef:
+    name: v1-e42-t43-the-spending-page-marks-a-stopped-debater
+  graph:
+    nodes:
+      - id: a-stopped-debater-is-marked
+        kind: Task
+        name: Stopped debaters are marked
+        description: >-
+          A coach reading Cuts left today can see which debaters a coach has stopped, so the
+          number isn't read as cuts they can start.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Stopped debaters are marked checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, packages/debate_api/tests, -k, spending]
+status:
+  phase: Pending

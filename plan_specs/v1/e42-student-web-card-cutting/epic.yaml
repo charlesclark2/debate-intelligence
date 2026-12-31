@@ -1210,5 +1210,26 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e42-t42-the-copy-box-stands-above-the-card
+    - id: t43
+      kind: Task
+      name: 'The spending page marks a debater whom a coach has stopped'
+      description: >-
+        A coach reading Cuts left today can see which debaters a coach has stopped, so the
+        number isn't read as cuts they can start.
+      inputs:
+        specRef: plan_specs/v1/e42-student-web-card-cutting/t43-the-spending-page-marks-a-stopped-debater.yaml
+        goalRef: v1-e42-t43-the-spending-page-marks-a-stopped-debater
+      dependsOn:
+      - t38
+      - t24
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e42-t43-the-spending-page-marks-a-stopped-debater reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e42-t43-the-spending-page-marks-a-stopped-debater
 status:
   phase: Pending

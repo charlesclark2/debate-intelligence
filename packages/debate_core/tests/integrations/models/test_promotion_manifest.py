@@ -24,6 +24,7 @@ from debate_core.application.card_selection import (
     CARD_SELECT_TYPED_VERSION,
     CARD_SELECT_VERSION,
 )
+from debate_core.application.cite_choice import CITE_CHOOSE_PROMPT_ID, PROMOTED_CITE_CHOOSE_VERSION
 from debate_core.application.claim_reading import CLAIM_PROMPT_ID, CLAIM_PROMPT_VERSION
 from debate_core.application.landscape_block_stage import CLASSIFY_BLOCK_PROMPT_ID, CLASSIFY_BLOCK_VERSION
 from debate_core.application.landscape_model_stage import (
@@ -589,6 +590,11 @@ def test_every_call_site_sends_the_version_the_manifest_promotes(
 def test_the_typed_card_select_constant_is_the_manifest_s_typed_pin(committed: PromotionManifest) -> None:
     """None on both sides until a typed version is promoted (v1-e09-t34)."""
     assert committed.typed_version_of(CARD_SELECT_PROMPT_ID) == CARD_SELECT_TYPED_VERSION
+
+
+def test_the_promoted_cite_choose_constant_is_the_manifest_s_pin(committed: PromotionManifest) -> None:
+    """None on both sides until a version is promoted (v1-e42-t10)."""
+    assert committed.version_of(CITE_CHOOSE_PROMPT_ID) == PROMOTED_CITE_CHOOSE_VERSION
 
 
 def test_every_prompt_the_manifest_pins_has_a_call_site_constant_tied_to_it(

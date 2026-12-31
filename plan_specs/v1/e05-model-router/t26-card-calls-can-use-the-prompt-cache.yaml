@@ -136,7 +136,7 @@ spec:
         report gives tokens written and read, the cost each way against the provider's own
         usage page, and whether the saving matched the proposal.
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

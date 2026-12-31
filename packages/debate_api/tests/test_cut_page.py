@@ -14,6 +14,7 @@ from typing import Any, Final
 
 import pytest
 
+from debate_core.application import cite_choice
 from debate_core.application.cut_jobs import page_words
 from debate_core.application.cut_jobs.choices import CutChoices, what_a_card_type_shows
 from debate_core.application.cut_jobs.finished_card import FinishedCard
@@ -21,6 +22,7 @@ from debate_core.application.cut_jobs.model_company import ModelCompany
 from debate_core.application.cut_jobs.record import CutCost, CutFailure, CutStage, failure_message
 from debate_core.application.cut_jobs.spending import WEB_CUT_CAPS
 from debate_core.domain import Card, CitationField, CitationFieldSource, VerificationStatus
+from debate_core.domain.citation import DatedCredential
 from debate_core.evidence.card_types import CardType
 from debate_core.evidence.manifest import SnapshotReference
 from debate_core.retrieval.passage_check import MissingCount, PassageCounts, TextKind, Uncheckable
@@ -104,12 +106,27 @@ def test_the_cut_page_takes_a_sentence_a_link_and_a_topic_and_its_form_starts_a_
     assert cutting.submit(session, token=token[1]).status_code == 202
 
 
-def test_the_cut_page_says_what_the_ai_does_and_what_not_to_type(cutting: OpenCutting) -> None:
+@pytest.mark.parametrize(
+    ("promoted", "does"),
+    [
+        (None, "An AI model chooses the passage and writes the tag."),
+        (
+            "1.1.0",
+            "An AI model chooses the passage, writes the tag, and looks in the article for the author's "
+            "credentials.",
+        ),
+    ],
+)
+def test_the_cut_page_says_what_the_ai_does_and_what_not_to_type(
+    cutting: OpenCutting, monkeypatch: pytest.MonkeyPatch, promoted: str | None, does: str
+) -> None:
+    """The second is the coach's of 2026-12-31, and is said only once the worker does it (`v1-e42-t10`)."""
+    monkeypatch.setattr(cite_choice, "PROMOTED_CITE_CHOOSE_VERSION", promoted)
     cutting.student("debater.one")
 
     said = words(markup(cutting, "/cut"))
 
-    assert "An AI model chooses the passage and writes the tag." in said
+    assert f"or uses the one you link. {does} The card's words are then checked" in said
     assert "Check the card and its cite yourself before you use them." in said
     assert "Don't type anyone's name, and don't paste another team's card." in said
     assert "If a card looks wrong, tell your coach." in said
@@ -445,21 +462,42 @@ def test_a_finished_jobs_cut_page_shows_the_card_and_the_article_it_came_from(cu
     assert f'data-tub-copy="{path}/copy"' in page and f'href="{path}/card.docx"' in page
 
 
-def test_a_cut_page_names_the_parts_of_the_cite_to_check_and_the_copy_does_not(cutting: OpenCutting) -> None:
+@pytest.mark.parametrize(
+    ("source", "said"),
+    [
+        (
+            CitationFieldSource.MODEL,
+            "Check the author's credentials in the article. An AI model wrote them, and this site could not "
+            "confirm them.",
+        ),
+        (
+            CitationFieldSource.HEURISTIC,
+            "Check the author's credentials. This site could not confirm them.",
+        ),
+    ],
+    ids=["a-model", "no-model"],
+)
+def test_a_cut_page_names_the_parts_of_the_cite_to_check_and_the_copy_does_not(
+    cutting: OpenCutting, source: CitationFieldSource, said: str
+) -> None:
+    """The credentials have a year in the cite, as the worker's have (`v1-e42-t10`)."""
     read_on = CitationField[datetime](value=FAKE_EPOCH, source=CitationFieldSource.RETRIEVAL, verified=True)
     confirmed = build_citation(verified=True).evolve(accessed_at=read_on)
-    written = CitationField[str](
-        value="Professor of stone", source=CitationFieldSource.MODEL, raw="quals from the page's bio"
+    written = CitationField[str](value="Professor of stone", source=source, raw="quals from the page's bio")
+    dated = DatedCredential(credentials="Professor of stone", bio_year=2018)
+    path = finished(
+        cutting,
+        verified(citation=confirmed.evolve(author_credentials=written, credentials_dated=(dated,))),
     )
-    path = finished(cutting, verified(citation=confirmed.evolve(author_credentials=written)))
 
     page = markup(cutting, path)
 
-    said = "Check the author's credentials. This site could not confirm them."
     assert said in words(page)
+    assert page.count("Check the author") == 1
     assert page.index("card-cite-line") < page.index("data-tub-cite-check") < page.index("data-tub-copy=")
     copied = cutting.world.browser.get(path + "/copy").text
-    assert "Professor of stone" in copied and "confirm" not in copied and "Check the" not in copied
+    assert "Professor of stone (as of 2018)" in copied and "Professor of stone (as of 2018)" in words(page)
+    assert not [word for word in ("confirm", "Check the", "AI model", "unverified") if word in copied]
     whole = markup(cutting, finished(OpenCutting(cutting.world), verified(citation=confirmed)))
     assert "data-tub-cite-check" not in whole and "could not confirm" not in whole
 

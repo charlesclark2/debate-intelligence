@@ -13,7 +13,7 @@ from __future__ import annotations
 import asyncio
 import json
 import time
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -27,9 +27,11 @@ from tests.fixtures.card.every_page_router import EVERY_PAGE_MARKUP, EVERY_PAGE_
 from tests.fixtures.citation.citation_world import JOURNAL_DOI, CrossrefAnswers
 from tests.fixtures.http.cassettes import ReplayTransport, cassette_names, load_cassette
 
+from debate_core.application.cite_choice import CITE_CHOOSE_PROMPT_ID
 from debate_core.application.claim_reading import CLAIM_PROMPT_ID
 from debate_core.application.cut_jobs.record import CutJob
 from debate_core.application.ports.model_router import ModelRouter
+from debate_core.application.structured_output import repaired_prompt_id
 from debate_core.domain.model_contracts import (
     EmbeddingResponse,
     ModelParams,
@@ -150,8 +152,14 @@ class BedrockStandIn:
     """What `card.markup` is answered with, in place of the first four words."""
     marked_again: dict[str, Any] | None = None
     """What `card.mark_again` is answered with. It has no answer of its own."""
+    cite: Callable[[ModelPrompt], dict[str, Any]] | Exception | None = None
+    """What answers `cite.choose` and its repair, from `cite.choose`'s prompt as it was sent, or what each of
+    the two raises. None is an answer that chooses nothing."""
     input_tokens: int = 1000
     output_tokens: int = 100
+    billed: dict[str, tuple[int, int]] = field(default_factory=dict[str, tuple[int, int]])
+    """The tokens in and out of one prompt's calls, where they are not the two above. A repair's are those of
+    the prompt it repairs."""
     profiles: list[str | None] = field(default_factory=list[str | None])
     """The AWS profile each router was asked to sign with."""
 
@@ -169,6 +177,7 @@ class _StandInRouter:
         self._policy = policy
         self._cards = EveryPageRouter()
         self._scripted = ScriptedModelRouter()
+        self._cite_prompt: ModelPrompt | None = None
 
     async def generate_structured[OutputT: BaseModel](
         self,
@@ -188,23 +197,33 @@ class _StandInRouter:
         )
         if self._stand_in.raises is not None:
             raise self._stand_in.raises
+        asked = repaired_prompt_id(prompt) or prompt.prompt_id
         scripted = {
+            CITE_CHOOSE_PROMPT_ID: self._cite(prompt) if asked == CITE_CHOOSE_PROMPT_ID else None,
             CLAIM_PROMPT_ID: READING,
             CARD_SELECT_PROMPT_ID: self._stand_in.selection,
             CARD_MARKUP_PROMPT_ID: self._stand_in.markup,
             CARD_MARK_AGAIN_PROMPT_ID: self._stand_in.marked_again,
-        }.get(prompt.prompt_id)
+        }.get(asked if asked == CITE_CHOOSE_PROMPT_ID else prompt.prompt_id)
         if scripted is None:
             answered = await self._cards.generate_structured(task_class, prompt, schema, params)
         else:
             self._scripted.enqueue(scripted)
             answered = await self._scripted.generate_structured(task_class, prompt, schema, params)
-        usage = ModelUsage(
-            input_tokens=self._stand_in.input_tokens,
-            output_tokens=self._stand_in.output_tokens,
-            latency_ms=1.0,
+        tokens_in, tokens_out = self._stand_in.billed.get(
+            asked, (self._stand_in.input_tokens, self._stand_in.output_tokens)
         )
+        usage = ModelUsage(input_tokens=tokens_in, output_tokens=tokens_out, latency_ms=1.0)
         return answered.model_copy(update={"route": route, "usage": usage})
+
+    def _cite(self, prompt: ModelPrompt) -> dict[str, Any]:
+        if prompt.prompt_id == CITE_CHOOSE_PROMPT_ID:
+            self._cite_prompt = prompt
+        answer = self._stand_in.cite
+        if isinstance(answer, Exception):
+            raise answer
+        assert self._cite_prompt is not None
+        return {} if answer is None else answer(self._cite_prompt)
 
     async def embed(self, texts: Sequence[str]) -> EmbeddingResponse:
         raise AssertionError("a web cut embeds nothing")

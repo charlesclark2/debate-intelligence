@@ -491,13 +491,21 @@ BEDROCK_READING: Final = (
         ),
         (CARD_ROUTES + SELECT_ROUTE.replace("card.select", "search.claim"), None, "search.claim"),
         (CARD_ROUTES + SELECT_ROUTE.replace("card.select", "model.repair"), None, "model.repair"),
+        (CARD_ROUTES + SELECT_ROUTE.replace("card.select", "cite.choose"), None, "cite.choose"),
         (
             CARD_ROUTES.replace("anthropic_api", "claude_platform_aws\n    region: us-east-1", 1),
             None,
             "card.select",
         ),
     ],
-    ids=["a-whole-class", "a-class-on-aws", "another-prompt", "every-repair", "claude-platform-on-aws"],
+    ids=[
+        "a-whole-class",
+        "a-class-on-aws",
+        "another-prompt",
+        "every-repair",
+        "the-cite",
+        "claude-platform-on-aws",
+    ],
 )
 def test_a_cut_job_worker_does_not_start_on_a_route_it_may_not_have(
     cut_world: CutWorkerWorld, tmp_path: Path, routes: str, replaced: tuple[str, str] | None, named: str

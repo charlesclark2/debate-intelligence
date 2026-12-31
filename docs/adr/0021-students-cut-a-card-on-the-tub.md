@@ -210,7 +210,8 @@ one is refused as too long.
 *Amended 2026-12-28 (`v1-e42-t25`, the PM's ruling of that day).* **The guard's input bound is measured for four calls:**
 `card.select` 1.1.0, `card.markup` 2.0.0 and one repair of each, on Sonnet 4.6. It is 6,000 tokens for the prompt's wording, plus 0.35
 tokens a byte for a selection or 0.65 for a markup, where the text is ordinary English. All other text, and every other
-prompt, version and model, keeps one token a byte. The first call can now take about 463 KB from a link and 417 KB from a sentence, and
+prompt, version and model, keeps one token a byte, and `cite.choose` and its repair have the same 6,000 tokens on top of that
+*(corrected 2026-12-31, `v1-e42-t10`: this left out `cite.choose`, whose bound has counted its wording since that task)*. The first call can now take about 463 KB from a link and 417 KB from a sentence, and
 a selection with its repair about 243 KB and 217 KB. The $0.75 and the 16,384 tokens of answer are unchanged. On 1,068 saved calls the
 real count was at most 67% of the bound.
 
@@ -585,6 +586,18 @@ fail.
    underlining's second question, which the PM ruled in on 2026-12-26. The key's home is Parameter Store, stored by the coach
    ([the runbook](../runbooks/cut-worker.md#the-anthropic-key-v1-e42-t14)). Only a job with such a route reads it. A call that
    fails there ends the job, and is never sent to another provider or model.
+9. **Added 2026-12-31 (`v1-e42-t10`, the PM's rulings of 2026-12-30 and 2026-12-31): a model may write a web card's
+   credentials.** When the article's own data gives a confirmed author none, the worker asks `cite.choose` for them, once a
+   version is pinned under `high_volume` in `config/promoted.yaml`. While none is pinned it asks nothing.
+   - **The credentials alone.** The answer's author and date are never used, so a finished card gets no new gap. Only words
+     the article says about that author are kept, and they are never verified. The card's page says that an AI model wrote
+     them. The copy and the file have them with no mark.
+   - **The article alone.** No page that the article links to is asked for, the author's own among them. That needs a sentence
+     in the data-use policy first, which the coach approves. An arXiv paper's abstract page is read as point 9 of (1) says.
+   - **Amazon alone.** The call and its repair go to Haiku 4.5 on Bedrock. The worker refuses to start on a file that routes
+     either to another provider, and a test refuses another model.
+   - **No failure costs a card.** Whatever fails, the card keeps the cite the article gives, and the job ends as it would
+     have. The call is inside the job's $0.75, and one that might not fit is not sent.
 
 ### (8) The way in: a link on wfbdebate.com to tub.wfbdebate.com
 

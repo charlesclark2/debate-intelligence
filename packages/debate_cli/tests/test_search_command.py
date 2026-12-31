@@ -2463,7 +2463,7 @@ def test_auto_cut_s_report_and_json_are_unchanged_by_the_card_type(
     monkeypatch.setenv("DEBATE_MODELS__CARD_SELECT_TYPED_VERSION", "1.4.0")
     cutting.card_router = EveryPageRouter()
     typed = envelope(auto_cut(tmp_path / "typed" / "bundle.docx", json_output=True))["data"]["auto_cut"]
-    per_run = {"bundle", "manifest", "report", "search_id", "entries"}
+    per_run = {"bundle", "manifest", "report", "search_id", "entries", "stages"}
 
     assert (
         set(typed)
@@ -2487,6 +2487,7 @@ def test_auto_cut_s_report_and_json_are_unchanged_by_the_card_type(
             "report",
             "search_id",
             "search_status",
+            "stages",
             "stop_reason",
             "unverified",
             "verified",
@@ -2635,14 +2636,15 @@ def test_auto_cut_report_of_an_older_build_reads_as_one_with_no_warnings_and_no_
     cutting: Seams, tmp_path: Path
 ) -> None:
     """The fixture is the same run's report by the build before v1-e09-t57. A card with nothing to check
-    is still written exactly so, but for the counts v1-e43-t13 added, so whatever reads a new report reads
-    an old one."""
+    is still written exactly so, but for the counts v1-e43-t13 and v1-e43-t02 added, so whatever reads a new
+    report reads an old one."""
     older = json.loads((FIXTURES / "auto_cut_report_before_the_card_warnings.json").read_text("utf-8"))
 
     assert auto_cut(tmp_path / "bundle.docx", wanted=1).exit_code == ExitCode.OK
 
     newer = report_json(tmp_path)
     assert newer.pop("articles")["most_read"] == 20
+    assert newer.pop("stages")["command"] == "search --auto-cut"
     for report in (older, newer):
         for key in ("search_id", "bundle", "manifest", "report"):
             report[key] = None

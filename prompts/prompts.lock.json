@@ -172,6 +172,13 @@
         "task_class": "high_volume"
       }
     },
+    "landscape.position_summary": {
+      "1.0.0": {
+        "body_sha256": "fbb2e65c3e0f61547edbf89e367bffc9d08cbbc6c86fe416f85339725f75ce06",
+        "output_schema": "debate_core.domain.landscape_summaries.PositionSummaryAnswer",
+        "task_class": "complex_reasoning"
+      }
+    },
     "model.repair": {
       "1.0.0": {
         "body_sha256": "62f84d9990009db70021ed0f1b6d6edebd9d6e64157afbea382e63e684654f10",

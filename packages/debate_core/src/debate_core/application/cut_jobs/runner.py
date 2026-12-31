@@ -46,6 +46,10 @@ on the finished card. Whether the model was asked to choose again (`v1-e09-t58`)
 **The search's calls** (`v1-e43-t12`). The log has one line for each search, with how many calls each source
 answered, refused or never got, and nothing of the sentence, a query or an address.
 
+**The line of counts** (`v1-e43-t02`). As a job ends, the log has one line of what became of its articles,
+with the seconds and the dollars of each part (:mod:`~debate_core.application.find_stages`). Nothing of it is
+in the record or in the card's files, so no tub reads it.
+
 **Two distant parts** (`v1-e42-t22`). It keeps whether the card joins two distant parts of the article, as the
 card service measured it. The card and its Word file are made and kept all the same: who may take them away is
 :func:`~debate_core.application.cut_jobs.record.kept_back`'s to say.
@@ -59,7 +63,7 @@ import traceback
 import uuid
 from collections.abc import Callable, Sequence
 from contextlib import AbstractAsyncContextManager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import PurePath
 from typing import Final, Protocol, cast
@@ -100,6 +104,17 @@ from debate_core.application.errors import DomainError, StoreError, error_code_o
 from debate_core.application.export_service import ExportService
 from debate_core.application.federated_search import SearchTopics
 from debate_core.application.federated_search_types import SearchOutcome, SearchRequest
+from debate_core.application.find_meter import FindMeter, MeasuredModel, Work, measuring, working_on
+from debate_core.application.find_stages import (
+    NOT_RECORDED,
+    NOT_STARTED,
+    NOTHING_FOUND,
+    SEARCH_FAILED,
+    UNEXPECTED_ERROR,
+    ArticleCounts,
+    count_articles,
+    find_line,
+)
 from debate_core.application.ports.cite_pages import CitePages
 from debate_core.application.ports.cut_jobs import CutJobStore, CutResultStore
 from debate_core.application.ports.model_router import ModelRouter
@@ -165,6 +180,8 @@ class CutPipeline:
     """What the job's model calls have cost, as the budget guard counts them against its limit."""
     anthropic_usd: Callable[[], float | None] | None = None
     """What part of `spend` Anthropic bills, or None when every route is Bedrock's (`v1-e42-t14`)."""
+    short_text_characters: int = field(kw_only=True)
+    """A page whose saved text is shorter is not a whole article, as `find` counts it (`v1-e43-t02`)."""
     card_types: frozenset[CardType] = frozenset()
     """The types a cut may be made for: none unless a typed version is promoted (v1-e09-t34)."""
 
@@ -214,8 +231,11 @@ class CutJobRunner:
         clock: Callable[[], datetime],
         open_pipeline: OpenCutPipeline,
         new_claim_id: Callable[[], str] = lambda: uuid.uuid4().hex,
+        version: str = "unknown",
     ) -> None:
+        """`version` is the worker's own, for the line of counts."""
         self._ports = _Ports(jobs, results, audit, clock, open_pipeline)
+        self._version = version
         self._new_claim_id = new_claim_id
 
     async def run(self, job_id: str) -> CutJob | None:
@@ -231,7 +251,10 @@ class CutJobRunner:
             logger.info("cut job %s was not claimed: it is unknown, already claimed, or too old", job_id)
             return None
         logger.info("cut job %s started", job_id)
-        end = await _Attempt(self._ports, job, claim_id).ended()
+        attempt = _Attempt(self._ports, job, claim_id)
+        with measuring(attempt.meter):
+            end = await attempt.ended()
+        attempt.log_stages(end, version=self._version)
         return await self._finish(job, claim_id, end)
 
     async def _finish(self, job: CutJob, claim_id: str, end: CutJobEnd) -> CutJob | None:
@@ -278,6 +301,12 @@ class _Attempt:
         """The part of it Anthropic bills."""
         self._stopped_after_a_card: CutFailure | None = None
         """What stopped the job once it had a card with a gap. It counts even when that card can't be kept."""
+        self.meter = FindMeter(lambda: (ports.clock() - self._started_at).total_seconds())
+        self._topic: str | None = None
+        """The job's topic, once it is known to be one."""
+        self._spent: float | None = 0.0
+        self._walk: BatchReport | None = None
+        self._articles: ArticleCounts | None = None
 
     async def ended(self) -> CutJobEnd:
         failure: CutFailure | None
@@ -293,13 +322,15 @@ class _Attempt:
                     outcome = await self._cut(pipeline)
                 finally:
                     self._cost, self._anthropic_cost = self._costs_of(pipeline)
+                    self._spent = self._spend_of(pipeline)
                 if isinstance(outcome, _Files):
-                    await asyncio.to_thread(
-                        self._ports.results.write,
-                        self._job.job_id,
-                        manifest=outcome.manifest,
-                        document=outcome.document,
-                    )
+                    with working_on(Work.WRITING):
+                        await asyncio.to_thread(
+                            self._ports.results.write,
+                            self._job.job_id,
+                            manifest=outcome.manifest,
+                            document=outcome.document,
+                        )
                     failure, files = None, outcome
                 else:
                     failure = outcome
@@ -332,17 +363,20 @@ class _Attempt:
             pipeline.topics.check(job.topic_id)
         except UnknownExpansionChoice:
             return CutFailure.UNKNOWN_TOPIC
+        self._topic = job.topic_id
         if job.card_type is not None and job.card_type not in pipeline.card_types:
             return CutFailure.CARD_TYPE_NOT_OFFERED
         if job.link is not None:
             candidates: Sequence[BatchCandidate] = (BatchCandidate(rank=1, url=job.link, title="the link"),)
         else:
             await self._report(CutStage.READING_SENTENCE)
-            reading = await pipeline.reading.read(job.sentence, topic_id=job.topic_id)
+            with working_on(Work.READING):
+                reading = await pipeline.reading.read(job.sentence, topic_id=job.topic_id)
             await self._report(CutStage.SEARCHING)
-            found = await pipeline.searching.search(
-                SearchRequest(query=reading.sentence, queries=reading.queries, topic_id=job.topic_id)
-            )
+            with working_on(Work.SEARCHING):
+                found = await pipeline.searching.search(
+                    SearchRequest(query=reading.sentence, queries=reading.queries, topic_id=job.topic_id)
+                )
             logger.info(
                 "cut job %s: the search's calls: %s", job.job_id, calls_by_kind(found.provider_statuses)
             )
@@ -373,6 +407,10 @@ class _Attempt:
                 format_profile=pipeline.profile.name,
             )
         )
+        self._walk = report
+        self._articles = count_articles(
+            report.entries, found=len(candidates), short_text_characters=pipeline.short_text_characters
+        )
         if report.verified:
             return await self._files(pipeline, report.verified[0])
         stopped_by = self._stopped_by(report, articles)
@@ -390,6 +428,10 @@ class _Attempt:
 
     async def _files(self, pipeline: CutPipeline, result: CutResult) -> _Files:
         """What is kept of the card the job gives. A gap's value is in none of it."""
+        with working_on(Work.WRITING):
+            return await self._written(pipeline, result)
+
+    async def _written(self, pipeline: CutPipeline, result: CutResult) -> _Files:
         gaps = _cite_gaps_of(result)
         card = result.card.evolve(citation=without_gaps(result.card.citation, gaps)) if gaps else result.card
         return _Files(
@@ -448,12 +490,55 @@ class _Attempt:
         assert self._job.started_at is not None, "a claimed job says when it started"
         return self._job.started_at
 
+    @staticmethod
+    def _spend_of(pipeline: CutPipeline) -> float | None:
+        """What the job's calls cost, unrounded, for its line of counts."""
+        try:
+            return pipeline.spend.usd()
+        except Exception:
+            return None
+
+    def log_stages(self, end: CutJobEnd, *, version: str) -> None:
+        """Write the job's line of counts, which `scripts/add_up_finds.py` reads. It never ends a job."""
+        measured = self.meter.finished()
+        try:
+            line = find_line(
+                command="web",
+                day=end.at.date(),
+                topic=self._topic,
+                tool=version,
+                ended=self._why_it_ended(end.failure),
+                outcome="DONE" if end.failure is None else end.failure.value,
+                articles=self._articles or self._nothing_tried(end.failure),
+                measured=measured,
+                command_usd=self._spent,
+            )
+            said = line.model_dump_json() if line is not None else NOT_RECORDED
+        except Exception:
+            said = NOT_RECORDED
+        logger.info("cut job %s: stages: %s", self._job.job_id, said)
+
+    def _why_it_ended(self, failure: CutFailure | None) -> str:
+        """The walk's own reason, or what kept it from its next article, or why there was no walk."""
+        if failure is CutFailure.INTERNAL_ERROR:
+            return UNEXPECTED_ERROR
+        if self._walk is None:
+            return _ENDED_WITHOUT_A_WALK.get(failure, NOT_STARTED) if failure is not None else NOT_STARTED
+        kept_from = next((entry.reasons[0] for entry in self._walk.entries if not entry.asked), None)
+        return kept_from or self._walk.stop_reason.value
+
+    def _nothing_tried(self, failure: CutFailure | None) -> ArticleCounts | None:
+        """No article at all, for a job that ended before its walk; None when one was under way."""
+        if self._walk is not None or failure is CutFailure.INTERNAL_ERROR:
+            return None
+        return count_articles((), found=0, short_text_characters=0)
+
     def _watched(self, router: ModelRouter) -> ModelRouter:
         model = WatchedModel(
             router, started_at=self._started_at, clock=self._ports.clock, report=self._report
         )
         self._models.append(model)
-        return model
+        return MeasuredModel(model)
 
     def _watched_pages(self, pages: CitePages) -> CitePages:
         return WatchedCitePages(
@@ -498,6 +583,11 @@ class _Attempt:
             http_status or "none",
         )
 
+
+_ENDED_WITHOUT_A_WALK: Final = {
+    CutFailure.NO_ARTICLE_FOUND: NOTHING_FOUND,
+    CutFailure.SEARCH_UNAVAILABLE: SEARCH_FAILED,
+}
 
 _LINK_REFUSALS: Final = frozenset({"non_public_address", "unsupported_scheme"})
 """The fetch errors that say the link itself may not be followed."""

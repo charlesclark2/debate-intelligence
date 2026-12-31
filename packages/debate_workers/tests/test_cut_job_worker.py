@@ -9,7 +9,9 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import math
 import re
+import sys
 from collections.abc import Callable
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
@@ -36,6 +38,7 @@ from debate_core.application.cut_jobs.spending import (
     job_day,
 )
 from debate_core.application.errors import ProviderUnavailable
+from debate_core.application.find_stages import FindLine
 from debate_core.application.structured_output import REPAIR_PROMPT_ID, REPAIR_PROMPT_VERSION
 from debate_core.domain import Card, VerificationStatus
 from debate_core.evidence.card_types import CardType
@@ -64,6 +67,10 @@ from .cut_worker_world import (
     TOPIC,
     CutWorkerWorld,
 )
+
+sys.path.insert(0, str(REPOSITORY_ROOT / "scripts"))
+
+import add_up_finds  # noqa: E402
 
 DOCUMENT, MANIFEST = f"jobs/{JOB_ID}/card.docx", f"jobs/{JOB_ID}/card.json"
 CARD_CALLS = ["card.select", "card.markup"]
@@ -303,6 +310,23 @@ def test_a_cut_jobs_cost_is_what_its_calls_came_to_at_the_committed_prices(cut_w
     dearer = cost_when_billed(cut_world, input_tokens=2000, output_tokens=200)
 
     assert dearer == pytest.approx(cheap * 2, abs=2)
+
+
+def test_a_cut_jobs_line_of_counts_has_the_dollars_the_job_cost_and_what_it_ran_with(
+    cut_world: CutWorkerWorld, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.INFO, logger="debate_core.application.cut_jobs")
+    cut_world.queue()
+
+    job = cut_world.run()
+
+    ((said,),) = [re.findall(r"stages: (.+)", caplog.text)]
+    line = FindLine.model_validate_json(said)
+    usd = line.model_dump(mode="json")["usd"]
+    assert {part for part, cost in usd["parts"].items() if cost} == {"reading", "choosing", "marking"}
+    assert math.ceil(usd["command"] * 1_000_000 - 1e-6) == cost_of(job)
+    assert (line.topic, line.outcome) == (TOPIC, "DONE")
+    assert set(line.model_dump()["prompts"]) == {"search.claim", *CARD_CALLS}
 
 
 def cost_when_billed(world: CutWorkerWorld, *, input_tokens: int, output_tokens: int) -> int | None:
@@ -557,8 +581,14 @@ def test_a_cut_job_no_provider_answers_says_the_search_is_down(cut_world: CutWor
 @pytest.mark.parametrize("link", [None, NEWS_PAGE], ids=["sentence", "link"])
 @pytest.mark.parametrize("broken", [False, True], ids=["done", "broken"])
 def test_no_cut_job_log_line_or_audit_record_holds_a_word_of_the_job_or_its_card(
-    cut_world: CutWorkerWorld, link: str | None, broken: bool, own_root_logger: logging.Logger
+    cut_world: CutWorkerWorld,
+    link: str | None,
+    broken: bool,
+    own_root_logger: logging.Logger,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
+    """Nor does what `scripts/add_up_finds.py` prints of the log, each job's line of counts read."""
     stream = StringIO()
     configure_worker_logging(stream)
     own_root_logger.setLevel(logging.DEBUG)
@@ -569,7 +599,13 @@ def test_no_cut_job_log_line_or_audit_record_holds_a_word_of_the_job_or_its_card
 
     job = cut_world.run()
 
-    written = (stream.getvalue() + json.dumps(cut_world.audit_records())).lower()
+    saved = tmp_path / "log.json"
+    saved.write_text(json.dumps({"events": [{"message": said} for said in stream.getvalue().splitlines()]}))
+    assert add_up_finds.main(["--json", str(saved)]) == 0
+    printed = capsys.readouterr()
+    assert json.loads(printed.out)["web"]["ended"] == {"UNEXPECTED_ERROR" if broken else "COMPLETE": 1}
+    records = json.dumps(cut_world.audit_records())
+    written = "".join((stream.getvalue(), printed.out, printed.err, records)).lower()
     assert JOB_ID in written
     assert ("runtimeerror" in written) is broken
     assert job.state is (CutState.FAILED if broken else CutState.DONE)
@@ -577,6 +613,9 @@ def test_no_cut_job_log_line_or_audit_record_holds_a_word_of_the_job_or_its_card
         SENTENCE.lower(),
         "autonomous",
         "threshold",
+        "escalation risk",
+        "health insurance",
+        "whitfield",
         "dailymeridian",
         "mammoth",
         "surrogate",

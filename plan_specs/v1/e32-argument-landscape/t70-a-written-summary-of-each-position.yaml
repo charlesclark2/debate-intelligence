@@ -17,6 +17,25 @@ spec:
   # Filed by the PM, 2026-12-26, from the coach's request of that day about the tub's landscape
   # section. The coach approved it and data-use policy 1.28 that day. The policy must be on dev
   # before any model call.
+  #
+  # PM amendment, 2026-12-30: the proposal (451b140) is accepted, with rulings. Where the description
+  # below says otherwise, these hold.
+  # - Out of date in it: LD does have quoted texts (both military AI kritiks quote alternatives), and
+  #   neither event's report quotes a plan text.
+  # - The minimum is two teams, three different tags, and one tag read by two or more teams. Policy's
+  #   affs, generic-k and generic-theory get no summary; config/landscape/position_summaries.yaml lists
+  #   them, and is also how the coach takes a wrong summary down.
+  # - Summaries print in schools.md only, on the position's own page, never in report.md or a CSV.
+  # - A number is refused unless the position's own name or description has it.
+  # - A name in a prompt or a cassette stops the stage; a name in a summary drops that summary alone,
+  #   and the operator can't accept it. The report is made in every case.
+  # - Reuse: a saved summary is kept while its description, prompt version and model are unchanged,
+  #   every input it cites is still held, and at least half of today's inputs are ones it was written
+  #   from. It is checked again on every run.
+  # - One model, Claude Sonnet 4.6 on Bedrock, on a route of its own, and one reading of 20 positions.
+  #   The caps are $1 for the test and $1.50 for one report.
+  # - The saved file stays on the operator's Mac; its place in the bucket is v1-e40-t57's. ac6's report
+  #   goes to dev only.
   description: >-
     **Stop at a proposal; the PM rules before any code or call.** v1-e32-t69 prints a fixed line
     about the kind of argument. This task writes one or two plain sentences on what teams argue
@@ -63,12 +82,16 @@ spec:
       - debate_core.domain
       - debate_cli
       - prompts
+      - debate_core.integrations
       - config
       - packages/debate_core/tests
       - packages/debate_cli/tests
       - tests/evals
       - docs/data
       - docs/guides
+      # PM amendment, 2026-12-30: the saved file's store, its deletion, and the approved policy words.
+      - docs/runbooks
+      - docs/policies
     forbidden:
       - "Code or a model call before the PM's ruling on the proposal"
       - "A model call before policy 1.28 is on dev"
@@ -105,22 +128,26 @@ spec:
         shown failing first.
     - id: ac3
       description: >-
-        A planted school or student name reaches no prompt, and one planted in a saved
-        answer blocks the stage, by tests shown failing first.
+        (Amended by the PM, 2026-12-30.) A planted name in a tag, a scenario or a quoted text
+        reaches no prompt; one in a prompt or a cassette stops the stage before the next call;
+        one in an answer or a saved summary drops that summary alone, and the operator can't
+        accept it. The report is made in every case, by tests shown failing first.
     - id: ac4
       description: >-
         Unchanged inputs make no model call, a changed prompt version or model does, and a
         run stops at its cost cap with the report still made, by tests.
     - id: ac5
       description: >-
-        The coach's blind marks on about 20 positions per model are recorded as counts, and
-        one model passes or the task closes with the stage off (operator).
+        (Amended by the PM, 2026-12-30.) The coach's marks on 20 positions, written by Claude
+        Sonnet 4.6 alone and drawn by a seed and rule committed first, are recorded as counts.
+        It passes with no invented claim, no name and 18 of 20 right, unclear counting as not
+        right, or the task closes with the stage off (operator).
     - id: ac6
       description: >-
         If a model passed, a report made by hand carries labelled summaries after a clean
         scan (operator).
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

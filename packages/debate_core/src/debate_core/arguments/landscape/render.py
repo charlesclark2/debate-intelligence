@@ -154,6 +154,7 @@ __all__ = [
     "POSITION_COLUMNS",
     "SCHOOL_COLUMNS",
     "SCHOOL_ROUND_COLUMNS",
+    "SUMMARY_LEAD",
     "TOP_CARD_COLUMNS",
     "TREND_COLUMNS",
     "header_metadata",
@@ -165,12 +166,17 @@ __all__ = [
     "render_schools_markdown",
     "render_top_cards_csv",
     "render_trends_csv",
+    "summary_line",
     "trend_metadata",
 ]
 
 ARGUES_LEAD: Final = "What it argues: "
 """How a position's one-line description opens, in report.md and schools.md (`v1-e32-t69`). No other line
 opens with it, which is how the bundle scan knows the line in the school view."""
+
+SUMMARY_LEAD: Final = "**Written by AI from what teams disclosed. Check the files.** "
+"""How a position's summary opens, in schools.md alone (`v1-e32-t70`): the PM's label, word for word. No other
+line opens with it, which is how the bundle scan knows the line."""
 
 POSITION_COLUMNS: Final = (
     "position_id",
@@ -1560,8 +1566,14 @@ def render_school_rounds_csv(view: SchoolView, metadata: Mapping[str, str]) -> s
     )
 
 
-def render_schools_markdown(view: SchoolView, report: LandscapeReport) -> str:
-    """schools.md, without the stale-data banner: the per-school view, by school (ac4), then by position."""
+def render_schools_markdown(
+    view: SchoolView, report: LandscapeReport, summaries: Mapping[str, str] | None = None
+) -> str:
+    """schools.md, without the stale-data banner: the per-school view, by school (ac4), then by position.
+
+    `summaries` are the positions' summaries by id (`v1-e32-t70`), each printed on its position's own page and
+    in no other file; a position with none reads as it did without them.
+    """
     header = report.header
     left_out = (
         f"{_count(view.rounds_on_no_side, 'round')} on no readable side; "
@@ -1626,7 +1638,7 @@ def render_schools_markdown(view: SchoolView, report: LandscapeReport) -> str:
             lines.append("No team of this school read a counted position.")
         lines.append("")
         lines += _school_teams(view, listed, lines_of.get(school, []), anchors)
-    lines += _by_position_section(view, report)
+    lines += _by_position_section(view, report, summaries or {})
     return "\n".join(lines).rstrip("\n") + "\n"
 
 
@@ -1719,7 +1731,18 @@ def _team_pages(view: SchoolView) -> str:
     return f"{text}; {without.total():,} do not: {reasons}"
 
 
-def _by_position_section(view: SchoolView, report: LandscapeReport) -> list[str]:
+def summary_line(summary: str) -> str:
+    """A position's summary as its page prints it, after its label (`v1-e32-t70`)."""
+    return f"{SUMMARY_LEAD}{_cell(summary)}"
+
+
+def _summary_lines(summary: str | None) -> list[str]:
+    return [summary_line(summary), ""] if summary else []
+
+
+def _by_position_section(
+    view: SchoolView, report: LandscapeReport, summaries: Mapping[str, str]
+) -> list[str]:
     """Each position the view's teams read, by side and kind in the report's order, its teams by rounds."""
     lines = [
         "## By position",
@@ -1757,6 +1780,7 @@ def _by_position_section(view: SchoolView, report: LandscapeReport) -> list[str]
                     f"#### `{stats.position_id}`",
                     "",
                     *_argues_lines(report.position_descriptions.get(stats.position_id)),
+                    *_summary_lines(summaries.get(stats.position_id)),
                     "| School | Team code | Side | Rounds | Team page |",
                     "|---|---|---|---|---|",
                 ]

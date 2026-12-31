@@ -30,7 +30,8 @@ cut's call is then put to the guard in its turn, so a run with no room ends with
 --auto-cut`'s are. Without `--output`, the bundle is named after the sentence's first six words, in the
 working directory (`autonomous-weapons-lower-the-threshold-for.docx`). The report carries everything
 `search --auto-cut`'s does, and `claim`: the sentence, the queries asked, the argument and need, and
-the warning when the reading fell open.
+the warning when the reading fell open. Every find also adds one line of counts, with none of its words, to a
+file in the data directory (:mod:`debate_cli.find_count`).
 
 ## Exit codes
 
@@ -52,15 +53,17 @@ import typer
 
 from debate_cli.context import CliContext, cli_context, command_name
 from debate_cli.exit_codes import ExitCode, exit_code_for_search
+from debate_cli.find_count import FindCount, counting
 from debate_cli.options.budget import MaxCost
 from debate_cli.output import JsonValue
 from debate_cli.presenters.search_narrowing import SearchCommandLine
 from debate_cli.presenters.search_presenter import footer_lines, outcome_failure, search_payload
-from debate_cli.search_auto_cut import auto_cut, auto_cut_options
+from debate_cli.search_auto_cut import AutoCutOptions, auto_cut, auto_cut_options
 from debate_cli.search_run import run_search
 from debate_core.application.batch_cut_service import BatchNeed
 from debate_core.application.claim_reading import ClaimReading
 from debate_core.application.federated_search_types import SearchRequest
+from debate_core.application.find_meter import Work, working_on
 
 __all__ = ["DEFAULT_CARDS", "default_output", "find", "reading_json", "reading_lines"]
 
@@ -157,7 +160,17 @@ def find(
     )
     assert options is not None, "a find always cuts"
     cli.services.search_topics().check(topic)
-    reading = asyncio.run(cli.services.claim_reader().read(sentence, topic_id=topic))
+    with counting(cli, "find") as count:
+        count.topic = topic
+        _find(cli, ctx, sentence, topic, options, count)
+
+
+def _find(
+    cli: CliContext, ctx: typer.Context, sentence: str, topic: str, options: AutoCutOptions, count: FindCount
+) -> None:
+    """Read, search and cut, with `count` counting it."""
+    with working_on(Work.READING):
+        reading = asyncio.run(cli.services.claim_reader().read(sentence, topic_id=topic))
     for line in reading_lines(cli, reading):
         cli.output.note(line)
     claim = reading_json(reading)
@@ -172,7 +185,8 @@ def find(
     exit_code = exit_code_for_search(outcome)
     if exit_code in (ExitCode.OK, ExitCode.SEARCH_PARTIAL):
         need = BatchNeed(argument=None, need=reading.sentence, heading=reading.sentence)
-        return auto_cut(cli, ctx, outcome, payload, options, need=need, claim=claim)
+        return auto_cut(cli, ctx, outcome, payload, options, need=need, claim=claim, count=count)
+    count.found_nothing(exit_code)
     if not cli.output.is_json:
         # No rows to cut, but the footer still says what each provider did.
         cli.output.note("\n".join(footer_lines(outcome)))

@@ -716,7 +716,7 @@ cuts (ADR-0021), gets nothing here.
   no backup, stream or index of the table. Removing an account erases its counts at once. A mark with its
   opaque id and no count stays for two days, so that a session still open can't start counting it again.
 
-**Amended 2026-12-30 (PM, `v1-e42-t31`, data-use policy 1.36): the tub may delete, and only a feature request.** A
+**Amended 2026-12-30 (PM, `v1-e42-t31`, data-use policy 1.37): the tub may delete, and only a feature request.** A
 student sends the coach up to five requests a day from a form, and a coach reads, marks and deletes them on the site.
 They are in the same table as the counts, under partition keys of their own. The role gained `dynamodb:Query`,
 `PutItem`, `UpdateItem` and `DeleteItem` on `REQUESTS`, which holds the words; `PutItem` and `DeleteItem` on

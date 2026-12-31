@@ -101,6 +101,8 @@ def test_a_passage_about_someone_else_is_none(block: str) -> None:
                      ["Mara Quell and Tobin Asher are friends."], id="she, after two authors"),
         pytest.param("Mara Quell edits Silt Review. She interviewed Dana Pike, chief economist at Tide Bank.",
                      ["Mara Quell edits Silt Review. She"], id="the author's own work, up to someone else"),
+        pytest.param("Mara Quell wrote a profile of Dana Pike, chief economist at Tide Bank.", [],
+                     id="someone the author wrote about"),
     ],
 )  # fmt: skip
 def test_another_persons_role_is_not_the_authors(text: str, expected: list[str]) -> None:
@@ -122,6 +124,73 @@ def test_another_persons_role_is_not_the_authors(text: str, expected: list[str])
 )
 def test_an_institutions_name_does_not_end_a_bio(bio: str) -> None:
     assert said([bio], MARA, [TOBIN]) == [bio]
+
+
+def test_a_line_that_carries_on_a_sentence_with_by_names_a_person_it_mentions() -> None:
+    """A PDF's text breaks a sentence anywhere, and the rest of it may open as a byline does."""
+    mentioned = "by Mara Quell, the first fellow of Harbor University, who mapped the port. Silt rose since."
+    bylined = ("Silt is rising", "by Mara Quell, a fellow of Harbor University")
+
+    assert said(["Low water is a term coined in 1955", mentioned]) == []
+    assert said([mentioned]) == [], "nor when the line is read alone"
+    title = ("Silt", "Low water is a term coined in 1955", mentioned)
+    assert bylined_names(SourcePage(title), "Silt", unnamed=True) == ()
+    assert said(bylined) == ["Mara Quell, a fellow of Harbor University"]
+    assert bylined_names(SourcePage(bylined), "Silt is rising", unnamed=True) == (MARA,)
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        pytest.param("Mara Quell is grateful to the Tide Office at Harbor University for support.", [],
+                     id="grateful to it"),
+        pytest.param("Mara Quell is a reader of maps. She also thanks the Harbor Institute for its support.",
+                     ["Mara Quell is a reader of maps."], id="thanks it in a later sentence"),
+        pytest.param("Mara Quell was supported by a grant from the Harbor Foundation.", [], id="its grant"),
+        pytest.param("Mara Quell, a fellow at Tide College, thanks the Harbor Foundation for support.",
+                     ["Mara Quell, a fellow at Tide College"], id="up to the thanks"),
+        pytest.param("Mara Quell is a fellow at Tide College and is supported by the Harbor Foundation.",
+                     ["Mara Quell is a fellow at Tide College"], id="with no word left over"),
+        pytest.param("Mara Quell is grateful to the Harbor Foundation and is a fellow at Tide College.",
+                     ["Mara Quell is a fellow at Tide College."], id="after the thanks"),
+        pytest.param("Mara Quell is grateful to the referees. She is a fellow at Tide College.",
+                     ["She is a fellow at Tide College."], id="a bio that goes on"),
+        pytest.param("Mara Quell is grateful to Dana Pike. She is a fellow at Tide College.", [],
+                     id="she, after someone the author thanks"),
+        pytest.param("Mara Quell, whose research is funded by the Harbor Foundation, is a "
+                     "professor at Tide College.",
+                     ["Mara Quell is a professor at Tide College."], id="thanks inside the sentence"),
+        pytest.param("Mara Quell is grateful to Tide College, where she is a professor.",
+                     ["Mara Quell is grateful to Tide College, where she is a professor."],
+                     id="her own college"),
+        pytest.param("Mara Quell is grateful to Harbor News, where she is an editor.",
+                     ["Mara Quell is grateful to Harbor News, where she is an editor."], id="her own paper"),
+        pytest.param("Mara Quell is grateful to the Harbor Foundation and Tide College, where she "
+                     "teaches, and the Port Council.",
+                     ["Mara Quell is grateful to Tide College, where she teaches."], id="hers among others"),
+        pytest.param("Mara Quell is grateful to the Harbor Foundation and Harbor News, where she is an "
+                     "editor.", [], id="a list, or one name"),
+        pytest.param("Mara Quell is grateful to the director of Tide College, where she is a professor.", [],
+                     id="where either of two may be"),
+        pytest.param("Mara Quell is grateful to the referees and is helped by the Harbor Foundation.", [],
+                     id="thanks twice"),
+        pytest.param("Mara Quell, whose lab at Tide College is funded by the Harbor Foundation, is a fellow.",
+                     ["Mara Quell, whose lab at Tide College, is a fellow."],
+                     id="her place in the same clause"),
+        pytest.param("Mara Quell is an acknowledged expert at Tide College.",
+                     ["Mara Quell is an acknowledged expert at Tide College."], id="no thanks at all"),
+    ],
+)  # fmt: skip
+def test_an_institution_the_author_only_thanks_is_not_theirs(text: str, expected: list[str]) -> None:
+    assert said([text]) == expected
+
+
+def test_a_surname_two_authors_share_is_neithers_alone() -> None:
+    bio = "Quell is a fellow at Tide College."
+    assert said([bio]) == [bio]
+    assert said([bio], MARA, ["Doran Quell"]) == []
+    whole = "Mara Quell is a fellow at Tide College. Quell also edits Silt Review."
+    assert said([whole], MARA, ["Doran Quell"]) == [whole]
 
 
 def test_author_at_a_site_is_no_note_and_leaves_what_else_is_said() -> None:
@@ -253,6 +322,46 @@ def test_a_page_is_read_line_by_line_and_a_pdf_is_not_read() -> None:
     assert read_page(b"%PDF-1.7", content_type="application/pdf", url=URL) is None
 
 
+@pytest.mark.parametrize(
+    "body",
+    [
+        pytest.param("<h2>Authors</h2><p>Quell, Mara</p><h2>Advisor</h2><p>Reed, Ines</p>",
+                     id="the heading of the next section"),
+        pytest.param("<dl><dt>Authors</dt><dd>Mara Quell</dd><dt>Editor</dt><dd>Ines Reed</dd></dl>",
+                     id="the name of the next field"),
+        pytest.param("<h3>Mara Quell</h3><h2>Editor</h2><p>Ines Reed</p>", id="a heading above the name"),
+        pytest.param("<h3>Mara Quell</h3><p>More From This Expert</p>", id="words about the page"),
+        pytest.param("<p>Mara Quell | About the editor</p>", id="the same words beside the name"),
+        pytest.param("<p>Mara Quell</p><p>Contributors</p>", id="more people than one"),
+        pytest.param("<p>Mara Quell</p><p>Contact the editor</p>", id="how to reach somebody"),
+        pytest.param("<p>Mara Quell</p><p>Contact Editor</p>", id="the same, or a job: nothing tells"),
+    ],
+)  # fmt: skip
+def test_a_label_of_the_page_by_the_name_is_no_role(body: str) -> None:
+    assert author_notes(page(body), MARA, [TOBIN]) == ()
+
+
+@pytest.mark.parametrize(
+    ("body", "role"),
+    [
+        ("<h2>Authors</h2><p>Mara Quell</p><p>Advisor</p><p>Ines Reed</p>", "Advisor"),
+        ("<h2>Authors</h2><h3>Mara Quell</h3><h4>Reporter, Saltmarsh</h4>", "Reporter, Saltmarsh"),
+        ("<h2>Authors</h2><p>Mara Quell</p><h5>Editor</h5>", "Editor"),
+        ("<h2>Low water</h2><p>Silt rose.</p><p>Mara Quell</p><h2>Editor</h2>", "Editor"),
+        ("<dl><dt>Mara Quell</dt><dd>Editor</dd></dl>", "Editor"),
+        ("<p>Mara Quell</p><p>Assistant to the President</p>", "Assistant to the President"),
+        ("<p>By Mara Quell</p><p>Contact tracing researcher</p>", "Contact tracing researcher"),
+        ("<p>Mara Quell</p><p>Follow-up care nurse</p>", "Follow-up care nurse"),
+        ("<p>Mara Quell, contact editor at Harbor News</p>", "contact editor at Harbor News"),
+        ("<p>Tobin Asher and Mara Quell</p><p>Fellows</p>", "Fellows"),
+        ("<p>Mara Quell: a hydrologist who has mapped the port</p>", "a hydrologist who has mapped the port"),
+    ],
+)
+def test_a_role_set_by_the_name_is_still_one(body: str, role: str) -> None:
+    (note,) = author_notes(page(body), MARA, [TOBIN])
+    assert note.text == f"Mara Quell, {role}"
+
+
 def test_the_byline_is_the_one_under_the_title() -> None:
     lines = ("Silt Rises", "By Mara Quell and Tobin Asher March 3, 2026", "By Ines Reed wrote elsewhere")
     read = SourcePage(("By Doran Pike", *lines[:2], "Silt rose."))
@@ -299,6 +408,24 @@ def test_only_a_link_with_the_authors_own_name_on_the_same_site_is_theirs(
     link: str, read: str | None
 ) -> None:
     assert author_link(page(f"<p>{link}</p>"), MARA, URL) == read
+
+
+@pytest.mark.parametrize(
+    ("url", "link", "read"),
+    [
+        pytest.param(f"{URL}?error=no-cookies&code=7", "/2026/silt#mara", None, id="without its extras"),
+        pytest.param(URL, "/2026/silt?tab=authors", None, id="with extras of its own"),
+        pytest.param("https://news.harbor.example/print/silt", "/2026/silt", None, id="its own address"),
+        pytest.param("https://news.harbor.example/view?article=9", "/view?person=4",
+                     "https://news.harbor.example/view?person=4", id="another page at the same path"),
+    ],
+)  # fmt: skip
+def test_a_link_back_to_the_article_is_nobodys_page(url: str, link: str, read: str | None) -> None:
+    canonical = f'<link rel="canonical" href="{URL}">' if "print" in url else ""
+    text = f'<meta name="citation_fulltext_html_url" content="{link}">'
+    linked = page(f'<a href="{link}">Mara Quell</a>', url=url, head=canonical + text)
+    assert author_link(linked, MARA, url) == read
+    assert full_text_link(linked, url) == read
 
 
 def test_a_json_ld_persons_own_address_is_their_page() -> None:

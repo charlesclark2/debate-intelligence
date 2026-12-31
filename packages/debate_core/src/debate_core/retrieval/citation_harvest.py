@@ -137,6 +137,7 @@ from debate_core.retrieval.author_names import (
     without_sign,
 )
 from debate_core.retrieval.author_place import AuthorPlaces, NamedElement, Place
+from debate_core.retrieval.bio_sentences import without_thanks
 from debate_core.retrieval.canonical_url import InvalidUrlError, canonicalize_url
 from debate_core.retrieval.content_sniffing import sniff_content_type
 from debate_core.retrieval.cover_sheet import CoverSheet
@@ -531,6 +532,11 @@ class PageFacts:
     headings_and_links: tuple[str, ...] = ()
     """The text of every heading and link of the article's own column, and of none in a menu there
     (`v1-e09-t87`)."""
+    headings: tuple[tuple[str, int], ...] = ()
+    """The text and rank of every heading, 1 to 6, and of every name of a field in a list or table, below
+    them all (`v1-e09-t101`)."""
+    canonical: str | None = None
+    """The page's own `rel="canonical"` address, as it writes it."""
 
 
 def page_facts(raw: bytes, *, content_type: str | None) -> PageFacts | None:
@@ -562,7 +568,20 @@ def page_facts(raw: bytes, *, content_type: str | None) -> PageFacts | None:
             for element in elements
             if (element.tag == "a" or element.tag in HEADINGS) and page.places.is_in_the_article(element)
         ),
+        headings=tuple(
+            (
+                " ".join(element.text(spaced_blocks=True).split()),
+                int(element.tag[1]) if element.tag in HEADINGS else _A_FIELD,
+            )
+            for element in elements
+            if element.tag in HEADINGS or element.tag in ("dt", "th")
+        ),
+        canonical=page.canonical_link(),
     )
+
+
+_A_FIELD: Final = 7
+"""The rank of a field's name: below every heading's."""
 
 
 def _lines(element: Element) -> Iterator[str]:
@@ -821,7 +840,7 @@ class _Page:
             authors=tuple(Harvested(names, _META_TAG, ", ".join(names)) for names in authors),
             publication=_texts(_META_TAG, *map(self._first_meta, _META_PUBLICATION)),
             published_at=_dates(_META_TAG, *map(self._first_meta, _META_DATE)),
-            canonical_url=self._urls(_META_TAG, self._canonical_link(), *map(self._first_meta, _META_URL)),
+            canonical_url=self._urls(_META_TAG, self.canonical_link(), *map(self._first_meta, _META_URL)),
             dois=_dois(*(self.meta.get(key, []) for key in _META_DOI)),
         )
 
@@ -843,7 +862,7 @@ class _Page:
             canonical_url=self._urls(_OPENGRAPH, self._first_meta("og:url")),
         )
 
-    def _canonical_link(self) -> str | None:
+    def canonical_link(self) -> str | None:
         for element in self._elements:
             if (
                 element.tag == "link"
@@ -1302,7 +1321,8 @@ class _Page:
         return tuple(dict.fromkeys(found))
 
     def bios(self, author_names: set[str]) -> tuple[Harvested[str], ...]:
-        """The first author bio's paragraphs that name one of `author_names`, verbatim."""
+        """The first author bio's paragraphs that name one of `author_names`, verbatim but for whom they
+        thank."""
         for element in self._elements:
             if not element.tokens & _BIO_TOKENS:
                 continue
@@ -1310,9 +1330,8 @@ class _Page:
                 element.text(leaving_out=HEADINGS)
             ]
             naming = [text for text in paragraphs if any(_names_in(name, text) for name in author_names)]
-            if naming:
-                bio = " ".join(naming)
-                return (Harvested(bio, _BYLINE, bio),)
+            if bio := " ".join(filter(None, map(without_thanks, naming))):
+                return (Harvested(bio, _BYLINE, " ".join(naming)),)
         return ()
 
 

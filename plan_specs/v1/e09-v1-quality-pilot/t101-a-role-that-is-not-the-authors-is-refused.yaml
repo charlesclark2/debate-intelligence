@@ -79,7 +79,7 @@ spec:
         The report lists by id the cards whose cite.choose request changes. They are recorded
         once, with v1-e09-t103.
 status:
-  phase: Pending
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

@@ -524,6 +524,58 @@ def test_a_present_job_in_the_hidden_data_gives_way_only_to_the_same_authors_for
     assert not chooser or ("about Mara Quell: Mara Quell: Hydrologist" in regions) is not former
 
 
+@pytest.mark.parametrize("chooser", [True, False])
+@pytest.mark.parametrize(
+    ("title", "bio"),
+    [
+        pytest.param("Director", "a former editor at Tide News", id="another job in the description"),
+        pytest.param(
+            "Director and editor", "a former editor at Harbor Institute", id="one of two in the title"
+        ),
+    ],
+)
+def test_only_the_job_the_bio_calls_former_is_former(
+    tmp_path: Path, chooser: bool, title: str, bio: str
+) -> None:
+    job = (
+        f'<script type="application/ld+json">{{"@type": "NewsArticle", "author": {{"@type": "Person", '
+        f'"name": "Mara Quell", "jobTitle": "{title}", "affiliation": "Harbor Institute", '
+        '"description": "Mara Quell is an editor at Tide News."}}</script>'
+    )
+    answer = {"quals": [{"author": 1, "quals": "Director, Harbor Institute", "regions": [1]}]}
+
+    raw = dated(f"<p>Mara Quell is {bio}.</p>", head=job)
+    resolution, _ = cite(tmp_path, None, raw, answer, chooser=chooser)
+
+    credentials = resolution.citation.author_credentials.value or ""
+    assert credentials.removeprefix("Mara Quell, ").startswith("Director")
+    assert credentials.endswith("Harbor Institute")
+    assert "former Director" not in credentials
+
+
+@pytest.mark.parametrize(
+    ("bio", "expected"),
+    [
+        (
+            "Mara Quell, whose research is funded by the Harbor Foundation, is a professor at Tide College.",
+            "Mara Quell is a professor at Tide College.",
+        ),
+        (
+            "Mara Quell is grateful to Tide College, where she is a professor.",
+            "Mara Quell is grateful to Tide College, where she is a professor.",
+        ),
+        ("Mara Quell is grateful to Dana Pike at Tide College, where she is a professor.", None),
+        ("Mara Quell thanks Dana Pike, who teaches at Port College and is a dean at Tide College.", None),
+    ],
+)
+def test_a_marked_bio_keeps_the_authors_own_post_beside_thanks(
+    tmp_path: Path, bio: str, expected: str | None
+) -> None:
+    raw = article(f"<div class='author-bio'><p>{bio}</p></div>")
+    resolution, _ = cite(tmp_path, None, raw, chooser=False)
+    assert resolution.citation.author_credentials.value == expected
+
+
 REVISED: Final = "<p>First published Tue May 20, 2003; substantive revision Sun Mar 4, 2018</p>"
 
 

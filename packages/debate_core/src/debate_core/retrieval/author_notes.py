@@ -25,7 +25,8 @@ Four things that stand where a role does are none (`v1-e09-t101`):
 * the post of **a person the article mentions or quotes**: "a term coined / by Dana Pike, the first fellow of
   ..." breaks a sentence, and opens as a byline does (:func:`_goes_on_with_by`); and what a speaker says after
   their name and a colon (:func:`_is_what_they_say`) is about somebody else;
-* an institution the author only **thanks for its support** (:func:`_without_thanks`);
+* an institution the author only **thanks for its support**
+  (:func:`~debate_core.retrieval.bio_sentences.without_thanks`);
 * a present job in the hidden data that the bio on the page calls former: :func:`shown_about` is what the page
   shows, and :mod:`~debate_core.retrieval.credential_dates` compares the two.
 
@@ -152,6 +153,7 @@ _SPEAKING: Final = (
     r"(?:grateful|thankful|indebted) to|hire[sd]?|"
     r"succeed(?:s|ed)|replace[sd])"
 )
+_WHERE: Final = re.compile(r",\s+where\b")
 _MEETS: Final = re.compile(rf"\b{_SPEAKING}\b")
 _THAT: Final = re.compile(
     r"\b(?:reports?|reported|writes?|wrote|written|says?|said|argue[sd]?|finds?|found|shows?|showed|shown|"
@@ -186,9 +188,13 @@ _NOT_A_PERSON_AFTER: Final = re.compile(
 """What stands before the name of an institution, a place or a beat, and not before a person's: "at Harbor
 News, editor of ...", against "that Dana Pike, chief economist at ..."."""
 _POINTS_AT_THE_PAGE: Final = re.compile(
-    r"^\W*(?:about|more|contact|follow|meet|ask)\b|\b(?:this|these|that|those|our|your|my)\b", re.IGNORECASE
+    r"^\W*(?:about|more|follow|meet|ask)\b(?!-)|^\W*contact(?:\s*:|\s+(?:the|an?|his|her|their)\b)|"
+    rf"^\W*contact\s+(?={ROLE}\W*$)|\b(?:this|these|that|those|our|your|my)\b",
+    re.IGNORECASE,
 )
-"""Words that speak of somebody from outside, before a role: "More from this expert", "Meet the editor"."""
+"""Words that speak of somebody from outside, before a role: "More from this expert", "Meet the editor". A
+job may begin with "contact" ("Contact tracing researcher"), so that one counts only before "the" and the
+like, or before a bare role."""
 _MANY: Final = re.compile(rf"(?:[\w&’'.-]+ ){{0,3}}?{ROLE}(?<=s)", re.IGNORECASE)
 """A line that names more people than one, and nothing else: "Contributors", "Related experts"."""
 _CARRIES_ON: Final = re.compile(r"by\s")
@@ -509,8 +515,10 @@ def _names_only_another(sentences: Sequence[str], name: str) -> bool:
 
 
 def _is_another(match: re.Match[str], name: str) -> bool:
-    """Whether the name in `match` is a person's, and not `name`'s."""
+    """Whether the name in `match` is a person's, and not `name`'s. "Harbor News, where ..." is a place."""
     before = match.groupdict().get("before", "").casefold()
+    if _WHERE.match(match.string, match.end("name")) is not None:
+        return False
     return (
         _NOT_A_PERSON_AFTER.fullmatch(before) is None
         and CREDENTIAL.search(match["name"]) is None
@@ -613,7 +621,8 @@ def _is_a_label(line: str, *, of_one: bool) -> bool:
     if of_one and _MANY.fullmatch(line.strip()) is not None:
         return True
     role = _ROLE_WORD.search(line)
-    return role is not None and _POINTS_AT_THE_PAGE.search(line, 0, role.start()) is not None
+    points = _POINTS_AT_THE_PAGE.search(line)
+    return role is not None and points is not None and points.start() < role.start()
 
 
 def _ranks(headings: Iterable[tuple[str, int]]) -> dict[str, int]:

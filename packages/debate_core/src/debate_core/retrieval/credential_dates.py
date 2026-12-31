@@ -27,6 +27,7 @@ from enum import Enum, auto
 from typing import Final
 
 from debate_core.retrieval.author_notes import (
+    HiddenJob,
     SourcePage,
     sentences,
     shown_about,
@@ -37,6 +38,7 @@ from debate_core.retrieval.person_names import ROLE, same_person
 
 __all__ = [
     "Said",
+    "names_a_former_job",
     "names_only_past_roles",
     "roles_as_the_page_dates_them",
     "without_former_jobs",
@@ -255,12 +257,34 @@ def without_former_jobs(
     people = dict.fromkeys(page.people)
     for job in theirs:
         said = [one for one in sentences(job.description) if not _gives_a_former_job(one, shown, here)]
-        if not _is_former(job.title, job.employers, f"{shown}\n{job.description}", here):
+        if not _has_a_former_title(job, shown, here):
             said = [replace(job, description=" ".join(said)).said]
         people = dict.fromkeys(
             (job.name, " ".join(said)) if entry == (job.name, job.said) else entry for entry in people
         )
     return page if tuple(people) == page.people else replace(page, people=tuple(people))
+
+
+def names_a_former_job(
+    credentials: str, page: SourcePage, name: str, others: Sequence[str], *, here: str | None = None
+) -> bool:
+    """Whether the job `credentials` takes from the hidden data of `page` is itself one the bio it shows calls
+    former. Another job there may be: "a former editor at Tide News", beside "Director, Harbor Institute"."""
+    theirs = [
+        job
+        for job in page.jobs
+        if same_person(job.name, name) and job.title and not unstated_words(job.title, credentials)
+    ]
+    placed = [job for job in theirs if any(place and place in credentials for place in job.employers)]
+    shown = shown_about(page, name, others) if theirs else ""
+    return bool(theirs) and all(_has_a_former_title(job, shown, here) for job in placed or theirs)
+
+
+def _has_a_former_title(job: HiddenJob, shown: str, here: str | None) -> bool:
+    """Whether the bio calls every role of the job's title former: not "Director and editor", for "a former
+    editor"."""
+    told = f"{shown}\n{job.description}"
+    return all(_is_former(role, job.employers, told, here) for _, role in _role_pieces(job.title))
 
 
 def _gives_a_former_job(sentence: str, shown: str, here: str | None) -> bool:

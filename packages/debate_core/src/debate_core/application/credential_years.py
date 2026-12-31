@@ -45,8 +45,8 @@ from debate_core.retrieval.author_notes import SourcePage, author_notes
 from debate_core.retrieval.cite_regions import LinkedPage
 from debate_core.retrieval.credential_dates import (
     Said,
+    names_a_former_job,
     names_only_past_roles,
-    without_former_jobs,
     year_of_the_bio,
 )
 from debate_core.retrieval.person_names import same_person
@@ -180,14 +180,14 @@ def _said_on(page: SourcePage | None, author: str | None, citation: Citation) ->
 
 def _as_the_visible_bio_has_them(citation: Citation, page: SourcePage) -> Citation:
     """`citation` with a job its page's JSON-LD gives as present, and the bio it shows calls former, as
-    "former" (:func:`~debate_core.retrieval.credential_dates.without_former_jobs`). What is changed so is
+    "former" (:func:`~debate_core.retrieval.credential_dates.names_a_former_job`). What is changed so is
     unverified: no source states it so."""
     kept: list[str] = []
     parts = _parts(citation)
     names, here = citation.authors.value or (), citation.publication.value
     for credentials, author in parts:
-        if author is not None and without_former_jobs(page, author, names, here=here) is not page:
-            stated = _without_name(credentials, author)
+        stated = _without_name(credentials, author)
+        if author is not None and names_a_former_job(stated, page, author, names, here=here):
             credentials = f"{credentials.removesuffix(stated)}former {stated}"
         kept.append(credentials)
     if kept == [credentials for credentials, _ in parts]:

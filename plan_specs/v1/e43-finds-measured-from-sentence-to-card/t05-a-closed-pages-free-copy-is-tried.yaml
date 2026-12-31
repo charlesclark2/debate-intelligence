@@ -85,7 +85,7 @@ spec:
         The report says how many finds on the test set reach a full article with and without it,
         and how many of the added cards are verified (operator).
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

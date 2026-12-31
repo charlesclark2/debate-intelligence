@@ -565,9 +565,18 @@ None in part 1. The rulings change the spec in three places, for the PM to write
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-30
 
-**Notes:**
+**Notes:** Accepted, as a partial: part 1 of 5, the plain line and the withheld name.
+
+- **Read:** the whole change at 736931b against the rulings and the coach's words. The sentences are word for word, the line stands under the cite, and the copy and the Word file don't have it. No fault found.
+- **The coach** opened the four sample pages on 2026-12-30 and approved them.
+- **Tests:** joined with dev, 4,669 passed and 3 failed: the site, the worker, the cut and cite tests of `debate_core`, `tests/docs` and `tests/specs`, their slow tests included. The three are keyboard tests in Chromium that fail on dev too in my container. After v1-e09-t101 merged I joined again, and the 904 closest tests pass. Lint, links, specs and the import rules are clean.
+- **Planted faults:** 10, and the tests caught every one.
+- **The site's start:** the page now uses the rule from `author_sources.py`. The app loads the same 1,103 modules as before, so its start isn't slower.
+- **The question:** yes, the page says nothing when several authors have credentials that name none of them. "None for some of the authors" could be untrue.
+- **The deploy:** it can go out with the next deploy of dev's tub and worker. It needs none of its own.
+- **Left to CI, which must be green before the merge:** the rest of the suite, `tests/smoke` and `bucket_mode`.

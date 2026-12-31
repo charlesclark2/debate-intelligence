@@ -785,7 +785,7 @@ FELLOW: Final = "senior fellow at the Tidewater Institute"
         pytest.param(
             ("J. Quell",),
             ("Jane Quell", "John Quell"),
-            CiteRegion(RegionKind.BIO, f"Jane Quell is a {FELLOW}.", about="Jane Quell"),
+            CiteRegion(RegionKind.BIO, f"Jane Quell, John Quell's aunt, is a {FELLOW}.", about="Jane Quell"),
             id="two people one of the authors could be",
         ),
     ],

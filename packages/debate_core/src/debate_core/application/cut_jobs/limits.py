@@ -25,6 +25,11 @@ moment later would do better, and each try may be billed. :attr:`WatchedModel.en
 ends as. A declined request is not repaired either, so it leaves here as :class:`RequestDeclined`, which the
 structured-output guard passes on. A failure on Bedrock costs the job one article, as before.
 
+**A failed cite call ends nothing** (`v1-e42-t10`). The card is already marked up, and without the call it
+has the cite its page states. So a `cite.choose` call or its repair that fails, is declined, is cut off or
+finds no time left raises as any other, and sets none of :attr:`WatchedModel.out_of_time`,
+:attr:`WatchedModel.unavailable` and :attr:`WatchedModel.ended_by`. What it may have cost still counts.
+
 Each refusal is a :class:`~debate_core.application.errors.DomainError`, which `BatchCutService` records
 against its article and walks on from; every later article is then refused as well, so the walk ends. One
 exception: :class:`CutTookTooLong` during `card.mark_again` or its repair leaves the card already marked up,
@@ -53,6 +58,7 @@ from debate_core.application.author_sources import LINKED_PAGES_SECONDS
 from debate_core.application.batch_cut_service import Cutting, NotAskedFor, Retrieving
 from debate_core.application.budget import BudgetExceededError, UnpricedModelError
 from debate_core.application.card_types import CutRequest, CutResult
+from debate_core.application.cite_choice import CITE_CHOOSE_PROMPT_ID
 from debate_core.application.cut_jobs.record import CutFailure, CutStage
 from debate_core.application.errors import (
     InvalidModelOutput,
@@ -69,6 +75,7 @@ from debate_core.application.find_meter import cost_of_a_call
 from debate_core.application.ports.cite_pages import CitePage, CitePages, CitePageUnavailable
 from debate_core.application.ports.model_router import ModelRouter
 from debate_core.application.settings import ConfigurationError
+from debate_core.application.structured_output import repaired_prompt_id
 from debate_core.domain import AccessStatus
 from debate_core.domain.model_contracts import (
     EmbeddingResponse,
@@ -325,18 +332,23 @@ class WatchedModel:
         schema: type[OutputT],
         params: ModelParams | None = None,
     ) -> ModelResponse[OutputT]:
-        if self._checking:
-            self._checking = False
-            await self._report(CutStage.CUTTING)
+        for_the_cite = CITE_CHOOSE_PROMPT_ID in (prompt.prompt_id, repaired_prompt_id(prompt))
+        await self._say_the_stage(checking=for_the_cite)
         response = await self._timed(
-            lambda: self._delegate.generate_structured(task_class, prompt, schema, params)
+            lambda: self._delegate.generate_structured(task_class, prompt, schema, params),
+            marks_the_job=not for_the_cite,
         )
         self._count(response.usage)
         if prompt.prompt_id == CARD_MARKUP_PROMPT_ID:
-            # What follows the markup makes no model call: the cite, then the verifier.
-            self._checking = True
-            await self._report(CutStage.CHECKING)
+            # What follows the markup is the cite, then the verifier.
+            await self._say_the_stage(checking=True)
         return response
+
+    async def _say_the_stage(self, *, checking: bool) -> None:
+        """Say that the card is being checked, or a passage cut, when the page does not say so already."""
+        if checking is not self._checking:
+            self._checking = checking
+            await self._report(CutStage.CHECKING if checking else CutStage.CUTTING)
 
     async def embed(self, texts: Sequence[str]) -> EmbeddingResponse:
         return await self._timed(lambda: self._delegate.embed(texts))
@@ -344,10 +356,11 @@ class WatchedModel:
     async def rerank(self, query: str, documents: Sequence[str]) -> RerankResponse:
         return await self._timed(lambda: self._delegate.rerank(query, documents))
 
-    async def _timed[T](self, call: Callable[[], Awaitable[T]]) -> T:
+    async def _timed[T](self, call: Callable[[], Awaitable[T]], *, marks_the_job: bool = True) -> T:
+        """`call`'s answer by minute 14. A failure sets the job's marks unless `marks_the_job` is false."""
         left = self._started_at + MODEL_DEADLINE - self._clock()
         if left < MINIMUM_CALL_TIME:
-            self.out_of_time = True
+            self.out_of_time = self.out_of_time or marks_the_job
             raise CutTookTooLong
         limit = asyncio.timeout(left.total_seconds())
         try:
@@ -355,7 +368,8 @@ class WatchedModel:
                 return await call()
         except ModelDeclined as declined:
             self._count(declined.usage)
-            self.ended_by = CutFailure.MODEL_DECLINED
+            if marks_the_job:
+                self.ended_by = CutFailure.MODEL_DECLINED
             raise RequestDeclined from None
         except InvalidModelOutput as invalid:
             self._count(invalid.usage)
@@ -364,26 +378,31 @@ class WatchedModel:
             self._cost_is_not_known()
             if not limit.expired():
                 raise
-            self.out_of_time = True
+            self.out_of_time = self.out_of_time or marks_the_job
             raise CutTookTooLong from None
         except BaseException as failed:
             if not isinstance(failed, _NOT_BILLED):
                 self._cost_is_not_known()
-            self.unavailable = self.unavailable or isinstance(failed, ProviderError)
-            if isinstance(failed, ProviderError) and failed.provider == ModelProvider.ANTHROPIC_API.value:
-                self._end_by(failed)
+            if isinstance(failed, ProviderError):
+                self._provider_failed(failed, marks_the_job=marks_the_job)
             raise
 
-    def _end_by(self, failed: ProviderError) -> None:
-        self.ended_by = next(
-            (outcome for kind, outcome in _ENDED_BY if isinstance(failed, kind)), CutFailure.MODEL_UNAVAILABLE
-        )
-        named = failed.error_type or ""
-        logger.warning(
-            "a call to Anthropic failed: HTTP %s, %s",
-            failed.http_status or "none",
-            named if _ERROR_TYPE.fullmatch(named) else "no type",
-        )
+    def _provider_failed(self, failed: ProviderError, *, marks_the_job: bool) -> None:
+        at_anthropic = failed.provider == ModelProvider.ANTHROPIC_API.value
+        if marks_the_job:
+            self.unavailable = True
+            if at_anthropic:
+                self.ended_by = next(
+                    (outcome for kind, outcome in _ENDED_BY if isinstance(failed, kind)),
+                    CutFailure.MODEL_UNAVAILABLE,
+                )
+        if at_anthropic:
+            named = failed.error_type or ""
+            logger.warning(
+                "a call to Anthropic failed: HTTP %s, %s",
+                failed.http_status or "none",
+                named if _ERROR_TYPE.fullmatch(named) else "no type",
+            )
 
     def _count(self, usage: ModelUsage | None) -> None:
         """An answer with no token counts cannot be priced, and the usage log counts it as nothing."""

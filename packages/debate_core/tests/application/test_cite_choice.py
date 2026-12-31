@@ -15,6 +15,7 @@ from typing import Any, Final
 
 import pytest
 
+from debate_core.application import cite_choice
 from debate_core.application.budget import BudgetExceededError, UnpricedModelError
 from debate_core.application.citation_service import resolve_citation
 from debate_core.application.cite_choice import (
@@ -28,6 +29,7 @@ from debate_core.application.cite_choice import (
     DateOffer,
     apply_choice,
     choice_problems,
+    cite_chooser,
     cite_offer,
 )
 from debate_core.application.errors import ProviderUnavailable
@@ -692,6 +694,12 @@ def test_quals_still_unstated_after_the_repair_are_left_out_and_the_rest_is_used
             id="unreachable",
         ),
         pytest.param(
+            ConfigurationError("the routing file names no high_volume route"),
+            "the model could not be asked; the cite keeps its harvested values (CONFIGURATION_ERROR)",
+            "CONFIGURATION_ERROR",
+            id="no route",
+        ),
+        pytest.param(
             BudgetExceededError(
                 limit_name="per-run", limit_usd=0.01, spent_usd=0.0, ceiling_usd=0.02, model_id="haiku"
             ),
@@ -719,11 +727,41 @@ def test_a_choice_the_model_cannot_give_keeps_the_harvested_cite(
     assert outcome == ChoiceOutcome(citation=CITE, warning=warning, code=code)
 
 
-def test_a_configuration_error_is_not_a_choice_that_fell_open(prompts: PromptRegistry) -> None:
-    choosing, _ = chooser(prompts, ConfigurationError("the routing file names no high_volume route"))
+def test_a_chooser_of_a_prompt_nobody_registered_is_refused_when_it_is_built(
+    prompts: PromptRegistry,
+) -> None:
+    """A broken build stops the program at its start: once it runs, no failure costs a cite."""
+    guard = StructuredOutputGuard(ScriptedModelRouter([]), prompts)
 
-    with pytest.raises(ConfigurationError):
-        choose(choosing)
+    with pytest.raises(ConfigurationError, match=r"cite\.choose"):
+        CiteChooser(guard=guard, prompt_version="9.9.9")
+
+
+@pytest.mark.parametrize(
+    ("promoted", "configured", "asked"),
+    [(None, None, None), ("1.1.0", None, "1.1.0"), ("1.1.0", "1.0.0", "1.0.0"), (None, "1.0.0", "1.0.0")],
+)
+def test_the_version_asked_is_the_configured_one_else_the_promoted_one_else_none(
+    promoted: str | None,
+    configured: str | None,
+    asked: str | None,
+    prompts: PromptRegistry,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(cite_choice, "PROMOTED_CITE_CHOOSE_VERSION", promoted)
+
+    chooser = cite_chooser(StructuredOutputGuard(ScriptedModelRouter([]), prompts), configured=configured)
+
+    assert (None if chooser is None else chooser.prompt_version) == asked
+
+
+def test_a_promoted_version_no_prompt_file_has_is_refused_naming_the_pin(
+    prompts: PromptRegistry, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(cite_choice, "PROMOTED_CITE_CHOOSE_VERSION", "9.9.9")
+
+    with pytest.raises(ConfigurationError, match=r"config/promoted\.yaml.*cite\.choose@9\.9\.9"):
+        cite_chooser(StructuredOutputGuard(ScriptedModelRouter([]), prompts))
 
 
 def test_a_chooser_with_no_model_keeps_the_cite_and_says_so() -> None:

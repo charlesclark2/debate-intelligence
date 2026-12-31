@@ -25,6 +25,7 @@ from debate_core.application.budget import (
     CalendarMonth,
     Spend,
 )
+from debate_core.application.cite_choice import CiteChoice
 from debate_core.application.errors import InvalidModelOutput, OutputProblem
 from debate_core.application.structured_output import repair_prompt, validate_model_output
 from debate_core.domain.model_contracts import (
@@ -37,6 +38,8 @@ from debate_core.domain.model_contracts import (
     RerankResponse,
     TaskClass,
 )
+from debate_core.integrations.bedrock.router import converse_request
+from debate_core.integrations.models.prompt_registry import PromptRegistry
 from debate_core.integrations.models.routing_policy import RoutingPolicy
 from debate_core.integrations.models.usage import ModelPricing
 from debate_core.integrations.models.usage_router import RoutePricing
@@ -161,6 +164,44 @@ def test_the_same_card_call_on_another_model_keeps_the_pricing_of_one_token_a_by
     assert ceiling.model_id != "anthropic.claude-sonnet-4-6" and rates is not None
     expected = (bytes_of(prompt) * rates[0] + 16_384 * rates[1]) / 1000
     assert ceiling.usd == pytest.approx(expected, abs=1e-12)
+
+
+# ---------------------------------------------------------------------------------------------
+# cite.choose: a bound no request can pass (v1-e42-t10)
+# ---------------------------------------------------------------------------------------------
+
+PROMPTS = PromptRegistry.load(CONFIG.parent / "prompts")
+CITE_VERSIONS = [prompt.spec.version for prompt in PROMPTS.prompts if prompt.spec.prompt_id == "cite.choose"]
+TOOL_TOKENS = 700
+"""More than Anthropic's own wording of a tool call adds to a request, which no byte of ours shows."""
+
+
+def cite_call(version: str) -> ModelPrompt:
+    shown = {name: english(3_000) for name in ("url", "authors", "dates", "regions")}
+    return call(("cite.choose", version), **shown, max_quals_words=30, max_authors_with_quals=3)
+
+
+@pytest.mark.parametrize("repaired", [False, True], ids=["first-call", "its-repair"])
+@pytest.mark.parametrize("version", CITE_VERSIONS)
+def test_a_cite_calls_bound_covers_every_byte_of_its_request(version: str, repaired: bool) -> None:
+    """One token a byte, which no tokenizer passes, for the variables, and 6,000 for all the rest. A longer
+    wording or schema that no longer fits in those fails here, before any call."""
+    prompt = cite_call(version)
+    if repaired:
+        prompt = repair_prompt(prompt, PROMPTS.render(prompt), CiteChoice, [PROBLEM] * 20)
+    rendered = PROMPTS.render(prompt)
+    route = RoutingPolicy.load(CONFIG / "model_routing.prod.yaml").resolve(TaskClass.HIGH_VOLUME)
+    sent = converse_request(route, rendered.user, rendered.system, CiteChoice)
+    request = sum(
+        len(text.encode("utf-8"))
+        for text in (rendered.system or "", rendered.user, json.dumps(sent["toolConfig"], ensure_ascii=False))
+    )
+
+    ceiling = pricer().structured_ceiling(TaskClass.HIGH_VOLUME, prompt, None)
+
+    assert ceiling.input_bound is not None
+    assert ceiling.input_bound.tokens == bytes_of(prompt) + 6_000
+    assert request + TOOL_TOKENS <= ceiling.input_bound.tokens
 
 
 # ---------------------------------------------------------------------------------------------

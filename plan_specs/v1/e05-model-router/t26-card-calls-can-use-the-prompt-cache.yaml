@@ -112,7 +112,7 @@ spec:
         hold Bedrock's costs about 10% low, and that markup_choice_rule.py reads dollars. No other
         current document gives an old price as today's.
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

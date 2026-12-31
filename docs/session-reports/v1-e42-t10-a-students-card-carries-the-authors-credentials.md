@@ -765,3 +765,24 @@ this report is ACCEPTED. A later review is appended after this one; this one is 
 - **The question:** yes, the page says nothing when several authors have credentials that name none of them. "None for some of the authors" could be untrue.
 - **The deploy:** it can go out with the next deploy of dev's tub and worker. It needs none of its own.
 - **Left to CI, which must be green before the merge:** the rest of the suite, `tests/smoke` and `bucket_mode`.
+
+## PM review
+
+<!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
+this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
+
+**Verdict:** ACCEPTED
+<!-- ACCEPTED / CHANGES_REQUESTED -->
+
+**Reviewed by / date:** PM (Claude), 2026-12-31
+
+**Notes:** Accepted, as a partial: part 2 of 5, the shared code. Nobody's cards change until part 4 pins a version.
+
+- **Read:** the whole change to the code at 13c510c against the six rulings. The version has one rule, and the pin and the constant are tied. The credentials alone go only to the one author of the cite they are about, and are checked again as that author's. A failed cite call leaves the harvested cite and sets none of the job's three marks. No fault found.
+- **Tests:** joined with dev at 80c72203, 3,780 passed in the 79 test files that name the changed code. 16 failed, all in `test_tub_deploy.py`, which fails the same way on dev in my container.
+- **Planted faults:** 10, and the tests caught every one.
+- **Not repeated:** the comparison on the 174 saved sources and the recorded answers. It needs the coach's store, so it stands on the session's own count.
+- **The guard's count:** a bound that no request can pass is the right choice. The $0.006 is at today's price in the code. `v1-e05-t26` corrects that price, so it merges after this and works its figures out again.
+- **The question:** yes, the command line's note gets a small task of its own, in the next PM batch. It never runs beside `v1-e09-t89`, `t102` or `t103`.
+- **Still open:** ac2, ac3 and ac4 are NOT RUN. Parts 3 and 4 come next, together; part 5 is the operator's.
+- **Left to CI, which must be green before the merge:** the rest of the suite, `tests/smoke` and `bucket_mode`.

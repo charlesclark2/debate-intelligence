@@ -779,3 +779,51 @@ No confirmed value was lost. Four of the PDFs have one DOI on page 1, and no ans
 **Of the 43 cards, one changes: `ld-009`,** in its unconfirmed date. A meeting's days, which the first page also names, are no longer offered to `cite.choose`, and the day after its "Date:" label is. Its answer was recorded again, with one call.
 
 Replayed after that with no model, the golden cards score 0.880 and the second set 0.931, as before, with integrity 0 on both.
+
+## A student's web cut (`v1-e42-t10`)
+
+**The way a student's web cut would use `cite.choose` 1.1.0 scores 0.538 on quals, below the 0.65 its rule asks for. So 1.1.0 is not released or pinned.** The rule's other lines pass. The figures are of
+2026-12-31, at `0662f3e`, on the 30 golden cards and with recorded answers only: no model was called and nothing was recorded.
+
+A web cut takes less from the step than the coach's cut does, by the PM's rulings of 2026-12-30: only the credentials and never an author or a date, only for a person the page confirms as the author, and only from the
+article, with no linked page.
+
+| Cites | Cards | Cite score | Author | Date | Title | Publication | Quals | Quals present | Integrity |
+|---|---|---|---|---|---|---|---|---|---|
+| Web, no chooser | all 30 | 0.729 | 0.867 | 0.900 | 0.967 | 0.833 | 0.077 (26 cards) | 4 | 0 |
+| | dev 20 | 0.744 | 0.900 | 0.900 | 0.952 | 0.850 | 0.118 | 3 | 0 |
+| | held-out 10 | 0.699 | 0.800 | 0.900 | 0.997 | 0.800 | 0.000 | 1 | 0 |
+| **Web, with 1.1.0** | **all 30** | **0.821** | 0.867 | 0.900 | 0.967 | 0.833 | **0.538** | 18 | 0 |
+| | dev 20 | 0.838 | 0.900 | 0.900 | 0.952 | 0.850 | 0.588 | 13 | 0 |
+| | held-out 10 | 0.788 | 0.800 | 0.900 | 0.997 | 0.800 | 0.444 | 5 | 0 |
+| The coach's way, with 1.1.0 | all 30 | 0.880 | 0.967 | 0.900 | 0.967 | 0.833 | 0.731 | 25 | 0 |
+
+| The PM's rule for the pin | Counted | Result |
+|---|---|---|
+| Quals at least 0.65 | 0.538 | **Fails** |
+| The rise in quals is clear of chance | +0.462, interval +0.288 to +0.654 | Passes |
+| No other field falls by more than 0.02 | Each +0.000 | Passes |
+| Credentials the named page doesn't state: 0 | 0 | Passes |
+| A model's words shown as verified: 0 | 0 | Passes |
+
+**Two cards have no recorded answer with linked pages off,** because their recorded request holds a linked page's words. They keep the harvested cite in the table. Run apart with linked pages on, both get credentials, and the one
+of them that is scored for quals scores 1.000. If both recordings existed and were right, the web's quals would still be at most 0.577, since only one of the two is scored.
+
+**Where the quals are lost,** on the 26 cards whose gold has them:
+
+| Cards | What happens on the web | Points |
+|---|---|---|
+| 14 | The model writes the credentials | 12.0 |
+| 2 | The page's metadata states them, so the model isn't asked | 2.0 |
+| 6 | No person is confirmed as the author, so the model isn't asked. The coach's way scores 4.0 on them | 0 |
+| 3 | The model is asked and nothing is written. The coach's way scores 0 on them too | 0 |
+| 1 | No recorded answer | 0 |
+
+The six cards that are never asked about cap the web's score at 20 of 26, or 0.769, however well the model answers.
+
+```sh
+uv run scripts/run_cite_eval.py --arm web-no-chooser --split all --web
+uv run scripts/run_cite_eval.py --arm web-1.1.0 --split all --web --choose 1.1.0
+```
+
+With `--compare`, `--rule web` applies the PM's rule to the two reports.

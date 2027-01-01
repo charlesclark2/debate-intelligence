@@ -131,6 +131,7 @@ _PLACES: Final = {
     "landscape.html": "landscape",
     "landscape_report.html": "landscape",
     "landscape_report_part.html": "landscape",
+    "landscape_argument.html": "landscape",
     "landscape_school_view.html": "landscape",
     "landscape_piece.html": "landscape",
     "landscape_team.html": "landscape",

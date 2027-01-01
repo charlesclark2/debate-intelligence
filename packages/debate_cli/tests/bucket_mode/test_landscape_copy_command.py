@@ -25,9 +25,9 @@ import pytest
 from debate_cli.exit_codes import ExitCode
 from debate_core.application import landscape_copy
 from debate_core.application.caselist.run_lock import BucketWriteGuard, RunTerminated
-from debate_core.application.landscape_page_sizes import measure_school_view
+from debate_core.application.landscape_page_sizes import measure_landscape_pages
 from debate_core.application.landscape_run import BUNDLE_FILES
-from debate_core.domain.landscape_pages import SchoolViewPageSizes
+from debate_core.domain.landscape_pages import LandscapePageSizes
 from debate_core.integrations.s3 import S3EvidenceObjectStore
 from debate_core.testing.landscape_run import SOURCES, SYNTHETIC_RUN_TOPIC, plant_synthetic_run
 
@@ -139,10 +139,10 @@ def test_the_two_steps_copy_a_week_to_prod_and_name_nobody(
 ) -> None:
     """Every page is over a budget of one byte, so each kind of page is named: a school's and a team's too."""
 
-    def over_one_byte(markdown: str, caselist: str, *, budget: int) -> SchoolViewPageSizes:
-        return measure_school_view(markdown, caselist, budget=1)
+    def over_one_byte(report: str, school_view: str, caselist: str, *, budget: int) -> LandscapePageSizes:
+        return measure_landscape_pages(report, school_view, caselist, budget=1)
 
-    monkeypatch.setattr("debate_core.application.landscape_copy.measure_school_view", over_one_byte)
+    monkeypatch.setattr("debate_core.application.landscape_copy.measure_landscape_pages", over_one_byte)
     caplog.set_level("DEBUG")
     copying = TwoBuckets(world)
     assert copying.published
@@ -168,7 +168,7 @@ def test_the_two_steps_copy_a_week_to_prod_and_name_nobody(
             assert ran["data"]["upload"] == uploaded
         assert [one["name"] for one in ran["data"]["files"]] == list(BUNDLE_FILES)
         kinds = {page["kind"] for page in ran["data"]["pages_over_budget"]}
-        assert {"school", "team", "position"} <= kinds
+        assert {"school", "team", "position", "report-argument"} <= kinds
 
     assert copying.files(PROD_BUCKET) == copying.files(BUCKET) != {}
     assert copying.left_beside() == []

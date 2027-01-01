@@ -212,6 +212,7 @@ def test_audit_schema_names_every_landscape_page_kind_the_code_has_and_no_other(
         "caselists",
         "report",
         "report-part",
+        "report-argument",
         "school-view",
         "school",
         "team",

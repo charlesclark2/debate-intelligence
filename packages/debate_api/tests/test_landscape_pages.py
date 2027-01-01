@@ -24,7 +24,7 @@ from typing import Any, Final
 import pytest
 
 from debate_api.app import PRIVATE_NO_STORE
-from debate_core.application.landscape_page_sizes import measure_school_view
+from debate_core.application.landscape_page_sizes import measure_landscape_pages, measure_school_view
 from debate_core.application.landscape_report import LandscapeReportService
 from debate_core.arguments.landscape.render import render_schools_markdown
 from debate_core.domain.landscape_pages import PAGE_FRAME_ALLOWANCE, LandscapePage, heading_anchor
@@ -44,11 +44,13 @@ PARTS: Final = (
     "/landscape/synthpolicy26/report/negative",
     "/landscape/synthpolicy26/report/neither-side",
 )
+ARGUMENT: Final = "/landscape/synthpolicy26/report/negative/invented-da"
 SCHOOL_VIEW: Final = "/landscape/synthpolicy26/schools"
 LANDSCAPE_PAGES: Final = (
     "/landscape",
     REPORT,
     *PARTS,
+    ARGUMENT,
     SCHOOL_VIEW,
     "/landscape/synthpolicy26/schools/ashgrove",
     "/landscape/synthpolicy26/schools/birch-hollow",
@@ -154,14 +156,14 @@ def test_the_reports_front_page_holds_its_header_and_one_contents_list_linking_t
         (
             PARTS[0],
             "Affirmative",
-            ["affirmative-positions", "affs"],
-            "<td>Invented aff (<code>invented-aff</code>)</td>",
+            ["affs"],
+            f'<a href="{PARTS[0]}/invented-aff"><strong>Invented aff</strong>',
         ),
         (
             PARTS[1],
             "Negative",
-            ["negative-positions", "disadvantages", "counterplan-texts", "counterplan-texts-2"],
-            "<td>Invented DA (<code>invented-da</code>)</td>",
+            ["disadvantages", "counterplan-texts", "counterplan-texts-2"],
+            f'<a href="{ARGUMENT}"><strong>Invented DA</strong>',
         ),
         (PARTS[2], "Neither side", ["overviews", "unclassified"], '<a href="#overviews">overviews</a>'),
     ],
@@ -182,27 +184,35 @@ def test_each_part_is_its_own_page_with_every_heading_anchored(
         ("/landscape/synthpolicy26/report/neither-side", "Neither side"),
     ]
     assert part.count('aria-current="page"') == 1
+    assert 'aria-label="In this part"' not in part, "a list has its kinds, and no list of sections"
 
 
-@pytest.mark.parametrize(
-    ("path", "sections"),
-    [
-        (PARTS[0], [("#affirmative-positions", "Affirmative positions")]),
-        (
-            PARTS[1],
-            [("#negative-positions", "Negative positions"), ("#counterplan-texts", "Counterplan texts")],
-        ),
-        (PARTS[2], [("#overviews", "Overviews"), ("#unclassified", "Unclassified")]),
-    ],
-)
-def test_a_part_lists_its_own_sections_and_no_other_parts(
-    member: Any, path: str, sections: list[tuple[str, str]]
+def test_an_argument_and_its_teams_link_to_each_other_only_where_the_report_and_the_view_both_have_it(
+    make_world: Any, landscape_store: Any, landscape_files: dict[str, bytes]
 ) -> None:
-    """`v1-e39-t40`. Every one lands on a heading of this page: the test above holds their ids."""
-    part = main_of(page(member, path))
-    listed = part.split('<nav class="in-part" aria-label="In this part">', 1)[1].split("</nav>", 1)[0]
-
-    assert links_in(listed) == sections
+    """`v1-e39-t43`. The fixtures' goldens hold both links; here one side or the other lacks the position."""
+    bundle = "reports/landscape/synthpolicy26/2026-10-20/"
+    report, view = (landscape_files[bundle + name].decode() for name in ("report.md", "schools.md"))
+    for files, path, links in (
+        ({"report.md": report}, ARGUMENT, [PARTS[1]]),
+        (
+            {"report.md": report, "schools.md": view.replace("#### `invented-da`", "#### `other-da`")},
+            ARGUMENT,
+            [PARTS[1]],
+        ),
+        (
+            {"report.md": report.replace("`invented-da`", "`other-da`"), "schools.md": view},
+            "/landscape/synthpolicy26/positions/invented-da",
+            [SCHOOL_VIEW],
+        ),
+    ):
+        world = make_world(
+            landscape_objects=landscape_store({bundle + name: text.encode() for name, text in files.items()})
+        )
+        world.signed_in_student()
+        back = main_of(page(world, path)).split("</nav>", 1)[0]
+        assert [href for href, _ in links_in(back)] == links, path
+        world.services.search_index.close()
 
 
 def test_every_contents_link_lands_on_a_heading_of_its_part(member: Any) -> None:
@@ -387,6 +397,7 @@ def test_a_position_page_links_each_team_page_in_a_new_tab_and_shows_none_as_tex
     new_tab = 'target="_blank" rel="noopener noreferrer"'
     assert re.findall(r"<a [^>]*>", position) == [
         '<a href="/landscape/synthpolicy26/schools">',
+        f'<a href="{ARGUMENT}">',
         f'<a href="https://opencaselist.com/synthpolicy26/Ashgrove/AB" {new_tab}>',
         f'<a href="https://opencaselist.com/synthpolicy26/Birch-Hollow/EF" {new_tab}>',
     ]
@@ -414,6 +425,10 @@ def test_a_report_with_no_school_view_says_so_and_links_to_none(member: Any) -> 
         "/landscape/synthpolicy26/positions/invented-da%20",
         "/landscape/synthpolicy26/report/no-such-part",
         "/landscape/synthpolicy26/report/Negative",
+        f"{PARTS[1]}/no-such-position",
+        f"{PARTS[1]}/Invented%20DA",
+        f"{PARTS[1]}/invented-da%20",
+        f"{PARTS[0]}/invented-da",
         "/landscape/synthld26/report/affirmative",
         "/landscape/synthld26/schools/ashgrove",
     ],
@@ -449,8 +464,9 @@ def test_no_landscape_page_body_offers_search_download_or_share(member: Any, pat
     assert re.findall(r"<form\b[^>]*>", body) == []
     for hook in ("data-tub-cart", "data-tub-download", "data-tub-copy", 'role="search"', "download="):
         assert hook not in body, (path, hook)
-    # "Share of teams" is a report column; a share link would be a link, or a hook for one.
-    assert [words for _, words in links_in(body) if "share" in words.lower()] == []
+    # "Share of teams" is a report column, in a list's rows too; a share link would be a link, or a hook.
+    links = [words.lower().replace("share of teams", "") for _, words in links_in(body)]
+    assert [words for words in links if "share" in words] == []
     assert "data-tub-share" not in body and "navigator.share" not in body
 
 
@@ -777,17 +793,33 @@ Each team's rounds, on a page of its own:
 """
 
 
-def test_every_school_view_pages_frame_with_a_long_heading_is_within_the_allowance(
+def long_headings_report() -> str:
+    """One part and one argument, each with a long name (`v1-e39-t43`)."""
+    return f"""# Argument landscape: {LONG}through 2026-09-15
+
+# {LONG}Part
+
+## Affirmative positions
+
+### Affs
+
+| Position | Rounds | Teams |
+|---|---|---|
+| {LONG}aff (`invented-da`) | 1 | 1 |
+"""
+
+
+def test_every_measured_pages_frame_with_a_long_heading_is_within_the_allowance(
     make_world: Any, landscape_store: Any
 ) -> None:
     """The PM's ruling of 2026-11-07, Q4: what a page sends besides the body the report measures, its
     header, chrome and headings and the pilot's script and stylesheet, is at most the allowance, so the
     check never measures a page smaller than the pilot sends it."""
-    markdown = long_headings_view()
+    report, markdown = long_headings_report(), long_headings_view()
     world = make_world(
         landscape_objects=landscape_store(
             {
-                "reports/landscape/synthpolicy26/2026-09-15/report.md": large_report().encode(),
+                "reports/landscape/synthpolicy26/2026-09-15/report.md": report.encode(),
                 "reports/landscape/synthpolicy26/2026-09-15/schools.md": markdown.encode(),
             }
         )
@@ -796,13 +828,16 @@ def test_every_school_view_pages_frame_with_a_long_heading_is_within_the_allowan
     state = world.app.state.pilot
     assets = len(state.app_script.content) + len(state.app_stylesheet.content)
     school = heading_anchor(f"{LONG}School")
+    part = f"{REPORT}/report/{heading_anchor(f'{LONG}Part')}"
     paths = {
+        LandscapePage.REPORT_PART: part,
+        LandscapePage.REPORT_ARGUMENT: f"{part}/invented-da",
         LandscapePage.SCHOOL_VIEW: SCHOOL_VIEW,
         LandscapePage.SCHOOL: f"/landscape/synthpolicy26/schools/{school}",
         LandscapePage.TEAM: f"/landscape/synthpolicy26/schools/{school}/{heading_anchor(f'{LONG}Team')}",
         LandscapePage.POSITION: "/landscape/synthpolicy26/positions/invented-da",
     }
-    measured = {page.kind: page for page in measure_school_view(markdown, "synthpolicy26").pages}
+    measured = {page.kind: page for page in measure_landscape_pages(report, markdown, "synthpolicy26").pages}
 
     frames = {}
     for kind, path in paths.items():
@@ -811,10 +846,6 @@ def test_every_school_view_pages_frame_with_a_long_heading_is_within_the_allowan
         assert LONG.strip() in response.text, path
         frames[kind] = len(response.content) + assets - measured[kind].body_bytes
         assert measured[kind].bytes >= len(response.content) + assets, kind
-    assert set(frames) == set(LandscapePage) - {
-        LandscapePage.CASELISTS,
-        LandscapePage.REPORT,
-        LandscapePage.REPORT_PART,
-    }
+    assert set(frames) == set(LandscapePage) - {LandscapePage.CASELISTS, LandscapePage.REPORT}
     assert max(frames.values()) <= PAGE_FRAME_ALLOWANCE, frames
     world.services.search_index.close()

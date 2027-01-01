@@ -241,8 +241,9 @@ def _is_running_text(rows: Sequence[PrintedRow]) -> bool:
 
 def _is_its_title(rows: Sequence[PrintedRow], title: str) -> bool:
     """Whether a page sets `title` as its own: in its largest type, or, all in one type, before all but one
-    heading. A list of contents names the headings inside a work, and not the work."""
-    if any("contents" in folded(row.text) for row in rows):
+    heading. A list of contents names the headings inside a work, and not the work; a page without words
+    sets no title."""
+    if not rows or any("contents" in folded(row.text) for row in rows):
         return False
     wanted = letters(title)
     largest = max(row.size for row in rows)

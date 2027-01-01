@@ -16,6 +16,7 @@ from tests.fixtures.extraction.build_pdf_fixtures import Drawn, DrawnLine, Piece
 
 from debate_core.domain.enums import CitationFieldSource
 from debate_core.integrations.pdf_extractor import PdfMetadataReader
+from debate_core.retrieval.citation_harvest import CitationCandidates
 
 WHO: Final = "who studied the harbor for the board"
 type Line = str | tuple[str | SetOff, ...]
@@ -59,18 +60,23 @@ def page(
     ]
 
 
-def authors(*pages: Sequence[Drawn], info: dict[str, str] | None = None) -> dict[str, CitationFieldSource]:
-    """The authors the reader finds in a PDF of `pages`, and how each is known."""
+def candidates(*pages: Sequence[Drawn], info: dict[str, str] | None = None) -> CitationCandidates:
+    """What the reader finds in a PDF of `pages` whose file states `info`."""
     writer = pypdf.PdfWriter(clone_from=pypdf.PdfReader(BytesIO(pdf_bytes(pages))))
     writer.add_metadata(info or {})
     raw = BytesIO()
     writer.write(raw)
-    found = PdfMetadataReader().read(
+    return PdfMetadataReader().read(
         raw.getvalue(),
         content_type="application/pdf",
         retrieved_url="https://harbor.example/silt.pdf",
         retrieved_at=datetime(2026, 1, 2, tzinfo=UTC),
     )
+
+
+def authors(*pages: Sequence[Drawn], info: dict[str, str] | None = None) -> dict[str, CitationFieldSource]:
+    """The authors the reader finds in a PDF of `pages`, and how each is known."""
+    found = candidates(*pages, info=info)
     assert not found.organization_authors
     return {name: author.source for author in found.authors for name in author.value}
 
@@ -221,6 +227,12 @@ def test_a_later_pages_heading_names_an_author_only_when_it_is_the_works_title_w
     first = cover if front is COVER else down(front, 740.0, 11.0)
     second = page([MARA, "President and CEO, Harbor Foundation"], title=heading)
     assert authors(first, second, down(BODY, 740.0, 11.0)) == guessed(*expected)
+
+
+def test_a_cover_that_is_a_picture_leaves_what_the_file_states_without_a_byline() -> None:
+    pages: tuple[list[Drawn], ...] = ([], page([MARA, PROFESSOR], title="Who We Are Today"))
+    assert authors(*pages, info={"/Title": TITLE}) == {}
+    assert [title.value for title in candidates(*pages, info={"/Title": TITLE}).title] == [TITLE]
 
 
 def test_the_files_title_and_the_largest_type_say_which_heading_is_the_works_without_a_byline() -> None:

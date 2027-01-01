@@ -8,11 +8,14 @@ step could use the other's credentials without failing here. The stops themselve
 
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import re
 import signal
+import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Final
@@ -20,6 +23,8 @@ from typing import Any, Final
 import pytest
 
 from debate_cli.exit_codes import ExitCode
+from debate_core.application import landscape_copy
+from debate_core.application.caselist.run_lock import BucketWriteGuard, RunTerminated
 from debate_core.application.landscape_page_sizes import measure_school_view
 from debate_core.application.landscape_run import BUNDLE_FILES
 from debate_core.domain.landscape_pages import SchoolViewPageSizes
@@ -249,3 +254,129 @@ def test_an_interrupted_step_leaves_no_local_copy(
     assert copying.left_beside() == []
     assert "report.md" not in copying.files(PROD_BUCKET)
     assert signal.getsignal(sent) == before
+
+
+@pytest.mark.parametrize(
+    ("step", "sent", "again"),
+    [
+        ("save", signal.SIGTERM, None),
+        ("upload", signal.SIGHUP, None),
+        ("save", signal.SIGINT, signal.SIGINT),
+    ],
+    ids=["save, told to stop", "upload, the window closed", "save, control-C twice"],
+)
+def test_a_stop_while_a_download_thread_starts_waits_for_that_thread(
+    world: World,
+    monkeypatch: pytest.MonkeyPatch,
+    step: str,
+    sent: signal.Signals,
+    again: signal.Signals | None,
+) -> None:
+    """The signal lands inside the thread's start, before the executor has recorded the thread.
+
+    The download then holds its file back until the local copy is deleted, and for 0.3 s at most: a step
+    that does not wait for it deletes first, and the file is written again, every time. A second signal
+    lands once the step is waiting. asyncio's own five-minute limit on that wait is cut to nothing here.
+    """
+    copying = TwoBuckets(world)
+    assert world.run(*copying.save("--execute"))["exit_code"] == ExitCode.OK
+    get_file, download = S3EvidenceObjectStore.get_file, S3EvidenceObjectStore._get_file  # pyright: ignore[reportPrivateUsage]
+    start, delete = threading.Thread.start, landscape_copy._delete  # pyright: ignore[reportPrivateUsage]
+    waited_for, deleted = threading.Event(), threading.Event()
+    happened: list[str] = []
+    downloading: list[threading.Thread] = []
+
+    class Downloads(ThreadPoolExecutor):
+        def shutdown(self, wait: bool = True, *, cancel_futures: bool = False) -> None:
+            waited_for.set()
+            super().shutdown(wait, cancel_futures=cancel_futures)
+
+    async def on_a_new_thread(store: S3EvidenceObjectStore, key: str, destination: Path) -> Any:
+        if key == f"{PREFIX}schools.md":
+            asyncio.get_running_loop().set_default_executor(Downloads(thread_name_prefix="schools.md"))
+        return await get_file(store, key, destination)
+
+    def interrupted(thread: threading.Thread) -> None:
+        start(thread)
+        if thread.name.startswith("schools.md"):
+            downloading.append(thread)
+            signal.raise_signal(sent)
+
+    def held_back(store: S3EvidenceObjectStore, key: str, destination: Path) -> Any:
+        if key == f"{PREFIX}schools.md":
+            if again is not None and waited_for.wait(10):
+                signal.pthread_kill(threading.main_thread().ident or 0, again)
+            deleted.wait(0.3)
+            happened.append("downloaded")
+        return download(store, key, destination)
+
+    def recorded(directory: Path) -> None:
+        delete(directory)
+        if downloading:
+            happened.append("deleted")
+            deleted.set()
+
+    monkeypatch.setattr(S3EvidenceObjectStore, "get_file", on_a_new_thread)
+    monkeypatch.setattr(S3EvidenceObjectStore, "_get_file", held_back)
+    monkeypatch.setattr(threading.Thread, "start", interrupted)
+    monkeypatch.setattr(landscape_copy, "_delete", recorded)
+    monkeypatch.setattr("asyncio.constants.THREAD_JOIN_TIMEOUT", 0.01)
+    before = signal.getsignal(sent)
+
+    ran = world.invoke(
+        "--json",
+        *(copying.save("--execute") if step == "save" else copying.upload("--execute", "--confirm-prod")),
+    )
+
+    ended = [not thread.is_alive() for thread in downloading]
+    for thread in downloading:
+        thread.join(timeout=10)
+    assert copying.left_beside() == []
+    assert ended == [True]
+    assert happened[:2] == ["downloaded", "deleted"]
+    if sent is signal.SIGINT:
+        assert (ran.exit_code, ran.output) == (128 + signal.SIGINT, "")
+    else:
+        assert ran.exit_code == ExitCode.DOMAIN_FAILURE
+        assert json.loads(ran.stdout)["error"]["message"] == str(RunTerminated())
+    assert "report.md" not in copying.files(PROD_BUCKET)
+    assert signal.getsignal(sent) == before
+
+
+@pytest.mark.parametrize(
+    "when",
+    ["upload, before its loop starts", "upload, after its loop has ended", "save, after its loop has ended"],
+)
+def test_a_stop_outside_the_loop_deletes_the_saved_copy(
+    world: World, monkeypatch: pytest.MonkeyPatch, when: str
+) -> None:
+    """Prod's lock is being asked about, or a finished step is deleting the directory it worked in."""
+    copying = TwoBuckets(world)
+    assert world.run(*copying.save("--execute"))["exit_code"] == ExitCode.OK
+    saved = copying.left_beside()
+    delete = landscape_copy._delete  # pyright: ignore[reportPrivateUsage]
+    saved_then: list[list[str]] = []
+
+    def told(*_: object) -> None:
+        saved_then.append([name for name in copying.left_beside() if name in saved])
+        signal.raise_signal(signal.SIGTERM)
+
+    def told_while_deleting(directory: Path) -> None:
+        if directory.name not in saved:
+            told()
+        delete(directory)
+
+    save = when.startswith("save")
+    arguments = copying.save("--execute") if save else copying.upload("--execute", "--confirm-prod")
+    if "before" in when:
+        monkeypatch.setattr(BucketWriteGuard, "refuse_a_seeded_bucket", staticmethod(told))
+    else:
+        monkeypatch.setattr(landscape_copy, "_delete", told_while_deleting)
+
+    ran = world.run(*arguments)
+
+    assert saved_then == [saved], "the saved copy was there when the signal came"
+    assert copying.left_beside() == []
+    assert (ran["exit_code"], ran["error"]["code"]) == (ExitCode.DOMAIN_FAILURE, "RUN_TERMINATED")
+    finished_upload = when == "upload, after its loop has ended"
+    assert copying.files(PROD_BUCKET) == (copying.files(BUCKET) if finished_upload else {})

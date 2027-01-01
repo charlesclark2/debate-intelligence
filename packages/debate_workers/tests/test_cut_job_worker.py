@@ -405,6 +405,24 @@ def test_a_cut_jobs_next_call_is_held_to_what_a_call_past_its_bound_really_spent
     assert (prompts(cut_world), job.failure, job.cost) == (asked, failure, CutCost(cost))
 
 
+def test_a_cut_job_is_refused_the_readings_repair_that_its_money_covers_only_without_the_wording(
+    cut_world: CutWorkerWorld,
+) -> None:
+    """One query is too few, so the reading is repaired. $0.0241 is left of the $0.75. The repair was held at
+    about $0.021 until `v1-e42-t41`, and is held at $0.0066 more with its wording."""
+    cut_world.bedrock.reading = {"queries": ["autonomous weapons threshold for war"]}
+    cut_world.bedrock.billed = {"search.claim": (659_400, 100)}
+    cut_world.queue()
+
+    job = cut_world.run()
+
+    assert (prompts(cut_world), job.failure, job.cost) == (
+        ["search.claim"],
+        CutFailure.LIMIT_REACHED,
+        CutCost(725_890),
+    )
+
+
 def test_every_card_call_a_cut_job_makes_has_a_measured_bound(cut_world: CutWorkerWorld) -> None:
     cut_world.queue()
     cut_world.run()
@@ -426,11 +444,12 @@ def test_every_card_call_a_cut_job_makes_has_a_measured_bound(cut_world: CutWork
 def test_a_cut_jobs_log_says_when_a_call_used_more_than_its_bound(
     cut_world: CutWorkerWorld, own_root_logger: logging.Logger
 ) -> None:
-    """The reading of the sentence is past one token a byte in every cut, and says nothing."""
+    """The reading of the sentence uses more than its variables' bytes here, and says nothing: its bound
+    takes in the wording too (`v1-e42-t41`)."""
     stream = StringIO()
     configure_worker_logging(stream)
     cut_world.bedrock.input_tokens = 20_000
-    cut_world.bedrock.billed = {CITE_CALL: (1_000, 100)}
+    cut_world.bedrock.billed = {CITE_CALL: (1_000, 100), "search.claim": (10_000, 100)}
     cut_world.queue()
 
     job = cut_world.run()

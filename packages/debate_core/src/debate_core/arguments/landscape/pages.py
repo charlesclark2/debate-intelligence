@@ -67,6 +67,17 @@ from urllib.parse import quote
 from markdown_it import MarkdownIt
 from markdown_it.token import Token
 
+from debate_core.arguments.landscape.page_sections import Section, plain, split_sections
+from debate_core.arguments.landscape.report_arguments import (
+    FRAMEWORK,
+    IMPACTS,
+    LINK_CHAIN,
+    Argument,
+    CountedSection,
+    Kind,
+    PartList,
+    split_report,
+)
 from debate_core.domain.landscape_pages import (
     PAGE_FRAME_ALLOWANCE,
     POSITION_PAGE_LIMIT,
@@ -83,10 +94,12 @@ __all__ = [
     "ReportPart",
     "RenderedReport",
     "RenderedSchoolView",
+    "ReportArgument",
     "position_href",
     "render_markdown",
     "render_report",
     "render_school_view",
+    "report_argument_href",
     "report_part_href",
     "team_href",
 ]
@@ -114,13 +127,30 @@ class ContentsEntry:
 
 
 @dataclass(frozen=True, slots=True)
+class ReportArgument:
+    """One argument of the report, on a page of its own under the part that lists it (`v1-e39-t43`)."""
+
+    heading: str
+    """Its name, which is never its address."""
+    path: str
+    """The page's last path segment: the position's id."""
+    part: str
+    """The path of the part whose list it is on, the only one it has an address under."""
+    body_html: str
+
+
+@dataclass(frozen=True, slots=True)
 class ReportPart:
-    """One `#` part of the report, on its own page."""
+    """One `#` part of the report: its list of arguments, or its whole page when it is not cut into any."""
 
     heading: str
     path: str
     """The page's last path segment: the part heading's anchor."""
     body_html: str
+    is_list: bool = False
+    """Whether the report's arguments have pages of their own, so that this page is a list of them."""
+    arguments: tuple[ReportArgument, ...] = ()
+    """In the list's order."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -133,6 +163,10 @@ class RenderedReport:
 
     def part(self, path: str) -> ReportPart | None:
         return next((one for one in self.parts if one.path == path), None)
+
+    def argument(self, position: str) -> ReportArgument | None:
+        """The page of the argument with this position id, whichever part lists it."""
+        return next((one for part in self.parts for one in part.arguments if one.path == position), None)
 
 
 @dataclass(frozen=True, slots=True)
@@ -200,20 +234,6 @@ class RenderedSchoolView:
         return next((one for kind in self.kinds for one in kind.positions if one.path == path), None)
 
 
-@dataclass(slots=True)
-class _Section:
-    """A top-level heading and the blocks up to the next one."""
-
-    level: int
-    text: str
-    heading: list[Token]
-    body: list[Token] = field(default_factory=list[Token])
-
-    @property
-    def tokens(self) -> list[Token]:
-        return [*self.heading, *self.body]
-
-
 def render_markdown(markdown: str, *, caselist: str, team_pages: bool = False) -> str:
     """One piece of Markdown as one page's HTML, with its headings anchored and its links checked."""
     return _render(_MARKDOWN.parse(markdown), caselist=caselist, team_pages=team_pages, anchors=Anchors())
@@ -229,13 +249,19 @@ def report_part_href(address: str, path: str) -> str:
     return f"{address}/report/{quote(path)}"
 
 
+def report_argument_href(address: str, argument: ReportArgument) -> str:
+    """Where an argument's page is: its position id, under the part that lists it (`v1-e39-t43`)."""
+    return f"{report_part_href(address, argument.part)}/{quote(argument.path)}"
+
+
 def render_report(markdown: str, caselist: str, *, topic: str | None = None) -> RenderedReport:
-    """`report.md` as its pages: the front page with its contents list, and one page per `#` part.
+    """`report.md` as its pages: the front page with its contents list, and one page per `#` part, a list
+    of its arguments with a page for each where :func:`split_report` can tell them apart.
 
     Every link to another of its pages stays under the report's own address: `caselist`'s, or with `topic`
     that earlier topic's (`v1-e39-t39`)."""
     address = landscape_address(caselist, topic)
-    preamble, sections = _split(_MARKDOWN.parse(markdown))
+    preamble, sections = split_sections(_MARKDOWN.parse(markdown))
     title, sections = _title(sections)
     kept = _without_contents(sections)
     first_part = next((index for index, one in enumerate(kept) if one.level == 1), len(kept))
@@ -246,9 +272,9 @@ def render_report(markdown: str, caselist: str, *, topic: str | None = None) -> 
             if section.level == 2:
                 contents.append(ContentsEntry(section.text, f"#{anchor}"))
     front_tokens = [*preamble, *(token for section in kept[:first_part] for token in section.tokens)]
-    parts: list[ReportPart] = []
-    paths = Anchors()
-    for heading, below in _parts(kept[first_part:]):
+    below_parts, paths = _parts(kept[first_part:]), Anchors()
+    pages: list[tuple[str, Anchors]] = []
+    for heading, below in below_parts:
         path, page = paths.add(heading.text), Anchors()
         href = report_part_href(address, path)
         entries: list[ContentsEntry] = []
@@ -257,9 +283,23 @@ def render_report(markdown: str, caselist: str, *, topic: str | None = None) -> 
             if section.level == 2:
                 entries.append(ContentsEntry(section.text, f"{href}#{anchor}"))
         contents.append(ContentsEntry(heading.text, href, tuple(entries)))
-        tokens = [*heading.body, *(token for section in below for token in section.tokens)]
+        pages.append((path, page))
+    lists = split_report(front_tokens, below_parts) or [None] * len(pages)
+    parts: list[ReportPart] = []
+    for (heading, below), (path, page), listed in zip(below_parts, pages, lists, strict=True):
+        if listed is None:
+            tokens = [*heading.body, *(token for section in below for token in section.tokens)]
+            body = _render(tokens, caselist=caselist, team_pages=False, anchors=page)
+            parts.append(ReportPart(heading.text, path, body))
+            continue
+        arguments = [
+            (one, ReportArgument(one.label, one.id, path, _argument_body(one, caselist)))
+            for one in listed.arguments
+        ]
+        hrefs = {one.id: report_argument_href(address, page_of) for one, page_of in arguments}
+        body = _list_body(listed, heading.text, hrefs, caselist, page)
         parts.append(
-            ReportPart(heading.text, path, _render(tokens, caselist=caselist, team_pages=False, anchors=page))
+            ReportPart(heading.text, path, body, is_list=True, arguments=tuple(one for _, one in arguments))
         )
     return RenderedReport(
         title=title,
@@ -269,9 +309,9 @@ def render_report(markdown: str, caselist: str, *, topic: str | None = None) -> 
     )
 
 
-def _parts(sections: Sequence[_Section]) -> list[tuple[_Section, list[_Section]]]:
+def _parts(sections: Sequence[Section]) -> list[tuple[Section, list[Section]]]:
     """Each `#` part's heading and the sections under it, up to the next part."""
-    parts: list[tuple[_Section, list[_Section]]] = []
+    parts: list[tuple[Section, list[Section]]] = []
     for section in sections:
         if section.level == 1:
             parts.append((section, []))
@@ -280,11 +320,131 @@ def _parts(sections: Sequence[_Section]) -> list[tuple[_Section, list[_Section]]
     return parts
 
 
+# --------------------------------------------------------------------------------------------
+# A part as a list, and an argument's page (v1-e39-t43)
+# --------------------------------------------------------------------------------------------
+
+
+def _list_body(listed: PartList, part: str, hrefs: Mapping[str, str], caselist: str, page: Anchors) -> str:
+    """A part's list: each kind's arguments, the sections it shows as written, then how it was counted."""
+
+    def rendered(tokens: Sequence[Token]) -> str:
+        return _render(tokens, caselist=caselist, team_pages=False, anchors=page)
+
+    out = [rendered(listed.lead)]
+    for side in listed.sides:
+        anchor, name = _heading_id(side.section), _text(side.section.text)
+        # "Affirmative positions" on the Affirmative page would say the page's own title again.
+        repeats = side.section.text == f"{part} positions"
+        out.append(
+            f'<section id="{anchor}" aria-label="{name}">\n'
+            if repeats
+            else f'<section aria-labelledby="{anchor}">\n<h2 id="{anchor}">{name}</h2>\n'
+        )
+        out.append(rendered(side.section.body))
+        out += [
+            _kind_html(kind, 2 if repeats else 3, hrefs, page, rendered(kind.other)) for kind in side.kinds
+        ]
+        out.append("</section>\n")
+    out += [_kind_html(kind, 2, hrefs, page, "") for kind in listed.unlisted]
+    out.append(rendered([token for section in listed.shown for token in section.tokens]))
+    if listed.counted:
+        out.append(_counted("".join(_counted_heading(one) + rendered(one.tokens) for one in listed.counted)))
+    return "".join(out)
+
+
+def _kind_html(kind: Kind, level: int, hrefs: Mapping[str, str], page: Anchors, other: str) -> str:
+    """One kind's heading and its arguments, each a row that is one link to the argument's page."""
+    if isinstance(kind.heading, Section):
+        name, anchor = kind.heading.text, _heading_id(kind.heading)
+    else:
+        name, anchor = kind.heading, page.add(kind.heading)
+    rows = "".join(_row_html(one, hrefs[one.id]) for one in kind.arguments)
+    held = f'<ul class="argument-list">\n{rows}</ul>\n' if rows else ""
+    return f'<h{level} id="{anchor}">{_text(name)}</h{level}>\n{held}{other}'
+
+
+def _row_html(argument: Argument, href: str) -> str:
+    moved = argument.moved_section
+    # A section that is now on this argument's page is still linked to by its old anchor on the list.
+    at = f' id="{_heading_id(moved)}"' if moved is not None else ""
+    argues, readers = argument.argues_words, _readers(argument)
+    return (
+        f'<li{at}><a href="{_text(href)}"><strong>{_text(argument.label)}</strong>'
+        + (f' <span class="argues">{_text(argues)}</span>' if argues else "")
+        + (f' <span class="readers">{readers}{_bar(argument.share)}</span>' if readers else "")
+        + "</a></li>\n"
+    )
+
+
+def _argument_body(argument: Argument, caselist: str) -> str:
+    """An argument's page under its name: what it argues, who reads it, its link chain, impacts and
+    framework cards, its blocks from the report's other sections in their order, then its own row."""
+    page = Anchors()
+    first = (LINK_CHAIN, IMPACTS, FRAMEWORK)
+    pieces = [one for name in first for one in argument.pieces if one.heading == name]
+    pieces += [one for one in argument.pieces if one.heading not in first]
+
+    def rendered(tokens: Sequence[Token]) -> str:
+        return _render(tokens, caselist=caselist, team_pages=False, anchors=page)
+
+    headings = [(page.add(piece.heading), piece) for piece in pieces]
+    out = [rendered(argument.argues)]
+    readers = _readers(argument)
+    if readers:
+        out.append(f"<p>Read by {readers}.</p>\n")
+    for anchor, piece in headings:
+        out.append(f'<h2 id="{anchor}">{_text(piece.heading)}</h2>\n')
+        out += [f"<p>{_text(note)}</p>\n" for note in piece.notes]
+        out.append(rendered(piece.tokens))
+    if argument.row:
+        out.append(_counted(rendered(argument.row)))
+    return "".join(out)
+
+
+def _readers(argument: Argument) -> str:
+    """How many teams read it, of how many where the report's own numbers say so (`5 of 6 teams`)."""
+    if argument.teams is None:
+        return ""
+    if argument.disclosed is not None:
+        return f"{argument.teams:,} of {argument.disclosed:,} {_teams(argument.disclosed)}"
+    share = f", share of teams {argument.share}" if argument.share else ""
+    return f"{argument.teams:,} {_teams(argument.teams)}{share}"
+
+
+def _teams(count: int) -> str:
+    return "team" if count == 1 else "teams"
+
+
+def _bar(share: str | None) -> str:
+    """The share of teams as a thin bar, beside the words that say it; drawn with no style of its own."""
+    if share is None:
+        return ""
+    return (
+        '<svg viewBox="0 0 100 1" preserveAspectRatio="none" aria-hidden="true">'
+        f'<path d="M0 0h{share.removesuffix("%")}v1H0z"/></svg>'
+    )
+
+
+def _counted(html: str) -> str:
+    return f'<details class="counted">\n<summary>How this was counted</summary>\n{html}</details>\n'
+
+
+def _counted_heading(one: CountedSection) -> str:
+    level = 4 if one.inner else 3
+    return f'<h{level} id="{_heading_id(one.section)}">{_text(one.section.text)}</h{level}>\n'
+
+
+def _heading_id(section: Section) -> str:
+    """The anchor :func:`_anchor` gave `section`'s heading, which is letters, digits, `-` and `_`."""
+    return str(section.heading[0].attrGet("id"))
+
+
 def render_school_view(markdown: str, caselist: str, *, topic: str | None = None) -> RenderedSchoolView:
     """`schools.md` as its pages: the front page, and one page per school and per position. Their links to
     each other stay under the report's own address, as :func:`render_report`'s do."""
     address = landscape_address(caselist, topic)
-    preamble, sections = _split(_MARKDOWN.parse(markdown))
+    preamble, sections = split_sections(_MARKDOWN.parse(markdown))
     in_file = _anchors_in_file(sections)
     title, sections = _title(sections)
     front = Anchors()
@@ -374,18 +534,16 @@ def _text(text: str) -> str:
 class _School:
     """A school's heading and blocks, and each of its teams: a `####` heading and what is under it."""
 
-    section: _Section
-    teams: list[tuple[_Section, list[_Section]]] = field(
-        default_factory=list[tuple[_Section, list[_Section]]]
-    )
+    section: Section
+    teams: list[tuple[Section, list[Section]]] = field(default_factory=list[tuple[Section, list[Section]]])
 
 
-def _cut_schools(sections: Sequence[_Section]) -> tuple[list[_Section], list[_School]]:
+def _cut_schools(sections: Sequence[Section]) -> tuple[list[Section], list[_School]]:
     """The sections under "By school" as schools: a heading above `####` is a school, a `####` one of the
     school's teams, and a deeper heading stays inside its team, or its school before any team
     (`v1-e32-t57`). A `####` or deeper before any school makes no page: it is returned first, for the
     front page."""
-    stray: list[_Section] = []
+    stray: list[Section] = []
     schools: list[_School] = []
     for section in sections:
         if section.level < _TEAM_LEVEL:
@@ -448,14 +606,14 @@ def team_href(address: str, school: str, team: str) -> str:
     return f"{address}/schools/{quote(school)}/{quote(team)}"
 
 
-def _anchors_in_file(sections: Sequence[_Section]) -> dict[int, str]:
+def _anchors_in_file(sections: Sequence[Section]) -> dict[int, str]:
     """Each heading's anchor in the whole file, by the section's identity, as `render.py` links a team."""
     anchors = Anchors()
     return {id(section): anchors.add(section.text) for section in sections}
 
 
 def _kinds(
-    sections: Sequence[_Section], caselist: str, address: str, front: Anchors
+    sections: Sequence[Section], caselist: str, address: str, front: Anchors
 ) -> tuple[PositionKind, ...]:
     kinds: list[PositionKind] = []
     seen: set[str] = set()
@@ -560,7 +718,7 @@ def _table(tokens: Sequence[Token]) -> tuple[str, list[_Row], str]:
     rows: list[_Row] = []
     for start, end in zip(opens[1:], closes[1:], strict=True):
         row = tokens[start : end + 1]
-        named = [_plain(token) for token in row if token.type == "inline"]
+        named = [plain(token) for token in row if token.type == "inline"]
         rows.append(_Row(school=named[0], team="".join(named[1:2]), html=_html(row)))
     return _html(tokens[: opens[1]]), rows, _html(tokens[closes[-1] + 1 :])
 
@@ -609,33 +767,16 @@ def _rows_size(rows: Sequence[_Row]) -> int:
 # --------------------------------------------------------------------------------------------
 
 
-def _split(tokens: Sequence[Token]) -> tuple[list[Token], list[_Section]]:
-    """The blocks before the first top-level heading, and each top-level heading with its blocks."""
-    preamble: list[Token] = []
-    sections: list[_Section] = []
-    index = 0
-    while index < len(tokens):
-        token = tokens[index]
-        if token.type == "heading_open" and token.level == 0:
-            heading = list(tokens[index : index + 3])
-            sections.append(_Section(level=int(token.tag[1]), text=_plain(heading[1]), heading=heading))
-            index += 3
-            continue
-        (sections[-1].body if sections else preamble).append(token)
-        index += 1
-    return preamble, sections
-
-
-def _title(sections: list[_Section]) -> tuple[str, list[_Section]]:
+def _title(sections: list[Section]) -> tuple[str, list[Section]]:
     """The file's `#` title, which the page's own `<h1>` shows, and the sections after it."""
     if sections and sections[0].level == 1:
-        return sections[0].text, [_Section(0, "", [], sections[0].body), *sections[1:]]
+        return sections[0].text, [Section(0, "", [], sections[0].body), *sections[1:]]
     return "", sections
 
 
-def _without_contents(sections: Sequence[_Section]) -> list[_Section]:
+def _without_contents(sections: Sequence[Section]) -> list[Section]:
     """`sections` less the bundle's own `## Contents` and anything under it."""
-    kept: list[_Section] = []
+    kept: list[Section] = []
     skipping = False
     for section in sections:
         if section.level == 2 and section.text == _CONTENTS_HEADING:
@@ -648,29 +789,16 @@ def _without_contents(sections: Sequence[_Section]) -> list[_Section]:
     return kept
 
 
-def _index_of(sections: Sequence[_Section], level: int, text: str) -> int | None:
+def _index_of(sections: Sequence[Section], level: int, text: str) -> int | None:
     return next((index for index, one in enumerate(sections) if (one.level, one.text) == (level, text)), None)
 
 
-def _anchor(section: _Section, anchors: Anchors) -> str:
+def _anchor(section: Section, anchors: Anchors) -> str:
     """Give `section`'s heading its anchor on the page `anchors` is for, and return it."""
     anchor = anchors.add(section.text)
     if section.heading:
         section.heading[0].attrSet("id", anchor)
     return anchor
-
-
-def _plain(inline: Token) -> str:
-    """A heading's words as they read: text, code and line breaks, with no markup."""
-    words: list[str] = []
-    for child in inline.children or []:
-        if child.type in ("text", "code_inline"):
-            words.append(child.content)
-        elif child.type in ("softbreak", "hardbreak"):
-            words.append(" ")
-        elif child.type == "image":
-            words.append(_plain(child))
-    return "".join(words).strip()
 
 
 def _render(
@@ -685,7 +813,7 @@ def _render(
     checked against the page's anchors, and `team_rounds`' anchors go to their teams' pages."""
     for index, token in enumerate(tokens):
         if token.type == "heading_open" and token.attrGet("id") is None:
-            token.attrSet("id", anchors.add(_plain(tokens[index + 1])))
+            token.attrSet("id", anchors.add(plain(tokens[index + 1])))
     for token in tokens:
         if token.type == "inline" and token.children:
             token.children = _checked(
@@ -731,7 +859,7 @@ def _checked(
             if allowed is not None:
                 kept.append(child)
         elif child.type == "image":
-            kept.append(Token("text", "", 0, content=_plain(child)))
+            kept.append(Token("text", "", 0, content=plain(child)))
         else:
             kept.append(child)
     return kept

@@ -46,6 +46,7 @@ LANDSCAPE_PAGES: Final = (
     "/landscape",
     REPORT,
     REPORT + "/report/negative",
+    REPORT + "/report/negative/spending-da",
     REPORT + "/schools",
     REPORT + "/schools/birchmoor",
     REPORT + "/schools/birchmoor/qq",
@@ -107,6 +108,36 @@ def test_every_landscape_page_fits_the_screen_and_is_axe_clean(
         pilot.close()
 
 
+@pytest.mark.parametrize("viewport", list(VIEWPORTS))
+def test_an_argument_is_reached_from_its_list_and_how_it_was_counted_opened_by_keyboard(
+    landscape: Any, chromium: Browser, viewport: str
+) -> None:
+    """`v1-e39-t43`: the whole row is the link, and the counts are shown by a key and by a link to them."""
+    pilot = Pilot(landscape, chromium, VIEWPORTS[viewport])
+    pilot.sign_in_as_student()
+    page = pilot.page
+    try:
+        page.goto(pilot.origin + REPORT + "/report/negative")
+        row = page.locator(".argument-list a", has_text="Spending DA")
+        box, item = row.bounding_box(), row.locator("xpath=..").bounding_box()
+        assert box is not None and box == item and box["height"] >= 44
+        pilot.tab_to(".argument-list a")
+        page.keyboard.press("Enter")
+        page.wait_for_url(f"{pilot.origin}{REPORT}/report/negative/spending-da")
+        pilot.tab_to("main summary")
+        page.keyboard.press("Enter")
+        expect(page.locator(".counted table")).to_be_visible()
+        pilot.check_page()
+        if VIEWPORTS[viewport] == PHONE:
+            pilot.tab_to(".counted table")  # Eight columns scroll there, so a key must reach them.
+        # An old link to a section that is now closed on its list lands on it, open.
+        page.goto(f"{pilot.origin}{REPORT}/report/negative#counterplan-texts")
+        expect(page.locator("#counterplan-texts")).to_be_in_viewport()
+        pilot.check_page()
+    finally:
+        pilot.close()
+
+
 def test_a_table_wider_than_a_phone_is_reached_and_scrolled_by_keyboard(
     landscape: Any, chromium: Browser
 ) -> None:
@@ -114,7 +145,7 @@ def test_a_table_wider_than_a_phone_is_reached_and_scrolled_by_keyboard(
     pilot.sign_in_as_student()
     page = pilot.page
     try:
-        page.goto(pilot.origin + REPORT + "/report/negative")
+        page.goto(pilot.origin + REPORT + "/report/affirmative/costs-advantage")
         pilot.tab_to(".landscape-body table")
         focused = "document.activeElement"
         assert page.evaluate(f"{focused}.scrollWidth > {focused}.clientWidth") is True
@@ -177,16 +208,14 @@ def test_an_earlier_topics_part_reads_from_the_line_that_it_has_ended_down_to_it
     viewport: str,
 ) -> None:
     """`v1-e39-t39`: on a wide screen the line took a row of the part's grid, and the heading fell below the
-    text."""
+    text. Tides' part is one that cannot be cut into arguments, so its sections are beside it."""
     world = make_landscape_world(landscape_objects=landscape_store(earlier_topic_files()))
     pilot = Pilot(world, chromium, VIEWPORTS[viewport])
     pilot.sign_in_as_student()
     tops = """() => [".notice", ".back-link", ".landscape-parts", "h1", ".landscape-body"]
         .map((one) => document.querySelector("main > " + one).getBoundingClientRect().top)"""
     try:
-        pilot.page.goto(
-            f"{pilot.origin}/landscape/synthld26/topics/ld-2026-nov-dec-comets/report/affirmative"
-        )
+        pilot.page.goto(f"{pilot.origin}/landscape/synthld26/topics/ld-2026-sep-oct-tides/report/affirmative")
         pilot.check_page()
         found = pilot.page.evaluate(tops)
         assert found == sorted(set(found))
@@ -196,7 +225,7 @@ def test_an_earlier_topics_part_reads_from_the_line_that_it_has_ended_down_to_it
 
 
 def test_a_date_in_a_table_stays_on_one_line_on_a_chromebook(landscape: Any, chromium: Browser) -> None:
-    """Chrome breaks a date after a hyphen when a table is short of room, as beside the section list."""
+    """Chrome breaks a date after a hyphen when a table is short of room."""
     lines = """() => Array.from(document.querySelectorAll(".landscape-body td"))
         .filter((cell) => /^\\d{4}-\\d\\d-\\d\\d$/.test(cell.textContent.trim()))
         .map((cell) => {
@@ -207,12 +236,13 @@ def test_a_date_in_a_table_stays_on_one_line_on_a_chromebook(landscape: Any, chr
     for viewport in ("chromebook 1366x768", "chromebook 1280x800"):
         pilot = Pilot(landscape, chromium, VIEWPORTS[viewport])
         pilot.sign_in_as_student()
-        pilot.page.goto(pilot.origin + REPORT + "/report/affirmative")
+        pilot.page.goto(pilot.origin + REPORT + "/report/affirmative/costs-advantage")
+        pilot.page.locator("main summary").click()
         found = pilot.page.evaluate(lines)
         scrolls = "Array.from(document.querySelectorAll('.landscape-body table'), (one) => one.tabIndex)"
         stops = pilot.page.evaluate(scrolls)
         pilot.close()
-        assert found == [1] * 5, viewport
+        assert found == [1], viewport
         assert set(stops) == {-1}, "no table is made to scroll for it"
 
 
@@ -389,7 +419,7 @@ def test_no_page_scrolls_sideways_beside_a_scroll_bar_or_on_either_side_of_64rem
     playwright: Playwright,
 ) -> None:
     world = every_surface_world
-    paths = ("/", "/search?q=zephyr", world.card_path("featured"), "/landscape/synthpolicy26/report/negative")
+    paths = ("/", "/search?q=zephyr", world.card_path("featured"), "/landscape/synthpolicy26/schools")
     browser = playwright.chromium.launch(channel="chromium", ignore_default_args=["--hide-scrollbars"])
     for width, column in ((1366, True), (1280, True), (1024, True), (1023, False), (390, False)):
         pilot = signed_in(world, browser, width, 500)

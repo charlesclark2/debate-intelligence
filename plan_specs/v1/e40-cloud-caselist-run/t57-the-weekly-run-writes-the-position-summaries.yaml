@@ -36,6 +36,12 @@ spec:
     leaves no summary of that caselist in it. **The list of positions that get no summary:** the
     run reads v1-e32-t70's committed list, so a position on it is never sent and its saved
     summary is never printed. A name found in a summary drops that summary alone.
+    (PM amendment, 2027-01-01, from the rulings on v1-e32-t76's proposal.) **The saved card
+    roles come along too**, if v1-e32-t76 has passed by then. The run keeps the file of roles a
+    model chose beside the saved summaries and prints them, each with its mark, so a weekly
+    report doesn't drop what a report made by hand showed. It asks a model for no new role:
+    that is v1-e40-t59. A removal leaves no saved role of that caselist in the bucket. If
+    v1-e32-t76 passes later, v1-e40-t59 carries this part.
   priority: 3
   constraints:
     packages:
@@ -80,7 +86,9 @@ spec:
       description: >-
         After a removal no summary of that caselist is left in the bucket, and the removal
         credential can reach the saved file and nothing more than before beside it. A position on
-        the list is not sent and not printed. By tests shown failing first.
+        the list is not sent and not printed. By tests shown failing first. If v1-e32-t76 has
+        passed, the same holds for the saved card roles, and the run prints them unchanged with
+        no model call.
 status:
   phase: Pending
 ---

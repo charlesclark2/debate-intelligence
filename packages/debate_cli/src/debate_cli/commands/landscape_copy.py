@@ -178,9 +178,11 @@ def _json(result: LandscapeCopyResult, cli: CliContext) -> dict[str, JsonValue]:
 
 
 def _position(page: PageSize) -> str | None:
-    """A position page's id, from the taxonomy; None for any other page, whose heading names somebody."""
+    """The id, from the taxonomy, of a position's or an argument's page; None for any other, whose heading
+    can name somebody."""
     name = page.page.split(", page ")[0]
-    return name if page.kind is LandscapePage.POSITION and is_position_id(name) else None
+    named_by_id = page.kind in (LandscapePage.POSITION, LandscapePage.REPORT_ARGUMENT)
+    return name if named_by_id and is_position_id(name) else None
 
 
 def _table(result: LandscapeCopyResult, step: str) -> TableSpec:

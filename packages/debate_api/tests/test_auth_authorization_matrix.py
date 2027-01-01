@@ -92,6 +92,11 @@ ROUTE_REQUESTS: list[RouteRequest] = [
     RouteRequest("GET", "/landscape", "/landscape"),
     RouteRequest("GET", "/landscape/{caselist}", "/landscape/synthpolicy26"),
     RouteRequest("GET", "/landscape/{caselist}/report/{part}", "/landscape/synthpolicy26/report/negative"),
+    RouteRequest(
+        "GET",
+        "/landscape/{caselist}/report/{part}/{position_id}",
+        "/landscape/synthpolicy26/report/negative/invented-da",
+    ),
     RouteRequest("GET", "/landscape/{caselist}/schools", "/landscape/synthpolicy26/schools"),
     RouteRequest(
         "GET", "/landscape/{caselist}/schools/{school}", "/landscape/synthpolicy26/schools/ashgrove"
@@ -113,6 +118,11 @@ ROUTE_REQUESTS: list[RouteRequest] = [
     ),
     RouteRequest("GET", TOPIC_ROUTE, EARLIER_TOPIC),
     RouteRequest("GET", f"{TOPIC_ROUTE}/report/{{part}}", f"{EARLIER_TOPIC}/report/affirmative"),
+    RouteRequest(
+        "GET",
+        f"{TOPIC_ROUTE}/report/{{part}}/{{position_id}}",
+        f"{EARLIER_TOPIC}/report/affirmative/comet-aff",
+    ),
     RouteRequest("GET", f"{TOPIC_ROUTE}/schools", f"{EARLIER_TOPIC}/schools"),
     RouteRequest("GET", f"{TOPIC_ROUTE}/schools/{{school}}", f"{EARLIER_TOPIC}/schools/larkspur"),
     RouteRequest("GET", f"{TOPIC_ROUTE}/schools/{{school}}/{{team}}", f"{EARLIER_TOPIC}/schools/larkspur/qx"),

@@ -339,6 +339,15 @@ This record covers release v1.7 and its two environments. It decides the pilot o
    measures that before format 5 is published (ruling Q3). Threads are not added (ruling Q4) unless
    dev's format 5 round measures over 8 s with the cold start, or the index grows at 80 MB a week.
 
+   **Measured 2027-01-01 (PM ruling, `v1-e39-t35`): 7.27 s, where about 5.0 s was estimated.** That is
+   prod's first round on format 5
+   ([the figures](../data/evidence-search-pilot.md#the-first-search-after-a-cold-start)), on a search half
+   of 574,865,408 SQLite and 393,212,847 zstd bytes: 2.50 s of cold start, 4.54 s of index load and 0.23 s
+   for the query and the rest. It is under 8 s today, and it reaches 8 s at about 0.67 GB of the search
+   half, near the end of January 2027 at the last two weeks' growth, not in June. So the aim of ruling Q1
+   is missed, and what to change next, threads and the function's memory among it, is `v1-e39-t44`'s
+   proposal.
+
    `v1-e39-t04` records the init duration from the function's `REPORT` lines, and `v1-e39-t02`
    records the index size.
 8. **Why that is acceptable on a Chromebook.** The wait is on the server: the Chromebook only waits

@@ -82,7 +82,7 @@ from debate_core.application.caselist.run_lock import BucketWriteGuard
 from debate_core.application.caselist.suppression import load_suppression_state
 from debate_core.application.errors import BlobIntegrityError, DomainError, NotFound
 from debate_core.application.landscape_bundle_files import SCHOOL_VIEW_FILES
-from debate_core.application.landscape_page_sizes import measure_school_view
+from debate_core.application.landscape_page_sizes import measure_landscape_pages
 from debate_core.application.landscape_restored_copy import LANDSCAPE_RUNBOOK
 from debate_core.application.landscape_run import BUNDLE_FILES, report_key
 from debate_core.application.landscape_scan import ScanAcceptanceLog, pending_hits, scan_bundle
@@ -193,7 +193,7 @@ class LandscapeCopyResult:
     accepted_hits: int
     """The scan's hits, every one accepted before."""
     over_budget: tuple[PageSize, ...] = field(default=(), repr=False)
-    """The school-view pages over ADR-0019's budget, named and let through. A heading can be a school."""
+    """The pages over ADR-0019's budget, named and let through. A heading can be a school."""
 
 
 type _DisclosureRow = tuple[date, Sha256Hex, Sha256Hex]
@@ -270,7 +270,7 @@ class LandscapeCopySave:
         parsed_store: The parsed store over a directory, for the parts of it fetched from the bucket.
         copies_dir: The directory holding the data directory. The copy is saved beside it.
         clock: Now, in UTC.
-        page_budget: The bytes a school-view page is named at.
+        page_budget: The bytes a landscape page is named at.
     """
 
     bucket: EvidenceObjectStore
@@ -479,7 +479,7 @@ class LandscapeCopyUpload:
         removals: Prod's removal log, with the scopes beside it.
         copies_dir: The directory holding the data directory, where the first step saved the copy.
         clock: Now, in UTC.
-        page_budget: The bytes a school-view page is named at.
+        page_budget: The bytes a landscape page is named at.
     """
 
     bucket: EvidenceObjectStore
@@ -758,7 +758,9 @@ def _fact(report: str, name: str) -> str | None:
 
 
 def _over_budget(texts: Mapping[str, str], caselist: str, budget: int) -> tuple[PageSize, ...]:
-    return measure_school_view(texts[SCHOOL_VIEW_FILE], caselist, budget=budget).over_budget
+    return measure_landscape_pages(
+        texts[REPORT_FILE], texts[SCHOOL_VIEW_FILE], caselist, budget=budget
+    ).over_budget
 
 
 def _result(

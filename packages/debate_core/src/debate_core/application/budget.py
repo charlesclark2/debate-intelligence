@@ -205,7 +205,7 @@ def month_to_date_allowance(monthly_usd: float, day: date) -> float:
 @dataclass(frozen=True, slots=True)
 class InputBound:
     """The most input tokens a call can use, wording and all. One that was measured can be passed
-    (`v1-e42-t25`); `cite.choose`'s cannot (`v1-e42-t10`)."""
+    (`v1-e42-t25`); `cite.choose`'s and `search.claim`'s cannot (`v1-e42-t10` and `t41`)."""
 
     call: str
     """The call, by ids and versions alone: `card.select@1.1.0`, `model.repair@1.0.0 of card.select@1.1.0`."""
@@ -224,8 +224,9 @@ class CallCeiling:
     unpriced_reason: str | None = None
     """Why `usd` is `None`, in words for the person who has to fix it."""
     input_bound: InputBound | None = None
-    """What a measured call's input was counted at. `None` for every other call, whose ceiling leaves out the
-    prompt's wording, so a real count above it says nothing."""
+    """What the call's input was counted at, for a measured call, `cite.choose`, `search.claim` and their
+    repairs. `None` for every other call, whose ceiling leaves out the prompt's wording, so a real count above
+    it says nothing."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -537,7 +538,7 @@ class BudgetGuard:
 
 
 def _warn_when_past(ceiling: CallCeiling, usage: ModelUsage | None) -> None:
-    """One warning when an answer, usable or not, used more input tokens than its call's measured bound."""
+    """One warning when an answer, usable or not, used more input tokens than its call's bound."""
     bound = ceiling.input_bound
     if bound is None or usage is None or usage.input_tokens is None or usage.input_tokens <= bound.tokens:
         return

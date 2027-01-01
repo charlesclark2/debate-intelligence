@@ -325,6 +325,7 @@ def test_a_team_page_link_the_rule_would_not_build_is_text_in_the_school_view(
 
     assert re.findall(r'<a href="([^"]*)"', position) == [
         "/landscape/synthpolicy26/schools",
+        "/landscape/synthpolicy26/report/negative/invented-da",
         "https://opencaselist.com/synthpolicy26/Ashgrove/AB",
     ]
     for words in ("another caselist", "with a query", "a display name", "a deeper path", "plain http"):
@@ -351,6 +352,10 @@ EXPECTED_RECORDS: Final = [
     (
         "/landscape/synthpolicy26/report/negative",
         {"page": "report-part", "caselist": "synthpolicy26", "snapshot": "2026-10-20"},
+    ),
+    (
+        "/landscape/synthpolicy26/report/negative/invented-da",
+        {"page": "report-argument", "caselist": "synthpolicy26", "snapshot": "2026-10-20"},
     ),
     (SCHOOL_VIEW, {"page": "school-view", "caselist": "synthpolicy26", "snapshot": "2026-10-20"}),
     (
@@ -421,6 +426,7 @@ def test_no_record_names_a_school_team_code_or_position(student: Any) -> None:
         "/landscape/synthpolicy26/schools/oldfield/ef",
         "/landscape/synthpolicy26/positions/no-such-position",
         "/landscape/synthpolicy26/report/no-such-part",
+        "/landscape/synthpolicy26/report/negative/no-such-position",
     ],
 )
 def test_a_page_not_in_the_newest_bundle_writes_no_record(student: Any, path: str) -> None:

@@ -2,8 +2,8 @@
 
 `search --expand-llm --auto-cut` (v1-e08-t17), `daily --auto-cut` (v1-e08-t22) and `find` (v1-e08-t31)
 let the container build every model router itself, live, through the usage log and the budget guard,
-over this stand-in for `bedrock_router_factory`. Each call is reported as its guard ceiling: its prompt
-variables' bytes in and its route's whole output cap out, on its route's model, so what it costs comes
+over this stand-in for `bedrock_router_factory`. Each call is reported as its guard ceiling: the input tokens
+the guard counts in and its route's whole output cap out, on its route's model, so what it costs comes
 from the committed routing and pricing files, never from a figure written in a test. No call leaves the
 process.
 """
@@ -34,6 +34,7 @@ from debate_core.domain.model_contracts import (
     TaskClass,
 )
 from debate_core.integrations.models.factory import RealRouterFactory
+from debate_core.integrations.models.measured_input import compact_bytes, input_bound
 from debate_core.integrations.models.prompt_registry import PromptRegistry
 from debate_core.integrations.models.routing_policy import RoutingPolicy
 from debate_core.testing.fakes.model_router import ScriptedModelRouter
@@ -55,7 +56,7 @@ MODEL_CLAIM: Final = {
 
 class SpendsItsCeiling:
     """Bedrock's stand-in for one router: answers as `EveryPageRouter`, the scripted expansion and reading do,
-    and reports every call as the most it could cost on its route: its prompt variables' bytes in, its
+    and reports every call as the most it could cost on its route: the guard's own count of its input in, its
     route's whole output cap out, on its route's model, which is the budget guard's ceiling of it."""
 
     def __init__(self, policy: RoutingPolicy) -> None:
@@ -76,10 +77,9 @@ class SpendsItsCeiling:
         else:
             answered = await self._cards.generate_structured(task_class, prompt, schema, params)
         route = self._policy.resolve(task_class, params)
-        variables = json.dumps(prompt.variables, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
-        usage = ModelUsage(
-            input_tokens=len(variables.encode("utf-8")), output_tokens=route.max_tokens, latency_ms=1.0
-        )
+        bound = input_bound(prompt, route.model_id)
+        counted = compact_bytes(prompt.variables) if bound is None else bound.tokens
+        usage = ModelUsage(input_tokens=counted, output_tokens=route.max_tokens, latency_ms=1.0)
         return answered.model_copy(update={"route": route, "usage": usage})
 
     async def embed(self, texts: Sequence[str]) -> EmbeddingResponse:

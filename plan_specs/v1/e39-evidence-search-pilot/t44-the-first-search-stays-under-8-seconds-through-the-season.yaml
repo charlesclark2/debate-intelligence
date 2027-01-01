@@ -1,0 +1,119 @@
+# TASK v1-e39-t44-the-first-search-stays-under-8-seconds-through-the-season - The first search after a cold start stays under 8 seconds through the season
+# Epic: E39 — Team Evidence Search (Student Pilot) | Release: v1.7 (Team evidence search pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e39-t44-the-first-search-stays-under-8-seconds-through-the-season
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.7
+    debate/epic: v1-e39-evidence-search-pilot
+  annotations:
+    debate/title: "The first search after a cold start stays under 8 seconds through the season"
+spec:
+  # Filed by the PM, 2027-01-01, from prod's round of that day, which closed v1-e39-t35.
+  description: >-
+    **Stop at a proposal; the PM rules before any code.** Prod's round of 2027-01-01 took 7.27 s
+    with the cold start, against ADR-0019 (c) 7's 8 s. The wait reaches 8 s at about 0.67 GB of
+    the search half, which was 528,052,224 bytes with the week of 2026-12-15 and 574,865,408
+    with the week of 2026-12-29: about 23 MB a week, so about four weeks. That rests on one
+    round and two holiday weeks, and January's tournaments may grow it faster. Past 8 s nothing
+    breaks: the first search on a new environment is slower.
+    **The proposal weighs at least four options,** with figures on today's index and no AWS call
+    by the session. (1) More memory for the function, which brings more CPU: about 2.3 CPUs at
+    4,096 MB, by v1-e39-t35's report. It is expected to be the smallest change, one Terraform
+    value and ADR-0019 (a) 1; give its cost a month at today's use. (2) Threads that overlap
+    reading, decoding and writing, alone and with (1). Reading the object is now 1.8 s of the
+    4.5 s load, a larger share than v1-e39-t35 supposed. (3) A shorter cold start, 2.5 s of the
+    7.27 s, which v1-e39-t35 did not look at: what is imported and built before the first
+    request. (4) One environment kept ready: what it costs a month against the $400 total, and
+    that it doesn't help a class of students who search at once.
+    **For each option:** the wait today, and the size and date at which it reaches 8 s, at 23,
+    64 and 80 MB a week, saying which layout each rate is of (23 is the search half's; 64 and 80
+    were format 4's whole file). Say also why v1-e39-t35's estimate was 2.3 s too low, so that
+    this one isn't.
+    **When.** In the next free slot after the P1 and P2 work already promised, and by
+    2027-01-08. Until it merges, the operator repeats prod's round after each weekly publish to
+    prod.
+  priority: 1
+  constraints:
+    packages:
+      - debate_core.application
+      - debate_core.domain
+      - debate_core.integrations
+      - debate_core.testing
+      - packages/debate_core/tests
+      - debate_api
+      - packages/debate_api/tests
+      - infrastructure/modules/evidence_search
+      - scripts
+      - tests/scripts
+      - tests/smoke
+      - tests/architecture
+      - docs/adr
+      - docs/data
+      - docs/architecture
+      - docs/guides
+      - docs/runbooks
+    forbidden:
+      - "Code before the PM's ruling on the proposal"
+      - "A Terraform plan or apply, a deploy or an AWS call by a session"
+      - "An integrity check dropped, or a search result changed, without the PM's ruling"
+      - "Anything that runs all the time proposed without its cost in dollars a month"
+      - "A card, school or team in what is printed"
+  context:
+    - kind: TaskRef
+      name: v1-e39-t35-the-first-searchs-wait-stays-under-8-seconds-as-the-index-grows
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The proposal weighs the four options with figures on today's index, each with its wait
+        today, the size and date at which it reaches 8 s and its cost, and is ruled on by the PM
+        before any code.
+    - id: ac2
+      description: >-
+        The ruled change is built by tests shown failing first, with every integrity check and
+        every search result unchanged, and ADR-0019 says what the function does.
+    - id: ac3
+      description: >-
+        One round on dev and one on prod, each with the cold start, are under 8 s and recorded
+        in docs/data/evidence-search-pilot.md with the size at which 8 s is reached (operator).
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e39-t44-the-first-search-stays-under-8-seconds-through-the-season-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.7
+    debate/epic: v1-e39-evidence-search-pilot
+spec:
+  description: >-
+    A new environment's first search stays under 8 s with the cold start through the season, by
+    the ruled change.
+  goalRef:
+    name: v1-e39-t44-the-first-search-stays-under-8-seconds-through-the-season
+  graph:
+    nodes:
+      - id: the-first-search-through-the-season
+        kind: Task
+        name: The first search through the season
+        description: >-
+          A new environment's first search stays under 8 s with the cold start through the
+          season, by the ruled change.
+        estimatedEffort: 10h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Index load tests pass
+            command: uv
+            args: [run, pytest, packages/debate_api/tests, packages/debate_core/tests, -k, index_holder or cold or first_search or search_index]
+status:
+  phase: Pending

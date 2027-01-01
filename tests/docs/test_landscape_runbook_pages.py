@@ -1,6 +1,6 @@
 """The landscape runbook's pages counts (`v1-e32-t57`, the PM's ruling of 2026-11-07, Q2).
 
-Step 3's dry-run block and step 4's publish blocks print how many school-view pages are over the budget
+Step 3's dry-run block and step 4's publish blocks print how many landscape pages are over the budget
 and the largest page's and position page's bytes, counts only, for the PM; a block of its own, for the
 terminal only, prints the pages' names. Each block's own Python is run here, as the runbook gives it,
 over a dry run's `--json` written by hand with invented names.

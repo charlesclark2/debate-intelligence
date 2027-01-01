@@ -104,7 +104,7 @@ textarea { width: 100%; }
 
 .review-answers label { margin: 0; font-weight: 400; }
 
-.review-buttons { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+.review-buttons { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 0.75rem; }
 
 .review [data-tub-message]:empty { display: none; }
 

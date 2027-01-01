@@ -216,6 +216,11 @@ def test_a_page_in_one_type_needs_a_degree_or_a_legend_of_its_authors_without_a_
         pytest.param([f"— {DANA}", "Harbor Institute"], id="of a quoted work"),
         pytest.param(["by", "Harbor Institute", "Port Tide"], id="an institution"),
         pytest.param(["Coastal Futures", "Harbor Institute"], id="a heading shaped like a name"),
+        pytest.param(
+            ["Coastal Futures", "Secretary of State Policy and Its Limits"], id="a heading over a subtitle"
+        ),
+        pytest.param(["Coastal Futures", "MPhil Hydrology"], id="a heading over a course"),
+        pytest.param([DANA, "Publisher, Harbor Institute"], id="a publisher"),
         pytest.param([DANA], id="nothing says who they are"),
         pytest.param([DANA, "Harbor Institute", TOBIN, "Tide College"], id="a second author below"),
         pytest.param([DANA, "Harbor Institute", "with the clerks of the board"], id="with somebody unnamed"),
@@ -240,6 +245,11 @@ def test_a_name_under_the_title_that_may_be_anothers_names_nobody_without_a_byli
 )
 def test_a_title_that_may_be_about_the_name_under_it_names_nobody_without_a_byline(title: str) -> None:
     assert authors(page([DANA, PROFESSOR], title=title)) == {}
+
+
+def test_a_second_author_in_smaller_type_with_their_own_place_is_not_left_out_without_a_byline() -> None:
+    smaller = down([TOBIN, "Tide College"], 640.0, 8.0)
+    assert authors([*page([DANA, "Harbor Institute"]), *smaller]) == {}
 
 
 def test_a_guess_without_a_byline_never_replaces_another_rules_author_and_two_that_differ_name_nobody() -> (

@@ -561,13 +561,14 @@ def gives_a_credential(text: str) -> bool:
 
 
 def gives_a_post(text: str) -> bool:
-    """Whether a part of a credential read here is a post, which a person has and a place has not."""
-    return any(_A_ROLE.match(part) for part in _PARTS.split(text))
+    """Whether a credential read here is a post at an institution, which a person has and a place has not. A
+    subtitle may open as a post does, and names no institution: "Director's Choices and Their Limits"."""
+    return names_an_institution(text) and any(_A_ROLE.match(part) for part in _PARTS.split(text))
 
 
 def gives_a_degree(text: str) -> bool:
-    """Whether a part of a credential read here is a degree: "Tide College, MPhil Hydrology"."""
-    return any(_A_DEGREE.match(part) for part in _PARTS.split(text))
+    """Whether a credential read here is a degree at an institution: "Tide College, MPhil Hydrology"."""
+    return names_an_institution(text) and any(_A_DEGREE.match(part) for part in _PARTS.split(text))
 
 
 def is_a_legend_of_authors(row: PrintedRow) -> bool:

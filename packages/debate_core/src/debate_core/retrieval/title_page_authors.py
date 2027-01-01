@@ -60,7 +60,7 @@ _ANOTHERS_PART: Final = re.compile(
     r"\b(?:edit(?:ors?|ed)|eds?\.|translat(?:ors?|ed|ion)|trans\.|advis[eo]rs?(?!\s+to\b)|advised|"
     r"supervis(?:ors?|ed)|mentors?|committee|examiners?|readers?|referees?|review(?:ers?|ed)|discussants?|"
     r"respondents?|moderat(?:ors?|ed)|interview(?:s|ers?|ees?|ed)?|speakers?|keynote|panelists?|chaired|"
-    r"sponsor(?:s|ed)?|fund(?:ed|ers?)|donors?|patrons?|recipients?|award(?:s|ed|ees?)?|honor(?:s|ed|ees?|ing)|"
+    r"sponsor(?:s|ed)?|fund(?:ed|ers?)|donors?|patrons?|publishers?|recipients?|award(?:s|ed|ees?)?|honor(?:s|ed|ees?|ing)|"
     r"laureates?|dedicated|memor(?:y|iam|ial)|foreword|preface|afterword|introduc(?:ed|tion\s+by)|"
     r"illustrat(?:ors?|ed|ions?)|photo\w*|designed|compil(?:ers?|ed)|commissioned|prepared|presented|directed|"
     r"approved\s+by|isbn|pp\.|dear|attention|attn)(?!\w)"
@@ -111,7 +111,8 @@ _ONE_SIZE: Final = 1.08
 _NEXT_LINE: Final = 1.9
 _LARGER: Final = 1.1
 _LIKE_THE_NAME: Final = 1.25
-"""How far another author's type may differ from the first's. A publisher's mark is set larger or smaller."""
+"""How far another author's type may differ from the first's, where the page says nothing of who they are. A
+publisher's mark is set larger or smaller."""
 _AN_INITIAL: Final = re.compile(r"\s[A-Z]\.(?=\s)")
 
 
@@ -180,7 +181,7 @@ def _credited(
     if (
         not (by_a_legend or all(said[person] for person in people))
         or any(_NO_NAMES_WORD & {folded(word).strip(".") for word in one.name.split()} for one in people)
-        or any(_may_be_another(row, last) for row in beside)
+        or any(_may_be_another(row, last, said) for row in beside)
     ):
         return ()
     names = tuple(person.name for person in people)
@@ -262,8 +263,10 @@ def _down_to_the_text(rows: Sequence[PrintedRow], last: PrintedRow) -> list[Prin
     return found
 
 
-def _may_be_another(row: PrintedRow, name: PrintedRow) -> bool:
+def _may_be_another(row: PrintedRow, name: PrintedRow, said: Mapping[PrintedPerson, Sequence[str]]) -> bool:
     """Whether a row under the last `name` may hold one more author, whom the list would leave out."""
+    if any(said.get(person) for person in row.people):
+        return True
     alike = max(row.size, name.size) <= _LIKE_THE_NAME * min(row.size, name.size)
     return alike and (bool(row.people) or _ANOTHER_NAME_COMES.match(row.text) is not None)
 

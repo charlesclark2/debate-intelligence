@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 import os
 import signal
 import threading
@@ -14,6 +15,7 @@ from tests.fixtures.parse_pipeline.build_parse_world import CASELIST, WEEKS
 from debate_cli.container import ServiceContainer
 from debate_cli.download_wait_notice import STILL_WAITING, DownloadWaitNotice
 from debate_cli.exit_codes import ExitCode
+from debate_cli.output import CliOutput
 from debate_core.application.caselist import run_state
 from debate_core.application.settings import load_settings
 from debate_core.integrations import cancelled_downloads
@@ -74,6 +76,16 @@ def test_a_stopped_command_says_once_that_it_waits_and_only_when_the_wait_is_lon
     assert len(asked) == (AT_ONCE if long else 0)
     assert ran.stderr.splitlines() == ([STILL_WAITING] if long else [])
     assert (ran.exit_code, ran.stdout) == (128 + signal.SIGINT, ""), "as a control-C ended it before"
+
+
+def test_a_closed_terminal_window_does_not_end_the_wait() -> None:
+    """Its stderr is gone, and the window closing is what stopped the command."""
+
+    class Gone(io.StringIO):
+        def write(self, text: str, /) -> int:
+            raise OSError(5, "Input/output error")
+
+    DownloadWaitNotice(CliOutput(stderr=Gone()))()
 
 
 def test_every_s3_store_the_commands_use_can_say_that_it_waits(

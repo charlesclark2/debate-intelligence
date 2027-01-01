@@ -39,7 +39,7 @@ class HeldDownload:
     """One store's download to a file, whose thread stands still from `started` until `let_go`."""
 
     def __init__(self, store: Any, blocking: str, download: Callable[[Path], Awaitable[Any]]) -> None:
-        self.download = download
+        self.store, self.download = store, download
         self.started, self.let_go, self.ended = threading.Event(), threading.Event(), threading.Event()
         self.failure: Exception | None = None
         really = getattr(store, blocking)
@@ -182,3 +182,33 @@ def test_a_command_whose_loop_is_closed_under_it_deletes_its_folder_after_the_th
     gc.collect()
 
     assert list(tmp_path.iterdir()) == []
+
+
+async def test_a_wait_that_has_ended_no_longer_asks_for_the_line(
+    an_object: HeldDownload, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A stopped `caselist pull` goes on to save its state, and would say then that it is waiting."""
+    loop = asyncio.get_running_loop()
+    timers: list[asyncio.TimerHandle] = []
+    really = loop.call_later
+
+    def call_later(delay: float, callback: Any, *arguments: Any, **more: Any) -> asyncio.TimerHandle:
+        timer = really(delay, callback, *arguments, **more)
+        if callback is say:
+            timers.append(timer)
+        return timer
+
+    def say() -> None:
+        raise AssertionError("the wait was short")
+
+    monkeypatch.setattr(loop, "call_later", call_later)
+    an_object.store._on_long_wait = say
+    command = asyncio.ensure_future(an_object.into_a_folder_of_its_own(tmp_path))
+    assert await asyncio.to_thread(an_object.started.wait, 10)
+    command.cancel()
+    await asyncio.wait({command}, timeout=0.02)
+    an_object.let_go.set()
+    with pytest.raises(asyncio.CancelledError):
+        await command
+
+    assert [timer.cancelled() for timer in timers] == [True]

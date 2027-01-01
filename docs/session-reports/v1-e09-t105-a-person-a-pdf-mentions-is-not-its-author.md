@@ -48,8 +48,8 @@ small type, and behind a cover that is a picture. None names anybody.
 its title is the largest type. `JZ2PWD` has the same title on the archive's front page and in the file. The other sources of the table are named on
 page 1.
 
-**What it costs:** a title page behind a cover that words the title differently names nobody, unless the file states that title. So in `JJTYTK`
-and `WJTER0` the title-page reader no longer finds the author, but another rule does, and their cites are the same.
+**What it costs:** a title page names nobody when its title, as read, isn't the whole title that the cover or the file gives. So in `JJTYTK` and
+`WJTER0` the title-page reader no longer finds the author, but another rule does, and their cites are the same.
 
 **What it still lets through:** on a first page, a heading that no list names ("Who We Are Today") over a name and a post is taken for the title,
 because nothing else on the page says otherwise. I met none.

@@ -1753,7 +1753,7 @@ Send the PM the lines of step 7 and that the other steps passed. Record them in 
 
 ### Prod: not before the school's answer
 
-**The coach asked the school two things on 2026-12-28, and has no answer yet:** whether it has rules about asking students to fill in
+**The coach asked the school two things on 2026-12-28, and the school's yes of 2026-12-29 to the plans for the tool answered neither:** whether it has rules about asking students to fill in
 surveys, and what it expects if a student writes something worrying. They are in question 6 of the policy's [open
 questions](../policies/caselist-data-use.md#open-questions). Nothing here runs in prod until the answer is there and in [What to
 record](#what-to-record). If the school says no, or sets a condition, stop and tell the PM.

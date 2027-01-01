@@ -739,6 +739,23 @@ The cut worker gets nothing here.
 - **Nothing goes out.** The site has no address of GitHub and no key for it. Posting a request there is a later part of
   the same task.
 
+**Amended 2026-12-31 (PM, `v1-e42-t32`, data-use policy 1.39): the tub may also delete a debater's review of the site.** A
+student who has used the site on three days is asked how it works for them, at most once in 30 days, and a coach reads and
+deletes the answers. They are in the same table, under partition keys of their own. The role gained `dynamodb:Query`, `PutItem`
+and `DeleteItem` on `REVIEWS`, which holds the words; `PutItem` and `DeleteItem` on `REVIEWS#OF#<account>`, which finds an
+account's and holds no words; and `Query` and `UpdateItem` on `REVIEWS#ASKED`, which holds when each account was last asked.
+Requests and reviews are the tub's only deletes, and it still scans nothing. `TubAccounts` may find and delete a removed
+account's reviews and replace its record of being asked, and can read no review. The cut worker gets nothing here.
+
+- **The server decides who is asked.** The three days are the days of use that `v1-e42-t30` already counts; there is no second
+  record of them. The asking is written before the page goes out, on the condition that none is there from the last 30 days. So two
+  tabs can't both ask. A look that fails or takes over 0.25 seconds shows no box.
+- **The box is answered without JavaScript too,** by the one exception in [CSRF](#csrf) above.
+- **The coach's two actions are audited** before the page is sent or the item is touched: `reviews-viewed` and
+  `review-deleted`, which names the review by an opaque id. No record and no log holds a review's words.
+- **Kept:** one year, by the table's own expiry, or until a coach deletes the review. Removing an account erases its reviews and
+  the record of when it was asked. A mark with its opaque id and no words stays for two days.
+
 It holds no Cognito permission: the self-service calls are authorized by the user's access token,
 and the token endpoint by the client secret. The evidence buckets' Block Public Access settings and
 bucket policies are not touched (gate item 3).

@@ -15,6 +15,9 @@ metadata:
     debate/title: "A debater is asked now and then how well the site works for them"
 spec:
   # Filed by the PM, 2026-12-28. The coach approved the plan and every word that day.
+  # 2026-12-31, by the PM's condition 2 for the build: the table holds no second record of an account's days of
+  # use. v1-e42-t30's counts already hold one for each debater and Chicago day, for 90 days, and the three
+  # different days are read from them.
   description: >-
     **Why.** On 2026-12-28 the coach asked for a short review that comes up now and then, with
     the answers on the Coach page, so the site keeps getting better.

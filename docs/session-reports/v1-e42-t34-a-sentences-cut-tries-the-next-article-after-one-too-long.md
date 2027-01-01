@@ -146,9 +146,16 @@ None.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2027-01-01
 
-**Notes:**
+**Notes:** Accepted, complete. A web cut from a sentence goes on past an article that the job's own $0.75 has no room for. It needs the worker's deploy and nothing else of its own.
+
+- **Read:** the whole change at 207d9f04, on dev at 97e850eb. The guard still refuses every call that doesn't fit, so a cut can't pass its $0.75 by going on. Only a refusal by the job's own limit is passed over. No fault found.
+- **Tests:** 1,486 passed: the walk, the job's runner, the prices, the finds' stages, `daily`, the journey's script, the runbook's checks and all of the worker. One more, in `test_daily_command.py`, fails in the PM's container on dev as well.
+- **Planted faults:** 9. Eight were caught. The ninth gave a cut from a link the same option. It has one article, so it ends at its limit either way, and nothing a debater sees would differ.
+- **Left to CI, which must be green before the merge:** the rest of the affected set, `tests/smoke` and the `bucket_mode` tests.
+- **ac4: met as built.** The job's record lists no articles, so the count in the worker's line of counts is the right place. No new field for the tub.
+- **The question: yes, a skipped article still takes one of the 3 places.** Giving it back would raise a limit. If `money_refused` shows up often in the web's lines, a later task looks at it again.

@@ -35,6 +35,12 @@ against its article and walks on from; every later article is then refused as we
 exception: :class:`CutTookTooLong` during `card.mark_again` or its repair leaves the card already marked up,
 and the job delivers it (v1-e09-t58).
 
+**An article too long for what is left costs the job that article** (`v1-e42-t34`), when the job is a
+sentence's: `BatchCutService` passes over one whose call the job's own limit refuses. :class:`WatchedArticles`
+then starts no article once less is left than any card needs (:class:`MoneyForACard`). It asks that last, so a
+job the switch, the clock or the count of articles ends still says so. Every other refusal of money ends the
+walk.
+
 **Unknown cost.** The usage log records a call when its answer arrives. A call that was cut off, that
 timed out or that failed in a way nobody expected leaves nothing there and may still be billed, and an
 answer without its token counts cannot be priced. :class:`WatchedModel` remembers that any of these
@@ -101,8 +107,10 @@ __all__ = [
     "GaveNoText",
     "JobFetches",
     "ModelEndedTheCut",
+    "MoneyForACard",
     "ReportStage",
     "RequestDeclined",
+    "TooLittleLeft",
     "WatchedArticles",
     "WatchedCitePages",
     "WatchedModel",
@@ -181,11 +189,31 @@ class ModelEndedTheCut(NotAskedFor):
         super().__init__("a model call ended this cut")
 
 
+class TooLittleLeft(NotAskedFor):
+    """The job's own limit has less left than any card needs, so it starts no further article."""
+
+    def __init__(self) -> None:
+        super().__init__("this cut has too little left for another article")
+
+
 class RequestDeclined(ProviderError):
     """The AI's safety checks declined a request of this job. It names neither the category nor the text."""
 
     def __init__(self) -> None:
         super().__init__(ModelProvider.ANTHROPIC_API.value, "the request was declined")
+
+
+@dataclass(frozen=True, slots=True)
+class MoneyForACard:
+    """Whether a job's own limit has enough left for a card from one more article (`v1-e42-t34`)."""
+
+    limit_usd: float
+    least_usd: float
+    """The least a card needs: no article, however short, gives one for less."""
+
+    def is_left(self, spent_usd: float | None) -> bool:
+        """True for a spend nobody can read: the budget guard then refuses the next call itself."""
+        return spent_usd is None or spent_usd + self.least_usd <= self.limit_usd
 
 
 @dataclass(slots=True)
@@ -211,7 +239,9 @@ class WatchedArticles:
         gave_no_text: GaveNoText,
         cutting_is_on: Callable[[], Awaitable[bool]],
         model_ended_it: Callable[[], bool] = lambda: False,
+        enough_is_left: Callable[[], bool] = lambda: True,
     ) -> None:
+        """`enough_is_left` says whether the job's own limit has room for a card from one more article."""
         self._fetching = fetching
         self._cutting = cutting
         self._fetches = fetches
@@ -221,9 +251,11 @@ class WatchedArticles:
         self._gave_no_text = gave_no_text
         self._cutting_is_on = cutting_is_on
         self._model_ended_it = model_ended_it
+        self._enough_is_left = enough_is_left
         self.cut = 0
         self.out_of_time = False
         self.turned_off = False
+        self.too_little_left = False
         self.last_fetch_error: str | None = None
         """The kind of the last fetch's failure, when it had one: `non_public_address`, say."""
         self.last_article_in_pdf = False
@@ -241,6 +273,9 @@ class WatchedArticles:
         if self.turned_off or not await self._cutting_is_on():
             self.turned_off = True
             raise CuttingTurnedOff
+        if not self._enough_is_left():
+            self.too_little_left = True
+            raise TooLittleLeft
         self._fetches.articles += 1
         await self._report(CutStage.READING_ARTICLE)
         try:

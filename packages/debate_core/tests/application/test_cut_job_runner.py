@@ -37,6 +37,7 @@ from debate_core.application.cite_choice import CITE_CHOOSE_PROMPT_ID, CiteChoos
 from debate_core.application.claim_reading import ClaimReading
 from debate_core.application.cut_jobs import limits, runner
 from debate_core.application.cut_jobs.finished_card import FinishedCard
+from debate_core.application.cut_jobs.limits import MoneyForACard
 from debate_core.application.cut_jobs.record import (
     CutCost,
     CutFailure,
@@ -230,6 +231,9 @@ class Stage:
     """Whether a card with every word underlined is then asked about again."""
     search_status: SearchStatus = SearchStatus.COMPLETE
     spent: float | None = 0.25
+    spent_by_article: Sequence[float] = ()
+    """When set, what the job has spent before its first article, by the end of it, and so on."""
+    money: MoneyForACard | None = MoneyForACard(limit_usd=0.75, least_usd=0.3)
     card_types: frozenset[CardType] = frozenset()
     now: datetime = CREATED_AT + timedelta(seconds=3)
     each_fetch_takes: timedelta = timedelta(0)
@@ -340,6 +344,7 @@ class Stage:
                 export=self.export(),
                 profile=PROFILE,
                 spend=self,
+                money=self.money,
                 card_types=self.card_types,
                 short_text_characters=2500,
             )
@@ -360,6 +365,8 @@ class Stage:
         self.records.append(record)
 
     def usd(self) -> float | None:
+        if self.spent_by_article:
+            return self.spent_by_article[min(len(self.fetched), len(self.spent_by_article) - 1)]
         return self.spent
 
     async def read(self, sentence: str, *, topic_id: str) -> ClaimReading:
@@ -654,7 +661,12 @@ async def test_a_cut_job_whose_claim_cannot_be_tried_opens_nothing() -> None:
 
 UNAVAILABLE = ProviderUnavailable("bedrock", "no answer")
 REFUSED = NotFound("snapshot", "told to fail")
-OVER = BudgetExceededError.__new__(BudgetExceededError)
+OVER = BudgetExceededError(
+    limit_name="per-run", limit_usd=0.75, spent_usd=0.25, ceiling_usd=0.6, model_id="a-model"
+)
+"""The job's own limit has no room for a call of this size, and has room for a shorter article's."""
+TOO_LITTLE_AFTER_TWO: Final = (0.0, 0.25, 0.5)
+"""What is spent, so that after the second article less is left than any card needs."""
 ANTHROPIC = ModelProvider.ANTHROPIC_API.value
 DECLINED = ModelDeclined("card.select", "1.0.0", "declined")
 
@@ -843,15 +855,18 @@ async def test_a_cut_job_says_the_cite_was_not_confirmed_when_one_card_failed_fo
     assert (tally.cuts, tally.committed_microusd, tally.declined) == (1, 250_000, 0)
 
 
-def refusing_the_second(refusal: Exception) -> dict[str, Any]:
-    return {"router": EveryPageRouter(refuse={2: refusal})}
+def refusing_the_second(refusal: Exception, **changes: Any) -> dict[str, Any]:
+    return {"router": EveryPageRouter(refuse={2: refusal}), **changes}
 
 
 @pytest.mark.parametrize(
     ("changes", "stop"),
     [
         (lambda: {"off_after": 1}, CutFailure.CUTTING_OFF),
-        (lambda: refusing_the_second(OVER), CutFailure.LIMIT_REACHED),
+        (
+            lambda: refusing_the_second(OVER, spent_by_article=TOO_LITTLE_AFTER_TWO),
+            CutFailure.LIMIT_REACHED,
+        ),
         (lambda: refusing_the_second(DECLINED), CutFailure.MODEL_DECLINED),
         (
             lambda: refusing_the_second(
@@ -905,6 +920,92 @@ async def test_a_cut_job_stopped_after_a_card_with_a_gap_gives_it_and_counts_and
     }
     assert [record.cut_outcome for record in stage.records] == ["DONE"]
     assert f"was stopped, {stop.value}, after a card with a gap" in caplog.text
+
+
+# A sentence's cut goes on past an article too long for its limit (v1-e42-t34)
+
+
+FIVE_GOOD: Final = {name: VERIFYING for name in ("a", "b", "c", "d", "e")}
+NO_LINK: Final[dict[str, Any]] = {"unconfirmed": [LINK_FIELD] * 3}
+
+
+@pytest.mark.parametrize(
+    "stage",
+    [
+        Stage({"a": VERIFYING}, EveryPageRouter(refuse={1: OVER})),
+        Stage({"wall": Refused(), "a": VERIFYING}, EveryPageRouter(refuse={1: OVER})),
+        Stage({"a": VERIFYING, "wall": Refused()}, EveryPageRouter(refuse={1: OVER})),
+        Stage({"a": VERIFYING, "b": VERIFYING}, EveryPageRouter(refuse={1: OVER}, tangential={2})),
+        Stage({"a": VERIFYING, "b": VERIFYING}, EveryPageRouter(refuse={1: OVER}), **NO_LINK),
+        Stage({"a": VERIFYING, "b": VERIFYING}, EveryPageRouter(refuse={1: OVER, 2: REFUSED}), spent=0.1),
+    ],
+    ids=["alone", "after-a-paywall", "before-a-paywall", "no-support", "no-confirmed-link", "not-cut"],
+)
+async def test_a_cut_job_with_no_card_that_passed_one_article_over_ends_at_its_limit(stage: Stage) -> None:
+    """Whatever the other articles came to. The day's count comes back and the dollars stay."""
+    job = await stage.run()
+
+    assert (job.state, job.failure) == (CutState.FAILED, CutFailure.LIMIT_REACHED)
+    assert stage.fetched == [url(name) for name in stage.pages], "every article was tried"
+    tally = stage.jobs.team_day(DAY)[0]
+    assert job.cost is not None
+    spent = 750_000 if job.cost.microusd is None else job.cost.microusd
+    assert (tally.cuts, tally.committed_microusd) == (0, spent)
+
+
+@pytest.mark.parametrize(
+    ("changes", "failure"),
+    [
+        ({"router": EveryPageRouter(refuse={1: OVER, 2: DECLINED})}, CutFailure.MODEL_DECLINED),
+        ({"router": EveryPageRouter(refuse={1: OVER}), "off_after": 1}, CutFailure.CUTTING_OFF),
+        (
+            {"router": EveryPageRouter(refuse={1: OVER}), "each_fetch_takes": timedelta(minutes=9)},
+            CutFailure.TOOK_TOO_LONG,
+        ),
+    ],
+    ids=["declined", "turned-off", "out-of-time"],
+)
+async def test_what_ends_a_cut_job_after_it_passed_one_article_over_still_names_it(
+    changes: dict[str, Any], failure: CutFailure
+) -> None:
+    stage = Stage({"a": VERIFYING, "b": VERIFYING, "c": VERIFYING}, **changes)
+
+    job = await stage.run()
+
+    assert job.failure is failure
+    assert url("c") not in stage.fetched
+    assert stage.jobs.team_day(DAY)[0].cuts == 1
+
+
+@pytest.mark.parametrize(
+    ("changes", "failure"),
+    [
+        ({"router": EveryPageRouter(tangential={1, 2, 3})}, CutFailure.ARTICLE_DOES_NOT_SUPPORT),
+        (
+            {"router": EveryPageRouter(tangential={1}), "each_fetch_takes": timedelta(minutes=9)},
+            CutFailure.TOOK_TOO_LONG,
+        ),
+        ({"router": EveryPageRouter(tangential={1}), "off_after": 1}, CutFailure.CUTTING_OFF),
+    ],
+    ids=["three-articles-cut", "out-of-time", "turned-off"],
+)
+async def test_a_cut_job_another_limit_ends_does_not_blame_the_money_it_has_left(
+    changes: dict[str, Any], failure: CutFailure
+) -> None:
+    """Less is left than any card needs, and it would have ended there anyway."""
+    fetches = 3 if failure is CutFailure.ARTICLE_DOES_NOT_SUPPORT else 1
+    stage = Stage(FIVE_GOOD, spent_by_article=[0.0] * fetches + [0.7], **changes)
+
+    job = await stage.run()
+
+    assert (job.failure, len(stage.fetched)) == (failure, fetches)
+
+
+def test_money_for_a_card_is_left_up_to_the_last_cent_it_needs() -> None:
+    money = MoneyForACard(limit_usd=0.75, least_usd=0.25)
+
+    assert [money.is_left(spent) for spent in (0.0, 0.5, 0.500001, 2.0)] == [True, True, False, False]
+    assert money.is_left(None), "the guard itself refuses a call when the spend can't be read"
 
 
 async def test_a_cut_job_that_breaks_after_a_card_with_a_gap_still_ends_as_our_own_error() -> None:
@@ -1370,7 +1471,6 @@ def stages_of(caplog: pytest.LogCaptureFixture) -> dict[str, Any]:
 
 TEN_REFUSED: Final = {f"wall-{number}": Refused() for number in range(12)}
 NOTHING: Final = (0, 0, dict[str, int]())
-FIVE_GOOD: Final = {name: VERIFYING for name in ("a", "b", "c", "d", "e")}
 
 
 @pytest.mark.parametrize(
@@ -1417,10 +1517,26 @@ FIVE_GOOD: Final = {name: VERIFYING for name in ("a", "b", "c", "d", "e")}
             (5, 1, {"model_failed": 1}),
         ),
         (
-            Stage(FIVE_GOOD, router=EveryPageRouter(refuse={1: OVER})),
+            Stage(FIVE_GOOD, router=EveryPageRouter(refuse={1: OVER}), money=None),
             "BUDGET_EXCEEDED",
             "LIMIT_REACHED",
             (5, 1, {"money_refused": 1}),
+        ),
+        (
+            Stage(FIVE_GOOD, router=EveryPageRouter(refuse={1: OVER})),
+            "COMPLETE",
+            "DONE",
+            (5, 2, {"money_refused": 1, "card_verified": 1}),
+        ),
+        (
+            Stage(
+                FIVE_GOOD,
+                router=EveryPageRouter(refuse={1: OVER}, tangential={2}),
+                spent_by_article=TOO_LITTLE_AFTER_TWO,
+            ),
+            "TOO_LITTLE_LEFT",
+            "LIMIT_REACHED",
+            (5, 2, {"money_refused": 1, "does_not_support": 1}),
         ),
     ],
     ids=[
@@ -1434,7 +1550,9 @@ FIVE_GOOD: Final = {name: VERIFYING for name in ("a", "b", "c", "d", "e")}
         "minute-eight",
         "switched-off",
         "the-model-ended-it",
-        "the-jobs-money",
+        "the-jobs-money-where-a-card-has-no-price",
+        "one-too-long-then-a-card",
+        "one-too-long-then-too-little-left",
     ],
 )
 async def test_a_cut_jobs_log_has_one_line_of_what_became_of_its_articles(

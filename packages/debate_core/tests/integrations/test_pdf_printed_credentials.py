@@ -100,6 +100,12 @@ def printed(head: Sequence[Line], foot: Sequence[Line] = (), body: Sequence[Line
             id="a memo's sender",
         ),
         pytest.param(
+            ["Mara Quell", "Adviser to Dana Pike, Mayor of Port Tide"],
+            [],
+            "Adviser to Dana Pike",
+            id="a post beside somebody, whose own post is not hers",
+        ),
+        pytest.param(
             ["Mara Quell Research Fellow, Harbor Institute"],
             [],
             "Research Fellow, Harbor Institute",

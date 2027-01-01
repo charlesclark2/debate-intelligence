@@ -157,6 +157,11 @@ _ADDRESS: Final = re.compile(
     r"[\s,;(]*(?:\b(?:e-?mails?|correspondence|contact|tel|phone|orcid)\b\s*[:.].*|(?:https?://|www\.)\S.*|\S*@.*)$",
     re.IGNORECASE,
 )
+_BESIDE_SOMEBODY: Final = re.compile(
+    r"\b(?:to|with|under|by|(?:student|assistant|advis[eo]r|aide|deputy) of)\s+(?:(?:the|[A-Z][a-z]+\.)\s+)*"
+    r"(?P<name>[A-Z][\w.'’-]+(?:\s+[A-Z][\w.'’-]+){1,2})$"
+)
+"""Somebody the post is held beside, whose own post comes next: "Adviser to Dana Pike, Mayor of ..."."""
 _PARTS: Final = re.compile(r"(\s*[,;]\s*)")
 _LONGEST: Final = 300
 
@@ -164,6 +169,8 @@ _LONGEST: Final = 300
 def _credential(text: str, *, of_one: bool = True) -> str:
     """`text` when it is a credential, without an address, a place's number or a date after it; "" when it is
     none. `of_one`: it stands with one person, whom no "Fellows" names."""
+    if len(text) > 2 * _LONGEST:
+        return ""
     said = _ADDRESS.sub("", " ".join(text.split())).strip(" ,;:–—-")
     said = _ITS_OPENING.sub("", said)
     if (
@@ -182,6 +189,8 @@ def _credential(text: str, *, of_one: bool = True) -> str:
         if (numbered and not a_degree) or (kept and reads_as_a_writer(part)):
             break
         kept += f"{mark}{part}"
+        if (somebody := _BESIDE_SOMEBODY.search(part)) is not None and reads_as_a_writer(somebody["name"]):
+            break
     kept = kept.rstrip(" ,;:–—-")
     if re.search(r"\b[A-Z]\.$", kept) is None:
         kept = kept.removesuffix(".")
@@ -242,6 +251,7 @@ _WIDEST_GAP: Final = 3.2
 """How far under a name, in its type sizes, a line may stand and still be the name's."""
 _NEXT_LINE: Final = 1.9
 _LONGEST_NOTE: Final = 8
+_READ_OF_A_NOTE: Final = 1500
 _LINES_UNDER_A_NAME: Final = 4
 _LONGEST_NAME_LINE: Final = 200
 
@@ -258,7 +268,6 @@ class _Row:
 
     text: str
     """As printed, its marks with it."""
-    x: float
     y: float
     size: float
     people: tuple[_Person, ...]
@@ -287,7 +296,6 @@ def _marks(text: str) -> tuple[str, ...]:
 def _row(line: PositionedLine) -> _Row:
     """`line` with its marks held by single characters, and read for names and for notes."""
     held: list[tuple[str, ...]] = []
-    raised: set[int] = set()
 
     def hold(marks: tuple[str, ...]) -> str:
         held.append(marks)
@@ -298,7 +306,6 @@ def _row(line: PositionedLine) -> _Row:
     for piece in line.raised:
         marks = _marks(piece.text)
         if marks and piece.start >= at:
-            raised.add(len(held))
             text += drawn[at : piece.start] + hold(marks)
             at = piece.stop
     text += drawn[at:]
@@ -320,7 +327,6 @@ def _row(line: PositionedLine) -> _Row:
     opening = {mark for marks, _, _ in opens for mark in marks}
     return _Row(
         line.text.strip(),
-        line.x,
         line.y,
         line.main_size or line.font_size,
         tuple(people),
@@ -396,8 +402,10 @@ def read_printed_names(pages: Sequence[PdfPageText]) -> PrintedNames:
         for person, text in (*_sender(rows), *_by_mark(rows), *_under(rows), *_thesis(rows)):
             credentials.append(PrintedCredential(person.name, text))
         for at, row in enumerate(rows):
-            if not row.opens and CREDENTIAL.search(row.text) and not _goes_on_from_above(rows, at):
-                unmarked.append(" ".join(row.text.split())[:_LONGEST_NAME_LINE])
+            if row.opens or len(row.text) > _LONGEST_NAME_LINE:
+                continue
+            if CREDENTIAL.search(row.text) and not _goes_on_from_above(rows, at):
+                unmarked.append(" ".join(row.text.split()))
     return PrintedNames(tuple(dict.fromkeys(credentials)), tuple(unmarked))
 
 
@@ -444,15 +452,14 @@ def _sender(rows: Sequence[_Row]) -> Iterator[tuple[_Person, str]]:
 def _by_mark(rows: Sequence[_Row]) -> Iterator[tuple[_Person, str]]:
     """Each note whose mark stands beside names and nowhere else, for each of those names."""
     bearers: dict[str, list[_Person]] = defaultdict(list)
-    for row in rows:
-        if row.is_names or row.people and _credential(row.rest):
-            for person in row.people:
-                for mark in person.marks:
-                    bearers[mark].append(person)
-        elif row.people:
-            row_marks = {mark for person in row.people for mark in person.marks}
-            bearers.update({mark: [] for mark in row_marks})
     strays = {mark for row in rows for mark in row.strays}
+    for row in rows:
+        stands_alone = row.is_names or _credential(row.rest) != ""
+        for person in row.people:
+            for mark in person.marks:
+                bearers[mark].append(person)
+                if not stands_alone:
+                    strays.add(mark)
     notes: dict[str, list[tuple[bool, str]]] = defaultdict(list)
     for at, row in enumerate(rows):
         if (legend := _LEGEND.match(row.text)) is not None:
@@ -479,7 +486,7 @@ def _run_on(rows: Sequence[_Row], at: int, words: str) -> str:
         if row.opens or not row.is_right_under(above, _NEXT_LINE):
             break
         text, above = _joined(text, row.text), row
-    return text
+    return text[:_READ_OF_A_NOTE]
 
 
 def _joined(text: str, line: str) -> str:

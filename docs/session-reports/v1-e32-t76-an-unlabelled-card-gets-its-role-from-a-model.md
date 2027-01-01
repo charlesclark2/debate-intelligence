@@ -6,30 +6,110 @@
 | Spec | [`plan_specs/v1/e32-argument-landscape/t76-an-unlabelled-card-gets-its-role-from-a-model.yaml`](../../plan_specs/v1/e32-argument-landscape/t76-an-unlabelled-card-gets-its-role-from-a-model.yaml) |
 | Epic / release | `v1-e32-argument-landscape` / `v1.2` |
 | Branch | `task/v1-e32-t76-an-unlabelled-card-gets-its-role-from-a-model` |
-| Session status | PARTIAL: the proposal, waiting for the PM's rulings. LD's counts are the operator's <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | PARTIAL: built, and stopped before any model call as the PM asked. Both tests are the operator's and the coach's |
 
 ## Summary
 
-This is the proposal the spec asks for. **No code of the stage is written and no model was called.** The Goal stays
-`InProgress`.
+**The stage and its tests are built. No model was called, and nothing a debater sees has changed.** Both events are off in
+`config/landscape/card_roles.yaml`, and with them off every report file is byte for byte as before. The Goal stays
+`InProgress`: ac1's measured cost, ac5 and ac6 need the recording and the coach.
 
-* **Policy is counted. LD is not yet:** its block is [below](#operator-follow-ups), and it should run before the
-  restored copy is deleted.
-* **Ask by card, not by tag.** Teams write different tags on the same card. Forty cards a position cover 63% of the copies
-  with no role, and forty tags cover 43% ([question 13](#questions-for-the-pm)).
-* **The gap is in the advantages.** On Policy, 94% of an advantage's cards have no role, and 58 of its 102 chain rows
-  are empty. On the DAs it is 44% of the cards and 25 of 80 rows.
-* **It is cheap.** I estimate a first run of both events at about $0.75 on Claude Haiku 4.5 and $2.25 on Claude
-  Sonnet 4.6, retries included. The spec's ceiling was $3 and $9.
-* **Three things in the spec don't hold as written,** and I need rulings on them first:
-  1. The free test sends cards that teams labelled. The policy's paragraph covers only cards **no** team labelled
-     ([question 1](#questions-for-the-pm)).
-  2. If the coach's 60 are drawn from cards that would print, "answers at least 45 of 60" can't fail, because every
-     card that would print has an answer ([question 4](#questions-for-the-pm)).
-  3. Sixty cards tell a 90% model from a 75% one, but not an 85% one from an 80% one
-     ([question 5](#questions-for-the-pm)).
+* **The tests are ready to run.** The [operator's steps](#operator-follow-ups) are written for the PM to read first. On this
+  Mac's Policy week the draw takes the coach's cards, 257 labelled cards, and all 56 framework tags, and no card names anyone.
+* **Cost, estimated:** about $0.25 to ask Haiku about every drawn card and $0.70 for Sonnet, under the $3 cap over both.
+* **Over a quarter of the asked Policy cards have unlike tags:** 336 of 1,197 have a copy whose tag shares under half its words
+  with the tag the model gets ([ruling 13's count](#what-the-stage-asks-on-policy)). A printed row shows only the asked tag.
+* **LD can barely test the model for free.** Teams labelled one advantage card and one DA card that can be drawn. LD rests on the
+  coach's picks: 30 cards on each page.
+* **Left for the PM to know:** a debater's own name typed in a tag would be sent, unless it is in a team code. No list of
+  debaters exists ([ac3](#acceptance-criteria)).
 
-Real tags are only in private files outside the repository, for the PM. Every tag here is made up.
+Real tags are only in private files outside the repository. Every tag here is made up.
+
+## The PM's rulings, 2027-01-01
+
+The proposal (`636c8f8`) was accepted with these rulings. Where the proposal below says something else, these win.
+
+| Question | Ruling | Where it is built |
+|---|---|---|
+| 1. Labelled cards in the free test | The coach approves one more sentence in the policy. The command refuses to run until the policy on the branch holds it | `labelled_cards_refusal`. Policy 1.40, on this branch, holds it |
+| 2. A card another copy labels | Not asked about. All its teams count in that role, unmarked. The label most teams gave wins. On a tie nobody is asked, and the card stays as it is today. Tied cards are counted in the report | `settled` |
+| 3. The definitions | Approved by the coach on 2027-01-01. In an advantage "the plan fixes the problem" is solvency and "the problem exists now" is uniqueness, and the prompt says both | `prompts/landscape/card_role.md` |
+| 4. The coach's draw | Before any answer, from each position's ten most-read, at most three a position on each page of 60 | `coach_draw` |
+| 5. Two steps | All 120 are drawn at once. The second page opens only when the first score is between 78% and 93%. At least 45 of 60, or 90 of 120, are answered. Haiku first, Sonnet only if Haiku fails. An event under 75% right stays off | `verdict`, `events_on` |
+| 6. The framework bar | On the 20 found by meaning: at most 2 called an impact. The 36 found by words are reported beside it | `RoleTest.score` |
+| 7. Cards under a team's `AT:` | Left out | `settled` |
+| 8. Sending "advantage" or "disadvantage" | Yes | The prompt's user message |
+| 9. Caps | $4 a run, and $3 for both tests together | `ROLES_CAP_USD`, `ROLE_TEST_CAP_USD` |
+| 10. One call | 20 cards of one position | `batches` |
+| 11. `v1-e40-t57` carries the roles | Yes, in a PM batch | Not here |
+| 12. The classifier | None. The policy prohibits training on the corpus | Left out |
+| 13. By card | Yes, with its most-read tag. A row shows the tag asked about. Cards whose copies' tags share under half their words are counted | `unlike_tags` |
+| 14. `answer` and `reply` | Told apart by side, in the PM's words. Both fill nothing and count as one choice. The user message says who runs the argument. The 41 answer cards leave the free test | The prompt, the page, `scored` |
+
+Also ruled: the draw and the recording read a restored copy, and the recording refuses another week than the draw's.
+
+## What was built
+
+**The stage** runs inside `landscape report`. `--card-roles saved`, the default, shows saved answers and calls nothing.
+`--card-roles live` asks an accepted model about the cards with no answer, for at most $4. Each event has its own switch.
+
+**The mark.** "Sorted by AI" stands beside the role in the link chain, the impact rows, the Framework row and "What each
+impact runs through". `impact_cards.csv` gets two columns, `sorted_by` and `internal_link_sorted_by`. All of this appears
+only for an event that is on. An example is in [section 9](#9-how-sorted-by-ai-looks), and a whole one is in
+[`tests/fixtures/landscape/sorted_cards`](../../tests/fixtures/landscape/sorted_cards/README.md).
+
+**The test** is `landscape role-test draw`, `record` and `score`. It keeps its files, mode 0600, in
+`<data dir>/landscape/card_role_test/`. The draw file holds digests and ids, never a tag. The coach's pages do hold tags.
+
+### How the test decides
+
+| First page, of the answered cards | What happens |
+|---|---|
+| Under 45 answered, under 78% right, or more than 2 framework tags called an impact | FAIL |
+| 93% or more right | PASS |
+| From 78% to under 93% | The second page opens. PASS at 90 of 120 answered and 85% right over both |
+
+Then each event alone: under 75% right stays off. "Can't tell" from the coach and a role from the model counts as wrong.
+
+### What the stage asks on Policy
+
+Counted by the built code on this Mac's hspolicy26 week (through 2026-10-27, resting on the files of 2026-10-20), read-only.
+
+| Policy | Cards |
+|---|---|
+| Asked about, 37 positions | 1,197, in 66 calls |
+| **Of those, a copy's tag shares under half its words with the asked one** | **336 (28%)** |
+| Labelled by some copy, so settled without asking | 615 |
+| **Labelled, and tied between two roles** | **66**: no prompt, and printed as today |
+| Beyond the 40 a position | 2,920 |
+| Asked cards that name a school, code or tournament after the scrub | 0 |
+
+A first Policy run is estimated at $0.46 on Haiku ($1.55 at most) and $1.37 on Sonnet ($4.64 at most, so the $4 cap could
+stop it). LD's two counts can't be taken now, since the copy is deleted. The draw prints both for each caselist.
+
+### What the draw takes
+
+| Cards | Policy | LD |
+|---|---|---|
+| The coach's, over both pages | 60: 36 from advantages, 24 from DAs | 60: 36 and 24 |
+| Labelled, for the free test | 257 | about 2 |
+| Framework tags by meaning, by words | 20 of 20, 36 of 36 | none |
+
+Policy's free test, by role: uniqueness, link and impact have 30 each in DAs, and so does internal link. In advantages it is
+uniqueness 30, impact 30, link 29, solvency 29, internal link 13 and inherency 6. Three of the framework tags are on labelled
+cards, so about 262 labelled cards are sent, under the policy's 300.
+
+**LD's shares fit its counts.** Both pages need 36 advantage cards from 7 positions and 24 DA cards from 8. The top tens hold 70
+and 58 cards. The three smallest DAs hold 3, 3 and 4. A position with too few gives its place to the next, and the draw
+names it.
+
+**A fault this check found.** The PM's list cuts a tag at 200 characters, so the first version missed 2 of the 20 and 2 of
+the 36. A cut tag is now found by its beginning, with a test that failed first.
+
+# The accepted proposal
+
+Kept as it was ruled on, with LD's counts added and the superseded parts replaced.
 
 ## 1. The counts
 
@@ -72,7 +152,7 @@ and 83 empty rows. Parser `2026.10.27-docx-7`, taxonomy 1.5.1.
 | Asked tags on a card some team did label | 76 | 200 | **276** |
 
 The last row matters. The same card, in another team's file, already carries a team's label. I recommend using that label
-and not asking ([question 2](#questions-for-the-pm)).
+and not asking (ruling 2).
 
 **By card instead.** The report ranks cards, and one card often carries several tags, some only a typing slip apart:
 
@@ -121,59 +201,38 @@ are gone.
 
 ### LD
 
-Not counted here. `v1-e32-t75`'s count through 2026-12-29 gives the size: 7 advantages with 1,840 cards and 8 DAs with
-236. 65 of the 74 chain rows were empty. So LD asks about at most 600 tags (15 positions at 40), and teams labelled very
-little: only 9 chain rows were filled, and 86 cards were impact cards. **LD gives the free test next to no supply.**
+The coach ran the block on 2027-01-01: hsld26 through 2026-12-29, parser `2026.11.03-docx-9`, the military AI topic,
+taxonomy 1.0.0.
+
+| LD | 7 advantages | 8 DAs | Both |
+|---|---|---|---|
+| Counted cards | 1,840 | 236 | 2,076 |
+| With a role today | 73 (4%) | 7 (3%) | 80 (4%) |
+| Framework cards | 9 | 8 | 17 |
+| Under the team's own answer heading | 0 | 2 | 2 |
+| No words left after the name scrub | 10 | 1 | 11 |
+| **With no role** | **1,748 (95%)** | **218 (92%)** | **1,966 (95%)** |
+| Distinct tags with a role | 16 | 5 | 21 |
+| **Distinct tags without one** | **328** | **96** | **424** |
+| Forty tags a position: tags asked | 204 (62%) | 96 (all) | 300 (71%) |
+| Forty tags a position: cards covered | 1,490 (85%) | 218 (all) | 1,708 (87%) |
+| Forty cards a position: cards asked, no copy labelled | 196 | 91 | 287 |
+| Chain rows filled | 5 of 42 | 4 of 32 | **9 of 74 (12%)** |
+
+* **By card:** 290 cards, 287 of them with no label on any copy, cover 1,797 (91%) of the copies with no role.
+* **What is filled:** the impact in 5 of 7 advantages. In the DAs, the link in 1 of 8 and the impact in 3.
+* **The free test's supply is two cards:** one advantage impact and one DA link.
+* A tag has 81 characters on average and 287 at most. 283 of the 300 asked tags have no sub-heading.
+* **Nothing new to ask a week later:** from 2026-12-22 to 2026-12-29 no question changed.
 
 ## 2. The prompt
 
 `prompts/landscape/card_role.md`, version 1.0.0. One position a call, up to 20 cards.
 
-System message:
+The text is [`prompts/landscape/card_role.md`](../../prompts/landscape/card_role.md): the proposed one, with rulings 3 and 14
+written in and one line more in the user message, such as "The negative runs this disadvantage."
 
-```text
-You sort high school debate cards by the part each one plays in an argument.
-
-A card is a quotation a debater reads in a round. Above it the debater writes a tag: one line that says what the card proves. You see tags, never the quotation. All the cards in one request belong to one argument, which is either an advantage (a reason the plan, or the affirmative side, is good) or a disadvantage (a reason it is bad).
-
-The parts:
-- uniqueness: what is true now, without the plan: a trend, a forecast, or a balance that holds or is failing.
-- link: the plan, or the other side's position, causes the first change in this argument.
-- internal_link: a step in the middle: one effect leads to the next, and it is neither the plan's first change nor the final harm.
-- impact: the final harm or good, and how large, likely or soon it is: war, extinction, deaths, a collapse.
-- inherency (advantages only): why the plan is not happening already: a law, a policy or a barrier in the way.
-- solvency (advantages only): the plan works: it fixes the harm, or can be carried out.
-- framework: how the judge should weigh or compare, or which ethics to use, and not a claim about this argument's own facts.
-- answer: the card argues against this argument, or replies to an objection to it.
-- unclear: the tag does not say which part it plays.
-
-For each card you get an id, its tag, the headings just above it, and the tags of the cards before and after it in the same file. Everything is in lower case without punctuation. Some words were taken out, so there may be gaps. Don't guess what was there.
-
-How to choose:
-- Judge the card by its own tag. Use the headings and the cards beside it only to tell two parts apart. The cards beside it may play other parts.
-- A card often runs from a cause to a war or a collapse. Choose impact when the tag's point is the final harm, and internal_link when its point is the step that leads there.
-- "That causes", "it solves" and the like point to the card before.
-- Choose only from the roles listed for this argument.
-- Choose unclear when two parts fit equally well, or the tag is too short. A wrong part is worse than unclear.
-
-Say how sure you are: sure, when the tag itself says it; likely, when the cards beside it settle it; guess, for anything less.
-
-Answer every card once, by its id, by calling the tool once. Write nothing else.
-```
-
-User message:
-
-```text
-The argument: {{ label }} ({{ kind }}).
-What it says: {{ description }}
-The roles you may use: {{ roles }}
-
-The cards, as a JSON list:
-
-{{ cards }}
-```
-
-**The roles sent** are `uniqueness, link, internal_link, impact, framework, answer, unclear` for a DA, and the same with
+**The roles sent** are `uniqueness, link, internal_link, impact, framework, answer, reply, unclear` for a DA, and the same with
 `inherency, solvency` for an advantage.
 
 **The schema,** `CardRoleAnswers`:
@@ -182,7 +241,7 @@ The cards, as a JSON list:
 |---|---|
 | `cards` | 1 to 20 items, one per id sent |
 | `cards[].id` | `c1` to `c20` |
-| `cards[].role` | one of the nine words above |
+| `cards[].role` | one of the ten words above |
 | `cards[].sure` | `sure`, `likely` or `guess` |
 
 There is no free text in an answer. So the model can't return a name, a quotation or a reason, which is how a name got into
@@ -192,15 +251,15 @@ There is no free text in an answer. So the model can't return a name, a quotatio
 
 * An id missing, repeated or not sent, or a role the position's kind doesn't allow, is refused. The call gets one retry.
   If that fails too, those cards have no role.
-* `answer` and `unclear` fill nothing. So does any role marked `guess`.
+* `answer`, `reply` and `unclear` fill nothing. So does any role marked `guess`.
 * `framework` may fill `v1-e32-t75`'s Framework row, with the mark.
 
 **A made-up request,** on an invented topic:
 
 ```text
-The argument: Harbor safety (advantage).
+The argument: Harbor safety (advantage). The affirmative runs this advantage.
 What it says: Old port wiring starts fires that close harbors.
-The roles you may use: uniqueness, link, internal_link, impact, inherency, solvency, framework, answer, unclear
+The roles you may use: uniqueness, link, internal_link, impact, inherency, solvency, framework, answer, reply, unclear
 
 The cards, as a JSON list:
 
@@ -223,17 +282,13 @@ The cards, as a JSON list:
 ]}
 ```
 
-**The coach should read the definitions first.** In an advantage, "the plan fixes it" could be a link or solvency, and "the
-problem exists now" could be uniqueness or inherency. The prompt picks solvency and uniqueness. The test measures the
-model against the coach, so the two must mean the same thing ([question 3](#questions-for-the-pm)).
-
 ## 3. What is sent, against the policy
 
 | Field | Where it comes from | In the policy's paragraph? |
 |---|---|---|
 | Position's name | The committed taxonomy | Yes |
 | Position's description | The committed taxonomy | Yes |
-| Advantage or disadvantage, and the roles allowed | The committed taxonomy | Not named. It is our own word, not a team's ([question 8](#questions-for-the-pm)) |
+| Advantage or disadvantage, and the roles allowed | The committed taxonomy | Not named. It is our own word, not a team's (ruling 8) |
 | The tag | The card, scrubbed | Yes |
 | The headings | Only those below the position's own heading, scrubbed | Yes, and narrower than "the headings over it" |
 | The tags before and after | The cards beside it in the same file, under the same position heading, scrubbed | Yes |
@@ -259,8 +314,8 @@ out of 63 of the 1,321 asked tags.
 **What is left, stated plainly.** A tag is whatever a debater typed.
 
 * A **debater's name** in a tag would be sent. No list of names exists to check against. `v1-e32-t70` has the same gap.
-* A debater can paste **an author, a cite or a line of evidence** into a tag. I recommend two guards: take out the pattern
-  "Name 24", and never ask about a tag over 60 words.
+* A debater can paste **an author, a cite or a line of evidence** into a tag. Two guards are built: the pattern "Name 24"
+  is taken out, and a tag over 60 words is never asked about or sent as a neighbour.
 
 **The conditions named in the policy:** 1 (only through the ModelRouter, to Amazon Bedrock), 2 (zero retention, no
 logging), 4 (no identifiers), 6 (made-up cassettes only in the repository) and 7 (saved answers) are met as
@@ -268,22 +323,13 @@ logging), 4 (no identifiers), 6 (made-up cassettes only in the repository) and 7
 
 ## 4. The free test
 
-**It needs a ruling before it can run.** The paragraph allows sending a card "that no team labelled", and the first
-sentence of condition 3 keeps every other matched card out. This test sends labelled ones. I recommend one more
-sentence, for the coach to approve:
-
-> To test the model, the same may be sent for at most 300 cards that teams did label, with the label's words taken out.
+**Policy 1.40 allows it:** at most 300 cards that teams did label, with the label's words taken out.
 
 **How the cards are drawn.** A fixed seed, committed before anything is recorded. Distinct tags with exactly one role,
 spread over the positions as evenly as the supply allows.
 
-| Policy | Uniqueness | Link | Internal link | Impact | Inherency | Solvency | Answer | Total |
-|---|---|---|---|---|---|---|---|---|
-| Advantages | 30 | 30 | 14 | 30 | 6 | 29 | 20 | 159 |
-| DAs | 30 | 30 | 30 | 30 | none | none | 21 | 141 |
-
-"Answer" cards come from under a team's own `AT:` heading. Advantages can't be balanced: 14 internal links and 6
-inherency cards are all there are, from 3 and 2 positions.
+The numbers drawn are [above](#what-the-draw-takes). Answer cards are not drawn (ruling 14). Advantages can't be balanced:
+13 internal links and 6 inherency cards are all there are.
 
 **How the label comes out:**
 
@@ -336,8 +382,7 @@ can't be made first. And a card that prints has an answer, so the 45 of 60 would
 | Can't tell | Any role | Answered, wrong: it would have printed |
 | Anything | `unclear`, or any role with `guess` | Not answered |
 
-**Time:** about 20 to 30 minutes, at 20 to 30 seconds a card (estimated). One sitting serves both models and the
-classifier.
+**Time:** about 20 to 30 minutes a page, at 20 to 30 seconds a card (estimated). One sitting serves both models.
 
 ### Can 60 cards tell a good model from a poor one?
 
@@ -350,8 +395,8 @@ Only partly. The chance of reaching 85%, by how often the model is truly right (
 | **60 cards, then 60 more if the first score is close** (52 answered each time) | 1% | 9% | 50% | 95% | 100% |
 
 * **A 75% model is caught.** An 80% one passes about one time in five.
-* **Three tries make that worse.** With two models and the classifier, and if their errors were independent, an 80% one
-  gets through about 40% of the time.
+* **Two tries make that worse.** If the two models' errors were independent, an 80% one gets through one page about one time in
+  three, and the two-step reading about one time in six.
 * A score of 85% on 60 cards means the truth is somewhere from 74% to 92%.
 * **The framework bar can't fail by itself.** Of the 370 tags Policy's 30 would be drawn from, 11 speak of ethics or weighing. So
   I expect about one in Policy's 30, and with two or fewer "at most 2 called impacts" is always met.
@@ -360,30 +405,13 @@ Only partly. The chance of reaching 85%, by how often the model is truly right (
 anything between is settled by 60 more, at 85% of all. That costs the coach a second half hour only when it is close. Framework is
 judged on the extra check in section 4.
 
-## 6. The local classifier of v1-e32-t21
+## 6. No classifier
 
-It costs no call and sends nothing anywhere. It would be TF-IDF and logistic regression on the tag, sub-headings and neighbours,
-with the label words out.
-
-**What it needs:** the labelled tags as rows, the "three teams carry a word" rule that keeps names out, and
-scikit-learn. That is a development package here. If the classifier passed, an installed build and the weekly run's image
-would need it too.
-
-**Are there enough cards?**
-
-| | Distinct tags to train on | Enough? |
-|---|---|---|
-| Policy DAs | 2,181 over 4 roles | Yes |
-| Policy advantages | 204 over 6 roles, with 14 internal links and 6 inherency | **No** |
-| LD | Almost none | **No**; it would have to learn from health care cards |
-| Framework | 36 by the words, 20 by meaning | No |
-
-So it can learn the DAs, which need it least, and not the advantages or LD. I expect it to fail. Scoring it is still
-worth it, because it takes one script and no coach time. I would not build the wiring unless it passes.
+Ruled out (question 12): the policy prohibits training models on the corpus.
 
 ## 7. What it costs
 
-**Every figure is estimated.** Characters are counted from Policy's real tags. Tokens use `v1-e32-t70`'s rate: 0.30 a
+**Every figure is the proposal's estimate;** the built code's own are [above](#what-the-stage-asks-on-policy). Characters are counted from Policy's real tags. Tokens use `v1-e32-t70`'s rate: 0.30 a
 character and 1,200 fixed a call. I allow 22 tokens an answer and one call in five asked twice. Prices are
 `config/model_pricing.yaml`'s: Haiku 4.5 at $0.0011 in and $0.0055 out per 1,000 tokens, and Sonnet 4.6 at $0.0033 and
 $0.0165.
@@ -402,7 +430,7 @@ $0.0165.
 assume LD changes by the same share. Early in a topic it will be more, up to a first run.
 
 If every call were asked twice and every answer ran to its limit, a first run of both events would cost $2.40 on Haiku
-and $7.20 on Sonnet. So a $12 cap could never stop a run. I recommend $4 ([question 9](#questions-for-the-pm)).
+and $7.20 on Sonnet. So a $12 cap could never stop a run. I recommend $4 (ruling 9).
 
 The prompt is too short for the provider's prompt cache to matter.
 
@@ -516,123 +544,252 @@ asked. The policy is at version 1.39 on dev. Its "Roles of cards" paragraph is t
 
 ## Questions for the PM
 
-1. **May the free test send labelled cards?** The policy doesn't allow it today. *Recommended: ask the coach to approve the
-   sentence in section 4. If not, drop the free test for the models and use the labelled cards for the classifier only.* The
-   spec's ac2, "a labelled card is never sent", then needs "outside the free test".
-2. **When another copy of the same card has a team's label, is that the card's role?** It is so for 276 of the 1,321 asked tags.
-   *Recommended: yes. Don't ask about it. Once the stage is on, count all of that card's teams in that role, unmarked. Where
-   the teams' labels differ, the most teams' label wins. While the stage is off, nothing changes.*
-3. **Will the coach read the nine definitions before the recording?** *Recommended: yes, five minutes. The one to settle is
-   that in an advantage "the plan fixes it" is solvency, not a link.*
-4. **Are the coach's 60 drawn before any answer,** from each position's ten most-read tags? *Recommended: yes. Drawn from
-   what would print, the 45 of 60 can't fail.*
-5. **Is the two-step reading right,** with 60 more cards only when the first score is between 78% and 93%? *Recommended: yes. If
-   you want one sitting only, keep 60 and accept that an 80% model passes about one time in five.*
-6. **Is the framework bar judged on `v1-e32-t75`'s framework tags,** at no more than 1 in 10 called an impact? *Recommended:
-   yes, beside the coach's 60.*
-7. **Is a card under a team's own `AT:` heading left out?** There are 997 cards like it. *Recommended: yes. The team already said
-   it is an answer.*
-8. **Is the word "advantage" or "disadvantage" covered by the policy?** The paragraph lists the position's name and
-   description only. *Recommended: yes, it is our own label. If you'd rather have it written, add it with question 1's sentence.*
-9. **Is the cap $4 a run, not $12?** *Recommended: yes. A first run should cost under $2.50 on either model, so $4 stops a
-   fault and not a report. One more dollar cap covers both tests together: $3.*
-10. **Is one call 20 cards of one position?** *Recommended: yes. Forty a call would save about a quarter of the input cost, which
-    is cents, and a failed call would lose twice as much.*
-11. **May `v1-e40-t57` carry the sorted roles too?** Without it, each weekly report drops them. *Recommended: yes, and tell the
-    coach before the first report made by hand.*
-12. **Does the classifier get a score only?** *Recommended: yes. No wiring unless it passes.* The policy's prohibited uses
-    name "training models on the corpus". `v1-e32-t21` trained on this Mac under your ruling, so I read that as allowed.
-    Please confirm.
-13. **May the stage ask by card, and send each card's most-read tag?** *Recommended: yes. It asks slightly less, covers half as many
-    copies again, and matches how the report ranks.* The cap stays 40 a position.
+The 13 questions are ruled on, [above](#the-pms-rulings-2027-01-01). None is open.
 
 ## Plan nodes
 
 | Node | Status | Notes |
 |---|---|---|
-| `an-unlabelled-card-gets-its-role-from-a` | NOT STARTED | It waits for the PM's rulings on this proposal |
+| `an-unlabelled-card-gets-its-role-from-a` | Built; its check passes | Open until both tests are recorded |
 
 ## Acceptance criteria
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| ac1: the proposal, ruled on | NOT RUN | The proposal is here with Policy's counts. Open: LD's counts (operator), the ruling, and the measured cost, which comes with the recording |
-| ac2: what is never sent, refused or unmarked | NOT RUN | No code before the ruling |
-| ac3: planted names | NOT RUN | No code before the ruling |
-| ac4: no call for unchanged cards, and the cap | NOT RUN | No code before the ruling |
-| ac5: both tests recorded | NOT RUN | The operator and the coach, after the build |
+| ac1: the proposal, ruled on, with each model's measured cost | NOT RUN | The counts of both events, the prompt and both draws are here and ruled on. The **measured** cost comes with the recording. Until then it is estimated |
+| ac2: what is never sent, refused or unmarked | PASS | `test_landscape_card_roles.py`: a labelled card, a tied one and a framework card reach no prompt; nine kinds of bad answer are refused; `answer`, `reply`, `unclear` and a guess fill nothing; the hand-written golden holds every mark |
+| ac3: planted names | PASS, with a gap to accept | A planted school, team code and tournament reach no prompt. One the scrub missed stops the stage before its first call, and one in a cassette stops it before the next. **A debater's own name is caught only when a team code holds it:** no list of debaters exists |
+| ac4: no call for unchanged cards, and the cap | PASS | `test_an_answer_stands_until_something_it_was_given_for_changes`, `test_at_the_cap_the_report_is_made_with_the_answers_it_has` |
+| ac5: both tests recorded | NOT RUN | The operator and the coach, with the blocks below |
 | ac6: a report by hand on dev | NOT RUN | The operator, if a model passes |
-| Node: `pytest packages/debate_core/tests -k "landscape and (role or chain or scan)"` | NOT RUN | No code to test |
+| Node: `uv run pytest packages/debate_core/tests -k "landscape and (role or chain or scan)"` | PASS | 500 passed in 15 s |
 
 ## Files changed
 
-- This report. Nothing else in the repository.
+| Area | Files |
+|---|---|
+| The stage | `domain/landscape_card_roles.py`, `arguments/landscape/card_role_inputs.py`, `application/landscape_role_stage.py`, `application/ports/card_role_store.py`, `integrations/landscape/card_role_store.py`, `card_role_rules.py` and `saved_answers.py` (the file writing of `v1-e32-t70`'s store, now shared), `prompts/landscape/card_role.md`, `config/landscape/card_roles.yaml` |
+| The report | `application/landscape_report.py`, `application/landscape_run.py`, `domain/landscape_report.py`, `arguments/landscape/render.py`, `report_arguments.py` |
+| The test | `arguments/landscape/role_test_draw.py` and `role_test_page.py`, `application/landscape_role_trial.py` |
+| The command line | `commands/landscape.py`, `commands/landscape_role_trial.py`, `options/model_use.py`, `command_registry.py`, `container.py` |
+| Documents and lists | The removal, purge and prompt-promotion runbooks, the taxonomy guide, `config/promoted.yaml`, `prompts.lock.json` |
 
 ## Tests added and removed
 
 | Tests added | Tests removed | Seconds added |
 |---|---|---|
-| 0 | 0 | 0 |
+| 46 cases, in 3 files | 0 | 7, in one process |
 
-No test suite was run, as the PM asked: only this report changed.
+Eight older tests had their lists extended: the integration imports, the container's factories, the bucket-mode commands, the
+config directory, the promoted list (one test renamed), the scan's fixed lines and the saved-answer blocks of the two runbooks.
+
+**The order, as it happened.** The PM asked for section 10's tests first. **I wrote the stage's code before them.** The report
+the tests compare against was written by hand before the stage ran on it. I then checked that the tests can fail:
 
 | Check | Result |
 |---|---|
-| `uv run scripts/validate_specs.py` | OK |
-| `scripts/check_links.py` | OK |
-| `scripts/check_command_blocks.py --base origin/dev` | OK |
+| The stage's 27 cases, against a stage that does nothing and refuses nothing | 23 failed, 4 passed |
+| Draw, score and command cases, against the same kind of skeleton | 16 failed, 2 passed |
+| One rule broken at a time: 20 in the stage, 12 in the draw, score and command | All 32 caught |
+| The cut framework tag | Failed, then fixed |
+
+| Other check | Result |
+|---|---|
+| `scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` | **Stopped at 600 s, on its last line of dots, with one failure:** the scan's list lacked the new CSV header. Fixed. I was running other checks at the same time, which slowed it |
+| Of its 530 files, the 83 about landscape, roles, prompts, removals and purges, after the fix | 2,410 passed |
+| `bucket_mode/test_bucket_mode_lock.py`, by name | 53 passed |
+| ruff check and format, pyright on the whole project, lint-imports, `check_thin_handlers.py` | Clean |
+| `validate_specs.py`, `lock_prompts.py --check`, `check_links.py`, `docs_index.py --check-descriptions`, `check_command_blocks.py --base origin/dev` | OK |
+| The coach's page, made-up cards, in Chrome | Opens and shows the first card |
+
+**Left to the pull request's CI:** `tests/smoke`, the other `bucket_mode` files, the 137 slow tests the change reaches (mostly
+browser tests), and the last tests the stop cut off.
 
 ## Deviations from the spec
 
-None made. Questions 1, 4, 6 and 9 ask to change the spec's words.
+* **Tests after code** for the stage, as said above.
+* **"At least 45 of 60" and "85% right"** are read in the two steps of ruling 5. The spec's words wait for the PM's batch.
 
 ## Decisions and assumptions
 
-- **A distinct tag** is the scrubbed words of a tag within one position, since that is what would be sent.
-- **A tag seen in several files** is asked about once, with the sub-headings and neighbours the most teams' copies have. 762 of
-  Policy's 1,321 asked tags have only one surrounding.
-- **Neighbours stop at the position's heading.** A card from another argument just above would mislead.
-- **Affs are not assigned and quoted texts are not read** in these counts, as in `v1-e32-t75`. Neither touches these cards.
-- **The private tag list leaves out more than the report does:** 265 of 1,321 tags that hold a caselist word, look like they name
-  an author, or have a capitalised word that is in neither the dictionary nor the taxonomy. It can still miss a surname that is
-  an ordinary word.
+- **No standing answer, no change.** When an event is on but nothing is saved for it, its report is today's. So the weekly
+  cloud run's report loses the sorted roles until `v1-e40-t57` carries them.
+- **The marks' edges:** exactly 93.0% passes at once, and exactly 78.0% opens the second page.
+- **The framework bar fails a model at once,** and counts an impact the model was only guessing at.
+- **Page 1 needs 45 answers by itself,** even when page 2 would bring the two together over 90.
+- **The recording asks about all 120 coach's cards at once,** so a second page needs no second recording.
+- **The free test avoids the coach's tags,** since those are drawn first. A label word in a neighbour's tag stays, as accepted.
+- **A framework card by its words, or one under an `AT:` heading, keeps what its own team's file says** even when another copy
+  is labelled.
+- **The position summaries read the report without sorted roles,** since they would lose the mark.
 
 ## Operator follow-ups
 
-**The LD count.** It only reads the restored copy. It uses no bucket, lock, network or model, and deletes nothing. It writes
-three private files in `~/Documents/debate/pm-inbox/v1-e32-t76` (`ld-count.txt`, `ld-errors.txt`, `ld-tags.md`) and prints one
-line. Rehearsed in zsh against a stand-in copy: a full run, a missing copy and a changed script each ended as described.
-**Run it before the copy is deleted.**
+**For the PM to read first. None has been run.** I rehearsed them in zsh with stand-ins for every program: each refused
+Wednesday, a set `DEBATE_` variable and a missing copy, and a name in a failed step's output was not printed.
 
-**Operator command** (expected runtime under 1 minute)
-Where: your Mac, in any terminal window
+| Step | Time, estimated | Disk | Cost |
+|---|---|---|---|
+| 1. Restore and parse the copies | 15 to 45 min | About 9 GB. It stops under 15 GB free; this Mac has 30 | None |
+| 2. Draw | 5 to 25 min, the first time it reads the quoted texts | Under 1 MB for the test, plus the report's text caches | None |
+| 3. Record Haiku | 5 to 15 min, for about 55 calls | A few MB | About $0.25, and $3 at most |
+| 4 and 5. Sort, then score | 20 to 30 min, then seconds | None | None |
+| 6. Second page, if it opens | 20 to 30 min | None | None |
+| 7. Record Sonnet, only if Haiku fails | 5 to 15 min | A few MB | About $0.70, inside the same $3 |
+| 8. Delete the copies | 1 min | Gives back the 9 GB | None |
+
+**Keep the copy until the score says PASS, or until Sonnet is recorded.** The recording refuses a newer week. Start after the
+week's Wednesday run has finished, so there are days to spare. If this branch is merged and its worktree gone, change `WORKTREE` to a checkout of
+`dev`.
+
+**First, in a new window.** Every block after it needs these lines. In another window, paste them again.
+
+**Operator command** (expected runtime a second)
+Where: your Mac, in a new terminal window
 ```bash
-(
-WT="$HOME/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e32-t76-an-unlabelled-card-gets-its-role-from-a-model"
-DIR="$HOME/Documents/debate/pm-inbox/v1-e32-t76"
-COPY="$HOME/.debate-research/prod-publish-2026-12-29"
-SUM=76ae23044b0fd06f0e3b70d8c738bf5e036cb87f344f4770837c48a88caa7cb6
-umask 077
-if [ "$(shasum -a 256 "$DIR/count_card_roles.py" | cut -d' ' -f1)" != "$SUM" ]; then
-  echo "STOP: the count script is not the one the report names"
-elif [ ! -f "$COPY/debate-research-restored-copy.json" ]; then
-  echo "STOP: no restored copy at ${COPY}"
-elif "$WT/.venv/bin/python" -B "$DIR/count_card_roles.py" "$COPY" hsld26 "$WT/config/landscape" "$DIR/ld-tags.md" > "$DIR/ld-count.txt" 2> "$DIR/ld-errors.txt"; then
-  echo "done: $(head -1 "$DIR/ld-count.txt")"
-else
-  echo "STOP: the count failed; its reason is in ${DIR}/ld-count.txt or ld-errors.txt"
-fi
-)
+WORKTREE="$HOME/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e32-t76-an-unlabelled-card-gets-its-role-from-a-model"
+COPY="$HOME/.debate-research/landscape-copy-card-roles"
+TAGS="$HOME/Documents/debate/pm-inbox/v1-e32-t75/tags-for-the-pm.md"
+ROLES="$HOME/.debate-research/dev/landscape/card_role_test"
+roles_guard() {
+  if [ "$(TZ=America/Chicago date +%u)" = 3 ]; then echo "STOP: it is Wednesday in Chicago, the cloud run's day"; return 1; fi
+  if env | grep '^DEBATE_' > /dev/null; then echo "STOP: a DEBATE_ variable is set in this shell; open a new window"; return 1; fi
+  if pgrep -f 'debate-research( --json)? caselist pull' > /dev/null; then echo "STOP: a caselist pull is running on this Mac"; return 1; fi
+  cd "$WORKTREE" || return 1
+}
+roles_quiet() {
+  if SAID=$("$@" 2>&1); then SAID=; echo "done: a step"; return 0; fi
+  echo "STOP: a step failed. Send the PM this code only: $(printf '%s' "$SAID" | grep -oE '"code": "[A-Z_]+"' | head -1)"
+  SAID=
+  return 1
+}
+roles_guard && echo "ready"
 ```
-Success is one line, `done: hsld26 through 2026-12-29, … topic ld-2027-jan-feb-military-ai …`. `ld-count.txt` holds counts and
-position ids only, so it may be pasted to the PM. `ld-tags.md` holds real tags and is for the PM to read on the Mac.
+Success is `ready`. A `STOP:` line says why not.
 
-**Policy through 2026-12-29, if the PM wants it.** The same copy may hold that week, which this Mac's own store doesn't. The
-same command with `hspolicy26` and other file names would count it. It isn't needed for a ruling.
+**1. Restore the copies and parse them.**
+
+**Operator command** (expected runtime 15 to 45 min)
+Where: your Mac, in the same window
+```bash
+if roles_guard; then
+  if [ -e "$COPY" ]; then
+    echo "STOP: ${COPY} exists already; delete it with the last block first"
+  elif [ "$(df -g "$HOME" | awk 'NR == 2 { print $4 }')" -lt 15 ]; then
+    echo "STOP: under 15 GB free on this Mac"
+  elif aws sso login --profile debate-dev-evidence \
+    && roles_quiet caffeinate -i env DEBATE_ENV=dev uv run debate-research --json caselist restore-run-state --into "$COPY" --caselist hspolicy26 --caselist hsld26 --with-sources \
+    && roles_quiet caffeinate -i env DEBATE_ENV=dev DEBATE_STORAGE__DATA_DIR="$COPY" uv run debate-research --json caselist parse --caselist hspolicy26 \
+    && roles_quiet caffeinate -i env DEBATE_ENV=dev DEBATE_STORAGE__DATA_DIR="$COPY" uv run debate-research --json caselist parse --caselist hsld26; then
+    du -sh "$COPY"
+  fi
+fi
+```
+Success is three `done: a step` lines and the copy's size.
+
+**2. Draw the cards.** It calls no model, and can be made only once.
+
+**Operator command** (expected runtime 5 to 25 min)
+Where: your Mac, in the same window
+```bash
+if roles_guard; then
+  if [ ! -d "$COPY" ]; then
+    echo "STOP: no copy at ${COPY}; restore it first"
+  elif [ ! -f "$TAGS" ]; then
+    echo "STOP: the PM's list of framework tags is not at ${TAGS}"
+  else
+    caffeinate -i env DEBATE_ENV=dev uv run debate-research landscape role-test draw --caselist hspolicy26 --caselist hsld26 --framework-tags "$TAGS" --restored-copy "$COPY"
+  fi
+fi
+```
+Success is a list of counts that ends with the page's path. **Send the PM the lines and wait.** They hold counts and position ids only.
+The PM checks for 120 coach's cards, 20 framework tags by meaning, at most 300 labelled cards, and LD's counts of unlike tags
+and ties.
+
+**3. Record Haiku,** only after the PM has read those lines.
+
+**Operator command** (expected runtime 5 to 15 min; costs about $0.25, and $3 at most)
+Where: your Mac, in the same window
+```bash
+if roles_guard; then
+  if [ ! -d "$COPY" ]; then
+    echo "STOP: no copy at ${COPY}; the cards can only be asked about from the copy they were drawn from"
+  elif aws sso login --profile debate-dev-bedrock; then
+    caffeinate -i env DEBATE_ENV=dev uv run debate-research landscape role-test record --model haiku --max-cost 3.00 --restored-copy "$COPY"
+  fi
+fi
+```
+Success is `haiku: N of N drawn cards have a saved answer.` On a `STOP:` line, send it to the PM before running this again. Run
+again, it goes on from the saved answers and under the same $3.
+
+**4. Open the coach's page.** Sort the 60 cards, then press **Save picks**.
+
+**Operator command** (expected runtime a second)
+Where: your Mac, in the same window
+```bash
+roles_guard && open "$ROLES/page-1.html"
+```
+
+**5. Score the picks.**
+
+**Operator command** (expected runtime a few seconds)
+Where: your Mac, in the same window
+```bash
+roles_guard && env DEBATE_ENV=dev uv run debate-research landscape role-test score --model haiku --picks "$HOME/Downloads/card-role-picks-page-1.csv"
+```
+It prints counts, then `PASS`, `FAIL` or `NOT SETTLED`. Send the PM the lines.
+
+**6. Only if it said `NOT SETTLED`:** open the second page, sort it, and press **Save picks**.
+
+**Operator command** (expected runtime a second)
+Where: your Mac, in the same window
+```bash
+roles_guard && open "$ROLES/page-2.html"
+```
+Then score both:
+
+**Operator command** (expected runtime a few seconds)
+Where: your Mac, in the same window
+```bash
+roles_guard && env DEBATE_ENV=dev uv run debate-research landscape role-test score --model haiku --picks "$HOME/Downloads/card-role-picks-page-1.csv" --picks "$HOME/Downloads/card-role-picks-page-2.csv"
+```
+
+**7. Only if Haiku failed, and the PM says so:** record Sonnet. The coach's picks are used again, so nothing is sorted twice.
+
+**Operator command** (expected runtime 5 to 15 min; costs about $0.70, inside the same $3)
+Where: your Mac, in the same window
+```bash
+if roles_guard; then
+  if [ ! -d "$COPY" ]; then
+    echo "STOP: no copy at ${COPY}; the cards can only be asked about from the copy they were drawn from"
+  elif aws sso login --profile debate-dev-bedrock; then
+    caffeinate -i env DEBATE_ENV=dev uv run debate-research landscape role-test record --model sonnet --max-cost 3.00 --restored-copy "$COPY"
+  fi
+fi
+```
+Then score it with step 5's block, with `sonnet` in place of `haiku`.
+
+**8. Delete the copies.**
+
+**Operator command** (expected runtime about a minute)
+Where: your Mac, in the same window
+```bash
+if roles_guard; then
+  case "$COPY" in "$HOME/.debate-research/landscape-copy-"*) rm -rf "$COPY" && echo "removed ${COPY}" ;; *) echo "STOP: ${COPY} is not a landscape copy" ;; esac
+  find -H "$HOME" /tmp \( -path "$HOME/Library" -o -path "$HOME/.Trash" \) -prune -o -type f -name debate-research-restored-copy.json -print 2>/dev/null | sed 's|/debate-research-restored-copy.json$||' | grep -vxF -e "$HOME/.debate-research/dev" -e "$HOME/.debate-research/prod" | awk '{ print } END { print "restored copies: " NR }'
+fi
+```
+Success is `removed …`, then `restored copies: 0`. A folder listed above the count is another copy left behind: see the
+landscape runbook's [step 5](../runbooks/landscape-report-from-the-cloud-run.md#5-delete-the-copy).
+
+**If a model passes,** the PM turns on the events the score names, in `config/landscape/card_roles.yaml`. ac6's report by hand on
+dev comes after that. **The site has to be built from this branch's code before that report is published:** an older build
+doesn't know "No card found:" or the marked Framework row, and would read them wrongly.
 
 ## Follow-up work
 
-- `v1-e40-t57`: the saved roles in the weekly run, with the saved summaries (question 11).
+- `v1-e40-t57`: the saved roles in the weekly run, in a PM batch (ruling 11).
+- The spec's words on the two-step reading, in the same batch.
 
 ## PM review
 

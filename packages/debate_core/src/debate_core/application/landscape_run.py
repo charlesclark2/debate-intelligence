@@ -98,7 +98,7 @@ from debate_core.application.landscape_model_stage import (
     ModelClassificationStage,
     ModelStageInterrupted,
 )
-from debate_core.application.landscape_page_sizes import measure_school_view
+from debate_core.application.landscape_page_sizes import measure_landscape_pages
 from debate_core.application.landscape_report import (
     SCHOOL_VIEW_FILES,
     LandscapeReportInputs,
@@ -139,7 +139,12 @@ from debate_core.arguments.landscape.render import render_schools_markdown
 from debate_core.arguments.landscape.review_queue import DEFAULT_REVIEW_THRESHOLD, ReviewRow
 from debate_core.domain.landscape import LateDisclosures, Taxonomy, Topic
 from debate_core.domain.landscape_classification import OverrideRules, PositionClassification
-from debate_core.domain.landscape_pages import PAGE_BUDGET, SCHOOL_VIEW_FILE, SchoolViewPageSizes
+from debate_core.domain.landscape_pages import (
+    PAGE_BUDGET,
+    REPORT_FILE,
+    SCHOOL_VIEW_FILE,
+    LandscapePageSizes,
+)
 from debate_core.domain.landscape_report import LandscapeCard, LandscapeReport
 from debate_core.domain.landscape_schools import SchoolView
 from debate_core.domain.landscape_trends import LandscapeTrends
@@ -448,7 +453,7 @@ class LandscapeRunResult:
     (`v1-e33-t14`); empty when the topic has no such file. No count reads them."""
     cards: tuple[LandscapeCard, ...] = field(default=(), repr=False)
     """Every card the report ranked from, with its cluster and its headings as the matcher reads them."""
-    pages: SchoolViewPageSizes = field(default_factory=SchoolViewPageSizes)
+    pages: LandscapePageSizes = field(default_factory=LandscapePageSizes)
     """Every page the pilot will cut from `schools.md`, measured against ADR-0019's budget; those over it
     are named and published all the same (`v1-e32-t57`, the PM's ruling of 2026-11-07)."""
     bundle_files: Mapping[str, str] = field(default_factory=dict[str, str], repr=False)
@@ -705,9 +710,10 @@ class LandscapeRunService:
                 # schools.md alone holds them (`v1-e32-t70`); without any, the bundle is as it was built.
                 page = render_schools_markdown(bundle.schools, bundle.report, summaries.lines)
                 bundle.files[SCHOOL_VIEW_FILE] = with_stale_banner(page, staleness)
-        # The pages the pilot will cut from schools.md, as it will send them (`v1-e32-t57`): any over
+        # The pages the pilot will cut from the bundle, as it will send them (`v1-e32-t57`): any over
         # ADR-0019's budget is named, in a dry run and a publish alike, and refuses nothing.
-        pages = measure_school_view(
+        pages = measure_landscape_pages(
+            bundle.files[REPORT_FILE],
             bundle.files[SCHOOL_VIEW_FILE],
             request.caselist,
             budget=PAGE_BUDGET if self._page_budget is None else self._page_budget,

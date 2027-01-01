@@ -45,6 +45,7 @@ One row per row of the policy's retention table, plus the stores the spec names 
 | The pilot's access audit | After 400 days | Nothing: log retention deletes it | — |
 | How the site is used: each student's counts, and the team's by month (policy 1.35, from `v1-e42-t30`) | A student's after 90 days, or sooner when the account is removed. The team's, which hold no name, after 400 | Nothing: the table's expiry deletes them | — |
 | A student's feature request on the tub (policy 1.37, from `v1-e42-t31`) | One year from the day it was sent, or sooner when a coach deletes it or the account is removed | Nothing: the table's expiry deletes it | — |
+| A student's review of the site on the tub, and the record of when the student was last asked (policy 1.39, from `v1-e42-t32`) | One year, or sooner when a coach deletes the review or the account is removed | Nothing: the table's expiry deletes them | — |
 | A student's web cut on the tub (policy 1.25, from `v1-e42-t02`; version 1.30, from `v1-e42-t23`) | After 90 days from the request, or sooner when the account is removed. From `v1-e42-t23`'s tub on, in each environment; 7 days until then. A student who takes a cut off their list erases nothing | Nothing: the job table's and the result bucket's expiry delete it | — |
 | The article fetched for a web cut | When its job ends | Nothing: the worker deletes it | — |
 | What a web cut sends to Anthropic (policy 1.27) | Within 30 days, or later if flagged | Nothing: Anthropic deletes it. It is on none of our stores | — |

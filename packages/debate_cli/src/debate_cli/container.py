@@ -1060,8 +1060,15 @@ class ServiceContainer:
     a command actually asks for it, so `debate-research --help` and `--version` stay instant.
     """
 
-    def __init__(self, *, settings_loader: Callable[[], Settings] | None = None) -> None:
+    def __init__(
+        self,
+        *,
+        settings_loader: Callable[[], Settings] | None = None,
+        on_long_download_wait: Callable[[], None] | None = None,
+    ) -> None:
         self._settings_loader = settings_loader
+        # Every S3 store below is given it: what a stopped command says while it waits (v1-e32-t74).
+        self._on_long_download_wait = on_long_download_wait
         self._instances: dict[str, object] = {}
         self._paid_call_made = False
 
@@ -2915,6 +2922,7 @@ class ServiceContainer:
 
         def bucket_store() -> S3EvidenceObjectStore:
             return S3EvidenceObjectStore(
+                on_long_wait=self._on_long_download_wait,
                 bucket=str(storage.s3.bucket),
                 client=client,
                 profile=storage.s3.aws_profile,
@@ -3023,6 +3031,7 @@ class ServiceContainer:
             # digest is present, for the report stage, retention and `caselist status` alike (v1-e40-t13).
             bucket_mode=self._in_bucket_mode,
             versions=S3EvidenceVersionStore(
+                on_long_wait=self._on_long_download_wait,
                 bucket=str(storage.s3.bucket),
                 profile=storage.s3.aws_profile,
                 profile_setting=_EVERYDAY_PROFILE_SETTING,
@@ -3072,6 +3081,7 @@ class ServiceContainer:
             # The everyday profile, which may list versions under the removable prefixes
             # (v1-e29-t06). Where that grant is not applied, the plan says they were not counted.
             remote_versions=S3EvidenceVersionStore(
+                on_long_wait=self._on_long_download_wait,
                 bucket=str(storage.s3.bucket),
                 profile=storage.s3.aws_profile,
                 profile_setting=_EVERYDAY_PROFILE_SETTING,
@@ -3157,12 +3167,14 @@ class ServiceContainer:
         client = self._s3_client(profile=profile, profile_setting=_REMOVAL_PROFILE_SETTING)
         return TakedownAccess(
             versions=S3EvidenceVersionStore(
+                on_long_wait=self._on_long_download_wait,
                 bucket=str(storage.s3.bucket),
                 profile=profile,
                 profile_setting=_REMOVAL_PROFILE_SETTING,
                 client=client,
             ),
             objects=S3EvidenceObjectStore(
+                on_long_wait=self._on_long_download_wait,
                 bucket=str(storage.s3.bucket),
                 client=client,
                 profile=profile,
@@ -3533,6 +3545,7 @@ class ServiceContainer:
         if not storage.s3.bucket:
             raise EvidenceStoreNotConfigured(settings.environment)
         return S3EvidenceObjectStore(
+            on_long_wait=self._on_long_download_wait,
             bucket=str(storage.s3.bucket),
             client=self._s3_client(profile=storage.s3.aws_profile, profile_setting=_EVERYDAY_PROFILE_SETTING),
             profile=storage.s3.aws_profile,
@@ -3815,7 +3828,8 @@ class ServiceContainer:
 
     def tub_account_removal(self, environment: str, user_pool_id: str, profile: str | None) -> AccountRemoval:
         """`tub users remove`: the account, its cuts in the job table and the bucket (`v1-e42-t09`), the
-        counts of how it used the site (`v1-e42-t30`) and its feature requests (`v1-e42-t31`).
+        counts of how it used the site (`v1-e42-t30`), its feature requests (`v1-e42-t31`) and its reviews of
+        the site (`v1-e42-t32`).
 
         Apart from the other account commands, so that `disable` needs nothing of web cutting: it works
         in an environment whose apply has not given `TubAccounts` the job table yet. Of those, `list` and
@@ -3830,6 +3844,7 @@ class ServiceContainer:
                 build_result_bucket_client,
             )
             from debate_core.integrations.cut_jobs.feature_requests import DynamoDbFeatureRequests
+            from debate_core.integrations.cut_jobs.reviews import DynamoDbReviews
             from debate_core.integrations.cut_jobs.tub_activity import (
                 DynamoDbUsageCounts,
                 build_activity_eraser_client,
@@ -3851,6 +3866,11 @@ class ServiceContainer:
                     profile=accounts_profile,
                 ),
                 requests=DynamoDbFeatureRequests(
+                    lambda: build_dynamodb_client(region=PILOT_REGION, profile=accounts_profile),
+                    table=activity_table,
+                    profile=accounts_profile,
+                ),
+                reviews=DynamoDbReviews(
                     lambda: build_dynamodb_client(region=PILOT_REGION, profile=accounts_profile),
                     table=activity_table,
                     profile=accounts_profile,

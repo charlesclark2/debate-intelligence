@@ -729,6 +729,13 @@ list, `report.md` comes in three parts (`v1-e32-t20`, from your read of 2026-10-
 * **Neither side**: positions either side reads, the overviews (counted on both sides), new this week,
   rising and falling, and what the report could not count.
 
+**On the site** each part is a short list (`v1-e39-t43`), and each argument has a page of its own with its
+link chain, impacts, framework cards, quoted texts and planks together, wherever `report.md` says them. How
+things were counted is closed at the foot of each page. `report.md` itself is not changed: the site finds
+each argument by its position id. The reading "5 of 6 teams" is shown when it is exactly the report's share
+of teams. When it is not, because a team read the argument on the other side too, the page gives the
+report's two numbers instead: "3 teams, share of teams 33.3%".
+
 **What the tables withhold** (`v1-e32-t28`). A tag holding a word of a caselist school or a team code is
 left empty in the impact cards, the link chains, `top_cards.csv` and `impact_cards.csv`, its row kept
 with its rank, teams and cite, and the header counts the cells per table. A tournament's words are not
@@ -841,7 +848,8 @@ row each, with the round's first-seen snapshot and the count in `rounds_in_file`
 unchanged. No line holds a tag, cite or any other text of a card.
 
 **The page budget** (`v1-e32-t57`). Every report measures each page the pilot cuts from `schools.md`
-against ADR-0019's 153,600 bytes: the front page, each school, each team and each position. Its
+against ADR-0019's 153,600 bytes: the front page, each school, each team and each position; and, since
+`v1-e39-t43`, each part's list and each argument's page it cuts from `report.md`. Its
 `PAGES:` line says none reaches it, or names each that does; a page over it is published all the same,
 and the runbook's dry run is where the operator stops and asks the PM. The largest school page today
 is about 42 KB; at the size projected for the season's last snapshot, the school page and the largest
@@ -866,7 +874,21 @@ team wrote down, under the heading that places the card (`Midterms DA`), so noth
   `U.S.`), link (`Link`, `Links`, `L`, a tag opening `The link`; never an answer: not `Link turn`, `The
   link turns`, `No link`, `Link defense` or `Links are non-unique`), internal link (`Internal link`, `Internal`, `IL`, `I/L`), impact (the impact cards'
   rule, and for an advantage a `Harms` or `Harm` heading), and for an advantage inherency and solvency.
-  An `AT:` heading, or a heading naming two roles, labels none.
+  An `AT:` heading, or a heading naming two roles, labels none. The roles with no card are one line under
+  the table: "No labelled card: uniqueness, link." When no role has one, the line stands alone.
+* **A framework card is not an impact** (`v1-e32-t75`). A card that says how to compare impacts, or which
+  ethics to judge by, sits under an advantage because the team filed it there. It has its own row,
+  `Framework`, last in the impact table: the most-read one under the position. It has no rank, fills no
+  role in the link chain and is not in `impact_cards.csv`. It still counts in the position's teams and is
+  still in `top_cards.csv`. The tag is what says so, anywhere in it:
+    * an ethics word: `util`, `utilitarian`, `utilitarianism`, `consequentialism`, `consequentialist`,
+      `deontology`, `deontological`, `moral uncertainty` or `longtermist`;
+    * `extinction`, `existential risk`, `existential threat`, `x-risk` or `future generations`, then
+      `outweighs`, `first`, `comes first` or `goes first`, singular or plural;
+    * `magnitude first`, `probability first`, `every framework` or `any framework`.
+
+  A tag that weighs the position's own impact, such as `Warming outweighs`, stays an impact card. So does
+  any card under a team's own Impact heading, whatever its tag says.
 * **Harms is an advantage's impact.** Policy debate no longer says "Harms": debaters call that part of an
   advantage its impact (the coach's word, 2026-10-27). So the report has no Harms row. A harms heading
   under an advantage labels its cards as the advantage's impact, and they are counted in its impact
@@ -881,15 +903,14 @@ team wrote down, under the heading that places the card (`Midterms DA`), so noth
   heading, that a heading or its tag labels an internal link. **The link** is found the same way: the
   nearest card above it labelled a link.
 
-**What each impact runs through** names every impact card's rank by the first of these it has, and
-says in brackets where the name came from, so you can judge it:
+**What each impact runs through** names an impact card's rank by the first of these it has, and says in
+brackets where the name came from, so you can judge it:
 
 1. `(scenario)`: its scenario name, yours where your list covers the position;
 2. `(internal link)`: its labelled internal link's tag;
 3. `(link)`: its labelled link's tag. The internal link comes first, as the step nearest the impact;
-4. `(tag)`: the impact card's own tag;
-5. `(card above)`: the tag of the card directly above it in its block, when that card is no impact
-   card itself. This is where the card sits in the file, not a claim about what it does.
+4. `(card above)`: the tag of the card directly above it in its block, when that card is no impact card
+   and no framework card. It is only the card that stands just before the impact, and may not be its link.
 
 ```text
 * Rank 1: Golden dome (scenario)
@@ -897,18 +918,16 @@ says in brackets where the name came from, so you can judge it:
 * Rank 3: Tax hikes crush investment (link)
 ```
 
-A rank none of these names is left out rather than shown empty, and the position says how many were
-("Ranks left out, with no scenario, internal link, link, tag or card above to name them: 1."). A tag, a
-link or a card above holding a word of a caselist school or team code is withheld like a scenario name,
-and the next source names the rank.
+A rank none of these names is left out, since the table above already shows its tag, and the block is left
+out when nothing names any rank. A link or a card above holding a word of a caselist school or team code is
+withheld like a scenario name, and the next source names the rank.
 
 Each kind says how many of its documents carry no scenario heading and no role label, how many ranks
 each source names and how many are left out, and how many scenario names and tags were withheld. On
-hspolicy26 nearly every impact card has a tag, so most ranks without a scenario, a labelled internal
-link or a labelled link are named by their own tag. A team that labels its blocks is what fills the
-scenario, internal link and link; most 1AC advantages carry no label at all. A link names a rank only
-where a team put a labelled link card above the impact under the same DA heading: on hspolicy26 (through
-2026-10-20) a link names 12 of 44 DA ranks, and no advantage's (`v1-e32-t27`).
+hspolicy26 (through 2026-10-27) the card above names 41 of 92 ranks, a link 13, a scenario 9 and an
+internal link 4, and 25 are left out. A team that labels its blocks is what fills the scenario, internal
+link and link; most 1AC advantages carry no label at all. A link names a rank only where a team put a
+labelled link card above the impact under the same DA heading, and none names an advantage's.
 
 ### Your scenario lists
 

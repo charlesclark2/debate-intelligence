@@ -53,7 +53,7 @@ from debate_core.application.landscape_model_evaluation import (
     FormatEvaluation,
 )
 from debate_core.application.landscape_model_stage import ModelClassificationStage, ParsedStoreCardTexts
-from debate_core.application.landscape_page_sizes import measure_school_view
+from debate_core.application.landscape_page_sizes import measure_landscape_pages
 from debate_core.application.landscape_report import CIRCUIT_WIDE_FILES, SCHOOL_VIEW_FILES
 from debate_core.application.landscape_run import BUNDLE_FILES, LandscapeRunService, PositionClassifier
 from debate_core.application.landscape_seeding import SeedReading
@@ -1103,7 +1103,7 @@ def test_publish_dry_run_lists_the_planned_uploads_and_writes_nothing_but_the_te
 # The school view's pages against the page budget (v1-e32-t57)
 # ------------------------------------------------------------------------------------------------
 
-EVERY_SCHOOL_VIEW_PAGE = [
+EVERY_PAGE = [
     ("school-view", "", None),
     ("school", "Brindle Valley", None),
     ("team", "ZT", "Brindle Valley"),
@@ -1115,9 +1115,16 @@ EVERY_SCHOOL_VIEW_PAGE = [
     ("position", "states-cp", None),
     ("position", "single-payer-aff", None),
     ("position", "costs-advantage", None),
+    ("report-part", "Affirmative", None),
+    ("report-argument", "single-payer-aff", None),
+    ("report-argument", "costs-advantage", None),
+    ("report-part", "Negative", None),
+    ("report-argument", "spending-da", None),
+    ("report-argument", "states-cp", None),
+    ("report-part", "Neither side", None),
 ]
-"""synthetic26's school-view pages, by hand from its table: three schools of one team each, then the four
-positions they read."""
+"""synthetic26's pages, by hand from its table: three schools of one team each, then the four positions they
+read, then the report's three parts, each followed by the arguments it lists."""
 OVER_THE_FRAME = PAGE_FRAME_ALLOWANCE + 1
 """A budget every page is over: one byte more than the frame allowance."""
 
@@ -1144,7 +1151,7 @@ def _pages_named(pages: dict[str, Any]) -> list[tuple[str, str, str | None]]:
     return [(page["kind"], page["page"], page["school"]) for page in pages["over_budget"]]
 
 
-def test_a_dry_run_measures_every_school_view_page_and_names_none_under_the_budget(
+def test_a_dry_run_measures_every_page_the_pilot_cuts_and_names_none_under_the_budget(
     world: SyntheticRun, buckets: S3Client
 ) -> None:
     result = landscape(world, "--caselist", CASELIST, "--publish", "--dry-run")
@@ -1159,7 +1166,7 @@ def test_a_dry_run_measures_every_school_view_page_and_names_none_under_the_budg
         "largest",
         "largest_position",
     }
-    assert (pages["budget"], pages["frame_allowance"], pages["checked"]) == (153_600, 28_672, 11)
+    assert (pages["budget"], pages["frame_allowance"], pages["checked"]) == (153_600, 28_672, 18)
     assert pages["over_budget"] == []
     assert set(pages["largest"]) == {"kind", "bytes"} and set(pages["largest_position"]) == {"page", "bytes"}
     assert PAGE_FRAME_ALLOWANCE < pages["largest_position"]["bytes"] <= pages["largest"]["bytes"] < 153_600
@@ -1172,8 +1179,8 @@ def test_a_dry_run_names_every_page_over_the_budget_in_its_json(
 
     assert result.exit_code == ExitCode.OK, result.output
     pages = _pages(result)
-    assert (pages["budget"], pages["checked"]) == (OVER_THE_FRAME, 11)
-    assert _pages_named(pages) == EVERY_SCHOOL_VIEW_PAGE
+    assert (pages["budget"], pages["checked"]) == (OVER_THE_FRAME, 18)
+    assert _pages_named(pages) == EVERY_PAGE
     assert all(page["bytes"] >= OVER_THE_FRAME for page in pages["over_budget"])
     assert _data(result)["publish"]["uploaded"] == []
 
@@ -1186,10 +1193,11 @@ def test_a_publish_names_every_page_over_the_budget_and_publishes_the_bundle(
 
     assert result.exit_code == ExitCode.OK, result.output
     data = _data(result)
-    assert _pages_named(_pages(result)) == EVERY_SCHOOL_VIEW_PAGE
+    assert _pages_named(_pages(result)) == EVERY_PAGE
     assert (data["publish"]["uploaded"], data["publish"]["refused"]) == (KEYS, None)
     published = buckets.get_object(Bucket=DEV_BUCKET, Key=KEYS[BUNDLE.index("schools.md")])["Body"].read()
-    measured = measure_school_view(published.decode(), CASELIST, budget=OVER_THE_FRAME)
+    report = buckets.get_object(Bucket=DEV_BUCKET, Key=KEYS[BUNDLE.index("report.md")])["Body"].read()
+    measured = measure_landscape_pages(report.decode(), published.decode(), CASELIST, budget=OVER_THE_FRAME)
     assert [page["bytes"] for page in data["pages"]["over_budget"]] == [page.bytes for page in measured.pages]
 
 
@@ -1199,7 +1207,7 @@ def test_a_dry_run_says_in_a_pages_line_that_no_page_reaches_the_budget(world: S
     assert result.exit_code == ExitCode.OK, result.output
     line = result.stdout.splitlines()[_pages_line(result)]
     assert line.startswith(
-        "PAGES: none of 11 school-view pages reaches ADR-0019's 153,600 bytes (a page's body and a "
+        "PAGES: none of 18 landscape pages reaches ADR-0019's 153,600 bytes (a page's body and a "
         "28,672-byte frame); the largest is "
     )
     assert ", the largest position page " in line
@@ -1214,10 +1222,10 @@ def test_a_dry_run_and_a_publish_name_each_page_over_the_budget_in_the_terminal(
     assert result.exit_code == ExitCode.OK, result.output
     lines, at = result.stdout.splitlines(), _pages_line(result)
     assert lines[at] == (
-        "PAGES: 11 of 11 school-view pages reach ADR-0019's 28,673 bytes (a page's body and a 28,672-byte "
+        "PAGES: 18 of 18 landscape pages reach ADR-0019's 28,673 bytes (a page's body and a 28,672-byte "
         "frame), named below; nothing is refused for it."
     )
-    named = [line.split(": ", 1)[0] for line in lines[at + 1 : at + 12]]
+    named = [line.split(": ", 1)[0] for line in lines[at + 1 : at + 19]]
     assert named == [
         "  the school view's front page",
         "  school Brindle Valley",
@@ -1230,8 +1238,15 @@ def test_a_dry_run_and_a_publish_name_each_page_over_the_budget_in_the_terminal(
         "  position states-cp",
         "  position single-payer-aff",
         "  position costs-advantage",
+        "  report-part Affirmative",
+        "  report-argument single-payer-aff",
+        "  report-argument costs-advantage",
+        "  report-part Negative",
+        "  report-argument spending-da",
+        "  report-argument states-cp",
+        "  report-part Neither side",
     ]
-    assert all(line.endswith(" bytes") for line in lines[at + 1 : at + 12])
+    assert all(line.endswith(" bytes") for line in lines[at + 1 : at + 19])
 
 
 def test_publish_with_debate_env_unset_goes_to_dev_never_prod(

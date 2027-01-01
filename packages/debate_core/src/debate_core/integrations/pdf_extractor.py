@@ -100,6 +100,7 @@ from debate_core.retrieval.first_page_doi import PageDoi, own_lines, read_page_d
 from debate_core.retrieval.joined_letters import plain_letters
 from debate_core.retrieval.pdf_layout import PdfPageText, PositionedLine, lay_out_pages, plain_line
 from debate_core.retrieval.person_names import people_in_one_string
+from debate_core.retrieval.printed_credentials import PrintedNames, read_printed_names
 from debate_core.retrieval.report_cover import read_cover
 
 __all__ = [
@@ -367,6 +368,8 @@ class PdfMetadataReader:
       `v1-e09-t88`), for the cite service to look up.
     * The footnotes of the first pages, and what may be one there: an author's note says who the author is,
       and the article's text no longer holds it (`v1-e09-t53`).
+    * The names on the first pages, each with what stands beside it, under it or in the note with its mark
+      (:mod:`~debate_core.retrieval.printed_credentials`, `v1-e09-t102`).
 
     No date after the retrieval day is a candidate. The same size and decompression
     limits as :class:`PdfExtractor` apply; a file pypdf cannot read gives no candidate and no error.
@@ -407,6 +410,7 @@ class PdfMetadataReader:
             found,
             **first.dates(retrieved_url, retrieved_at.date()),
             footnotes=first.notes,
+            printed_names=first.names if first.names != PrintedNames() else None,
             cover=sheet,
             page_doi=doi,
         )
@@ -457,6 +461,8 @@ class _FirstPage:
     doi: PageDoi | None = None
     notes: tuple[str, ...] = ()
     """What the feet of the first pages say in footnotes, or in lines that may be some."""
+    names: PrintedNames = PrintedNames()
+    """The names on the first pages, and what stands with each."""
 
     @classmethod
     def read(cls, reader: PdfReader) -> _FirstPage:
@@ -480,6 +486,12 @@ class _FirstPage:
             tuple(own_lines(lines, footnotes).values()),
             read_page_doi(lines, footnotes, unclear),
             tuple(text for page, text in layout.note_texts if page <= _PAGES_WITH_AN_AUTHORS_NOTE),
+            read_printed_names(
+                [
+                    replace(page, lines=tuple(map(plain_line, page.lines)))
+                    for page in pages[:_PAGES_WITH_AN_AUTHORS_NOTE]
+                ]
+            ),
         )
 
     def dates(self, address: str, latest: date) -> _UrlAndPageDates:

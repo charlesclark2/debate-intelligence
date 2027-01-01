@@ -7,8 +7,9 @@ through" is named by the first of these it has:
 3. **its labelled link**: the nearest card above the impact copy under the same position heading that
    is counted for the position and that `v1-e32-t14`'s reader labels a link, read as the internal link
    is read;
-4. the impact card's own tag;
-5. the card above it.
+4. the card above it.
+
+Since `v1-e32-t75` the impact card's own tag names no rank: the impact table above already shows it.
 
 The mark is `(link)`. A link holding a word of a caselist school or team code is withheld
 and counted, and the next source names the rank. A label that names an answer (`no link`, `link turn`,
@@ -22,7 +23,7 @@ and counted, and the next source names the rank. A label that names an answer (`
 * No card above it under `spending da` is labelled an internal link.
 * `b1` paragraph 0 (cluster 14), under the sub-heading `link` in the same `spending da` section, is
   counted and labelled a link.
-* So rank 1 reads `Spending triggers a debt spiral (link)`. Before this task, its own tag named it.
+* So rank 1 reads `Spending triggers a debt spiral (link)`.
 
 No other rank has a link above it:
 * Rank 3 (`b5` paragraph 12) has `b5`'s paragraphs 9 (`internal link`), 6 (`u`) and 3 (`spending da`
@@ -31,8 +32,8 @@ No other rank has a link above it:
 * Hospital closures' rank 1 (`b4` paragraph 6) has `b4`'s paragraph 3, under no heading, above it.
 * No advantage card is labelled a link: `a2` paragraph 0 is under `no link`, an answer.
 
-Per kind: advantage, by a scenario 1, an internal link 0, a link 0, a tag 2, the card above 0. DA: 1,
-0, **1**, 2, 0. impact_cards.csv has no link column, so it is unchanged.
+Per kind: advantage, by a scenario 1, an internal link 0, a link 0, the card above 0, left out 2. DA: 1,
+0, **1**, 0, 2. impact_cards.csv has no link column, so it is unchanged.
 
 ## This directory's edits, through 2026-09-15, by hand
 
@@ -57,8 +58,8 @@ words no list holds, not a withheld name. Scenario names withheld: 0. Rows with 
   * No scenario and no internal link.
   * Its link, `b1` paragraph 0, is now `Spending triggers a Birchmoor debt spiral`. It is **withheld
     and counted**.
-  * Its own tag names it: `Debt ceiling fights are near (tag)`.
-* **Rank 2 (cluster 14, `b2`'s copy).** Unchanged: `Spending triggers a debt spiral (tag)`.
+  * The card above it is that link's, in another block, so nothing names it: **left out**.
+* **Rank 2 (cluster 14, `b2`'s copy).** Unchanged: left out.
 * **Rank 3 (cluster 42, `b5` paragraph 12).**
   * `recession` is dropped, so no scenario.
   * Its internal link, `b5` paragraph 9, is now `Deficits spike Birchmoor rates`. It is **withheld and
@@ -66,10 +67,10 @@ words no list holds, not a withheld name. Scenario names withheld: 0. Rows with 
   * The walk for a link goes on past paragraph 9 (an internal link, no link) and paragraph 6 (`u`). It
     reaches paragraph 3, whose tag now opens `Link:`, so `v1-e32-t14`'s reader labels it a link.
   * It names the rank: `Link: deficits follow new spending (link)`.
-* **Hospital closures DA, rank 1.** Unchanged: `Rural hospitals close under single payer (tag)`.
+* **Hospital closures DA, rank 1.** Unchanged: left out.
 
-Per kind: impact rows 4, with a scenario 0. By a scenario 0, an internal link 0, a link 1, a tag 3, the
-card above 0; left out 0. Scenario names withheld 0. Tags withheld **2** (rank 1's link and rank 3's
+Per kind: impact rows 4, with a scenario 0. By a scenario 0, an internal link 0, a link 1, the card
+above 0; left out 3. Scenario names withheld 0. Tags withheld **2** (rank 1's link and rank 3's
 internal link). Documents with no scenario heading and no role label: still 2 of 6 (`b3`, `b6`), as
 `../readable_impact_chains/README.md` works out for the same drop.
 

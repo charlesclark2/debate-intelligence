@@ -187,7 +187,6 @@ def test_a_tag_holding_only_a_tournament_word_is_shown_in_every_place() -> None:
     files = _files()
     report_md = files["report.md"]
     assert "| 2 | 1 | Bulk purchasing lowers drug prices later | Haddad 23 |  |" in report_md
-    assert "* Rank 2: Bulk purchasing lowers drug prices later (tag)" in report_md
     assert "| Uniqueness | 1 | Spending is at a classic record high now | Ito 25 |" in report_md
     impact = _row(_rows(files["impact_cards.csv"]), "costs-advantage", 2)
     assert impact["tag"] == "Bulk purchasing lowers drug prices later"

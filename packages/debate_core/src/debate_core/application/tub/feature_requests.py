@@ -40,6 +40,7 @@ __all__ = [
     "checked_words",
     "day_count_ends",
     "is_request_key",
+    "plain_words",
     "request_id",
     "request_key",
 ]
@@ -116,11 +117,16 @@ def request_id(account: str, form_token: str, words: str) -> str:
     return hashlib.sha256(f"{account}\n{form_token}\n{words}".encode()).hexdigest()[:32]
 
 
-def checked_words(typed: str) -> str:
-    """The request as it is kept: its own lines, with no control character and nothing around them."""
+def plain_words(typed: str) -> str:
+    """What was typed, as it is kept: its own lines, with no control character and nothing around them."""
     lines = typed.replace("\r\n", "\n").replace("\r", "\n").replace("\t", " ")
     words = "".join(one for one in lines if one == "\n" or unicodedata.category(one) not in {"Cc", "Cs"})
-    words = words.strip()
+    return words.strip()
+
+
+def checked_words(typed: str) -> str:
+    """The request as it is kept, which is never empty and never too long."""
+    words = plain_words(typed)
     if not 1 <= len(words) <= LONGEST_REQUEST:
         raise RequestNotAccepted(TYPE_IT_FIRST)
     return words

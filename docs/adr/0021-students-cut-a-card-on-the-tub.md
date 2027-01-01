@@ -212,8 +212,9 @@ one is refused as too long.
 *Amended 2026-12-28 (`v1-e42-t25`, the PM's ruling of that day).* **The guard's input bound is measured for four calls:**
 `card.select` 1.1.0, `card.markup` 2.0.0 and one repair of each, on Sonnet 4.6. It is 6,000 tokens for the prompt's wording, plus 0.35
 tokens a byte for a selection or 0.65 for a markup, where the text is ordinary English. All other text, and every other
-prompt, version and model, keeps one token a byte, and `cite.choose` and its repair have the same 6,000 tokens on top of that
-*(corrected 2026-12-31, `v1-e42-t10`: this left out `cite.choose`, whose bound has counted its wording since that task)*. The first call can now take about 463 KB from a link and 417 KB from a sentence, and
+prompt, version and model, keeps one token a byte, and `cite.choose`, `search.claim` and one repair of each have the same 6,000
+tokens on top of that *(corrected 2026-12-31, `v1-e42-t10`, and 2027-01-01, `v1-e42-t41`: this left out `cite.choose` and then
+`search.claim`, whose bounds have counted their wording since those tasks)*. The first call can now take about 463 KB from a link and 417 KB from a sentence, and
 a selection with its repair about 243 KB and 217 KB. The $0.75 and the 16,384 tokens of answer are unchanged. On 1,068 saved calls the
 real count was at most 67% of the bound.
 

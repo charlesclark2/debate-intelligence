@@ -1,5 +1,6 @@
 """`tub users remove`: a student's account goes last, after every cut it asked for (`v1-e42-t09` ac5), the
-counts of how it used the site (`v1-e42-t30` ac6) and its feature requests (`v1-e42-t31` ac8).
+counts of how it used the site (`v1-e42-t30` ac6), its feature requests (`v1-e42-t31` ac8) and its reviews of
+the site (`v1-e42-t32` ac4).
 
 What is deleted here is gone for good, and once the account is gone nobody can find its cuts. So every
 outside call a removal makes is failed in turn, before it is made and after, and the rules are the same
@@ -30,6 +31,7 @@ from debate_core.application.tub.identity import Role
 from debate_core.application.tub.removal import (
     COUNTS_NEED_THEIR_APPLY,
     REQUESTS_NEED_THEIR_APPLY,
+    REVIEWS_NEED_THEIR_APPLY,
     AccountRemoval,
     AccountRemovalNotFinished,
     AccountRemovedStopLeft,
@@ -46,8 +48,10 @@ from debate_core.testing.contracts.cut_job_store import (
     reserve,
 )
 from debate_core.testing.contracts.feature_requests import a_request, sent
+from debate_core.testing.contracts.reviews import a_review, asked_and_sent
 from debate_core.testing.fakes.cut_jobs import InMemoryCutJobStore, InMemoryCutResultStore
 from debate_core.testing.fakes.feature_requests import InMemoryFeatureRequests
+from debate_core.testing.fakes.reviews import InMemoryReviews
 from debate_core.testing.fakes.tub_usage import InMemoryUsageCounts
 
 NAME = "debater.one"
@@ -78,6 +82,7 @@ class Directory:
         assert self._world.cuts_left() == [], "the account went before its cuts"
         assert self._world.counts_left() == set(), "the account went before its counts"
         assert self._world.requests_left() == set(), "the account went before its requests"
+        assert self._world.reviews_left() == set(), "the account went before its reviews"
         self.account = None
 
 
@@ -119,8 +124,8 @@ class OutsideCalls:
 
 
 class World:
-    """An account with two finished cuts, some days of use and two feature requests, and another student's one
-    cut, use and request."""
+    """An account with two finished cuts, some days of use, two feature requests and two reviews, and another
+    student's one cut, use, request and review."""
 
     def __init__(self) -> None:
         self.now = CREATED_AT + timedelta(hours=2)
@@ -141,6 +146,10 @@ class World:
         self.requests = InMemoryFeatureRequests()
         for number, owner in enumerate((ACCOUNT, OTHER_ACCOUNT, ACCOUNT)):
             sent(self.requests, a_request(number, account=owner), day=DAY)
+        self.reviews = InMemoryReviews()
+        for number, owner in enumerate((ACCOUNT, OTHER_ACCOUNT, ACCOUNT)):
+            asked_at = self.now - timedelta(days=60 - 30 * number)
+            asked_and_sent(self.reviews, a_review(number, account=owner, sent_at=asked_at))
 
     def uses_the_site(self, account: str, day: date) -> bool:
         """What a sign-in counts, and whether the day took it."""
@@ -160,6 +169,14 @@ class World:
         kept = {one.key for one in self.requests.kept.values() if one.account == ACCOUNT}
         return kept | {key for account, key in self.requests.finders if account == ACCOUNT}
 
+    def reviews_left(self) -> set[str]:
+        """The removed account's reviews, what is left to find one by, and when it was asked."""
+        kept = {one.key for one in self.reviews.kept.values() if one.account == ACCOUNT}
+        found = {key for account, key in self.reviews.finders if account == ACCOUNT}
+        return (
+            kept | found | {one.asking for account, one in self.reviews.asked.items() if account == ACCOUNT}
+        )
+
     def start(self, job_id: str, owner: str, at: datetime) -> CutJob:
         job = reserve(self.jobs, a_cut_job(job_id, owner=owner, created_at=at))
         self.jobs.claim(job_id, claim_id="claim", now=at)
@@ -178,6 +195,7 @@ class World:
             results=self.calls.through(self.results),
             counts=self.calls.through(self.counts),
             requests=self.calls.through(self.requests),
+            reviews=self.calls.through(self.reviews),
             audit=self.calls.through(self.audit),
             clock=lambda: self.now,
         ).remove(NAME)
@@ -236,6 +254,7 @@ CALLS_OF_A_REMOVAL = [
     "jobs_of",
     "delete_day",
     "requests_of",
+    "reviews_of",
     "sign_out_everywhere",
     "disable",
     "record",
@@ -251,16 +270,20 @@ CALLS_OF_A_REMOVAL = [
     "requests_of",
     "erase",
     "erase",
+    "mark_removed",
+    "reviews_of",
+    "erase",
+    "erase",
     "delete",
     "forget_stop",
     "record",
 ]
-"""In order. The first four change nothing: the third deletes a day past its end. The third `delete` is the
+"""In order. The first five change nothing: the third deletes a day past its end. The third `delete` is the
 account's, and the others a result's."""
 
 RECORD = len(CALLS_OF_A_REMOVAL)
 THE_STOP, THE_ACCOUNT = RECORD - 1, RECORD - 2
-FAILED_ONE_BY_ONE = [*range(1, 17), *range(THE_ACCOUNT - 5, RECORD + 1)]
+FAILED_ONE_BY_ONE = [*range(1, 18), *range(THE_ACCOUNT - 9, RECORD + 1)]
 """Every call but 98 of the hundred days, which are one call made over and over."""
 
 
@@ -296,17 +319,18 @@ def test_a_removal_that_fails_partway_is_finished_by_running_it_again(
     assert bool(world.jobs.stops_erased_at) is (fail_at == RECORD or (fail_at == THE_STOP and answer_lost)), (
         "a removal that is given up leaves a stop that never ends by itself"
     )
-    if fail_at <= 9:
+    if fail_at <= 10:
         assert world.cuts_left() == [FIRST, SECOND]
         assert len(world.counts_left()) == 4
         assert len(world.requests_left()) == 2
-    if fail_at <= 4:
+        assert len(world.reviews_left()) == 3
+    if fail_at <= 5:
         assert (world.directory.signed_out, world.recorded()) == (False, [])
         assert world.directory.account == DirectoryAccount(NAME, ACCOUNT, frozenset({"student"}), True)
         assert world.asks_for_a_cut() == CutCreation()
         world.jobs.delete_job("d" * 32)
         world.jobs.places.clear()
-    if fail_at > 8:
+    if fail_at > 9:
         assert world.directory.signed_out
         assert account_gone or not world.directory.get(NAME).enabled
         assert world.asks_for_a_cut() == CutCreation(CutRefusal.ALREADY_RUNNING)
@@ -320,7 +344,7 @@ def test_a_removal_that_fails_partway_is_finished_by_running_it_again(
         assert world.recorded()[-1] == ("account-removed", ACCOUNT)
 
     assert (world.directory.account, world.cuts_left()) == (None, [])
-    assert (world.counts_left(), world.requests_left()) == (set(), set())
+    assert (world.counts_left(), world.requests_left(), world.reviews_left()) == (set(), set(), set())
     assert list(world.jobs.jobs) == list(world.results.manifests) == [OTHERS]
 
 
@@ -366,13 +390,22 @@ def test_an_account_already_gone_when_its_turn_comes_is_removed_and_recorded(wor
 
 @pytest.mark.parametrize(
     ("fail_at", "hint"),
-    [(2, "the apply comes first"), (3, COUNTS_NEED_THEIR_APPLY), (4, REQUESTS_NEED_THEIR_APPLY)],
-    ids=["cuts", "counts", "requests"],
+    [
+        (2, "the apply comes first"),
+        (3, COUNTS_NEED_THEIR_APPLY),
+        (4, REQUESTS_NEED_THEIR_APPLY),
+        (5, REVIEWS_NEED_THEIR_APPLY),
+    ],
+    ids=["cuts", "counts", "requests", "reviews"],
 )
 def test_before_an_apply_a_removal_says_nothing_was_changed_and_what_it_waits_for(
     world: World, fail_at: int, hint: str
 ) -> None:
-    before = (world.counts_left(), world.requests_left(), world.directory.account)
+    def left() -> tuple[object, ...]:
+        account = world.directory.account
+        return world.counts_left(), world.requests_left(), world.reviews_left(), account
+
+    before = left()
     world.calls.fail_at = fail_at
     world.calls.error = StoreAccessDenied("Query", "debate-test-tub-cut", hint="the apply comes first")
 
@@ -382,8 +415,8 @@ def test_before_an_apply_a_removal_says_nothing_was_changed_and_what_it_waits_fo
     assert "nothing was changed" in str(refused.value)
     assert refused.value.hint == hint
     assert isinstance(refused.value.__cause__, StoreAccessDenied)
-    assert world.calls.made == ["get", "jobs_of", "delete_day", "requests_of"][:fail_at]
-    assert (world.counts_left(), world.requests_left(), world.directory.account) == before
+    assert world.calls.made == CALLS_OF_A_REMOVAL[:fail_at]
+    assert left() == before
 
 
 def test_a_removal_erases_the_accounts_counts_alone_and_an_open_session_cant_bring_them_back(
@@ -419,3 +452,18 @@ def test_a_removal_erases_the_accounts_requests_alone_and_an_open_session_cant_s
     assert [one.account for one in world.requests.newest(50)] == [OTHER_ACCOUNT]
     two_days_on = world.now + timedelta(days=2)
     assert world.requests.marks == {(ACCOUNT, DAY): two_days_on, (ACCOUNT, tomorrow): two_days_on}
+
+
+def test_a_removal_erases_the_accounts_reviews_alone_and_an_open_page_cant_send_another(world: World) -> None:
+    """Nor is the account asked again."""
+    unanswered = a_review(3, account=ACCOUNT, sent_at=world.now + timedelta(days=30))
+    world.now = unanswered.sent_at
+    assert world.reviews.ask(ACCOUNT, unanswered.key[-32:], at=world.now)
+
+    world.remove()
+
+    assert world.reviews_left() == set()
+    assert not world.reviews.send(unanswered)
+    assert not world.reviews.ask(ACCOUNT, "d" * 32, at=world.now + timedelta(days=1))
+    assert [one.account for one in world.reviews.newest(50)] == [OTHER_ACCOUNT]
+    assert world.reviews.marks == {ACCOUNT: world.now + timedelta(days=2)}

@@ -339,6 +339,15 @@ This record covers release v1.7 and its two environments. It decides the pilot o
    measures that before format 5 is published (ruling Q3). Threads are not added (ruling Q4) unless
    dev's format 5 round measures over 8 s with the cold start, or the index grows at 80 MB a week.
 
+   **Measured 2027-01-01 (PM ruling, `v1-e39-t35`): 7.27 s, where about 5.0 s was estimated.** That is
+   prod's first round on format 5
+   ([the figures](../data/evidence-search-pilot.md#the-first-search-after-a-cold-start)), on a search half
+   of 574,865,408 SQLite and 393,212,847 zstd bytes: 2.50 s of cold start, 4.54 s of index load and 0.23 s
+   for the query and the rest. It is under 8 s today, and it reaches 8 s at about 0.67 GB of the search
+   half, near the end of January 2027 at the last two weeks' growth, not in June. So the aim of ruling Q1
+   is missed, and what to change next, threads and the function's memory among it, is `v1-e39-t44`'s
+   proposal.
+
    `v1-e39-t04` records the init duration from the function's `REPORT` lines, and `v1-e39-t02`
    records the index size.
 8. **Why that is acceptable on a Chromebook.** The wait is on the server: the Chromebook only waits
@@ -512,6 +521,12 @@ no live managed login session behind it.
 - **Its `Origin` must equal the pilot's origin,** and `Sec-Fetch-Site` must be `same-origin`.
 - **GET never changes state.** Recording a card-page view in the audit log is a record, not a
   state change.
+- **One exception, for the box that asks a student to review the site** (`v1-e42-t32`, 2026-12-31). The box has to
+  work without JavaScript, and a plain form's POST is refused at the origin. So `GET /review` keeps an answer and
+  `GET /review/not-now` puts the question off. Each needs the asking's own random id, which is on one page only, goes
+  with that student's account and is good for one answer. `GET /review` and `GET /review/not-now` also need
+  `Sec-Fetch-Site: same-origin`. The worst a forged one could do is answer or put off one question. The optional words
+  are never sent this way, so none is in an address: that field is off until the script has made the form a POST.
 - **The OAuth `state` parameter** guards the callback, and PKCE binds the code to the browser that
   asked for it.
 - **The body-hash rule in (a) 3** means a request that did not come from the pilot's own script
@@ -732,6 +747,23 @@ The cut worker gets nothing here.
   A mark with its opaque id and no words stays for two days, so that a session still open can't send another.
 - **Nothing goes out.** The site has no address of GitHub and no key for it. Posting a request there is a later part of
   the same task.
+
+**Amended 2026-12-31 (PM, `v1-e42-t32`, data-use policy 1.39): the tub may also delete a debater's review of the site.** A
+student who has used the site on three days is asked how it works for them, at most once in 30 days, and a coach reads and
+deletes the answers. They are in the same table, under partition keys of their own. The role gained `dynamodb:Query`, `PutItem`
+and `DeleteItem` on `REVIEWS`, which holds the words; `PutItem` and `DeleteItem` on `REVIEWS#OF#<account>`, which finds an
+account's and holds no words; and `Query` and `UpdateItem` on `REVIEWS#ASKED`, which holds when each account was last asked.
+Requests and reviews are the tub's only deletes, and it still scans nothing. `TubAccounts` may find and delete a removed
+account's reviews and replace its record of being asked, and can read no review. The cut worker gets nothing here.
+
+- **The server decides who is asked.** The three days are the days of use that `v1-e42-t30` already counts; there is no second
+  record of them. The asking is written before the page goes out, on the condition that none is there from the last 30 days. So two
+  tabs can't both ask. A look that fails or takes over 0.25 seconds shows no box.
+- **The box is answered without JavaScript too,** by the one exception in [CSRF](#csrf) above.
+- **The coach's two actions are audited** before the page is sent or the item is touched: `reviews-viewed` and
+  `review-deleted`, which names the review by an opaque id. No record and no log holds a review's words.
+- **Kept:** one year, by the table's own expiry, or until a coach deletes the review. Removing an account erases its reviews and
+  the record of when it was asked. A mark with its opaque id and no words stays for two days.
 
 It holds no Cognito permission: the self-service calls are authorized by the user's access token,
 and the token endpoint by the client secret. The evidence buckets' Block Public Access settings and

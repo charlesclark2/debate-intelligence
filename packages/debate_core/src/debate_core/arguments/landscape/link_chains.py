@@ -47,6 +47,11 @@ names no position still labels a role: `link`, `u` and `solvency` are such rulin
 counts at all (READS, on the position's side) is the report's, so an answering or other-side card
 never reaches these functions as a reading.
 
+**A framework card fills no role** (`v1-e32-t75`): its tag says how to compare impacts or which ethics to
+judge by (:func:`~debate_core.arguments.landscape.impacts.is_framework_tag`), and no heading over it labels
+an impact. The report prints it in a row
+of its own. An impact heading over it wins, and under an advantage a harms heading is one.
+
 ## Scenarios (:func:`card_scenario`)
 
 A sub-heading is a **scenario heading** when it is numbered (`scenario`, `scenarios`, `scen`, `sc`,
@@ -82,8 +87,10 @@ An impact row under "What each impact runs through" is named by the first of the
 3. its labelled link's tag (`v1-e32-t27`): the nearest card above it under its position heading that
    is counted and labelled a link, read as the internal link is. The internal link comes first, as the
    step nearest the impact;
-4. the impact card's own tag;
-5. the tag of the card above it in its block, when that card is no impact card.
+4. the tag of the card above it in its block, when that card is no impact card and no framework card.
+
+Its own tag names no row: the impact table already shows it (`v1-e32-t75`, which replaces `v1-e32-t25`'s
+rule that it may).
 
 A text holding a word of a caselist school or team code (:func:`is_withheld`) is passed over and
 counted, and the next names the row. A row none of them names is left out and counted, never
@@ -98,7 +105,12 @@ import re
 from collections.abc import Iterable, Mapping, Sequence
 from typing import Final, NamedTuple
 
-from debate_core.arguments.landscape.impacts import is_impact_card, is_impact_heading, tag_opening
+from debate_core.arguments.landscape.impacts import (
+    is_framework_tag,
+    is_impact_card,
+    is_impact_heading,
+    tag_opening,
+)
 from debate_core.domain.caselist import Disclosure
 from debate_core.domain.landscape import Position, PositionKind
 from debate_core.domain.landscape_report import CHAIN_ROLES, LEAD_IN_ORDER, ChainRole, LeadInSource
@@ -273,7 +285,8 @@ def card_roles(
 
     `headings` are all the card's normalized headings, which `v1-e32-t10`'s impact rule reads. A
     sub-heading labelling only an impact adds one only for an advantage's harms heading: an impact word
-    there is `v1-e32-t10`'s already.
+    there is `v1-e32-t10`'s already. A framework tag fills no role unless a heading labels an impact
+    (`v1-e32-t75`).
     """
     found: set[ChainRole] = set()
     for sub in sub_headings:
@@ -287,6 +300,8 @@ def card_roles(
         found.add(opening)
     if is_impact_card(headings, tag):
         found.add(ChainRole.IMPACT)
+    if ChainRole.IMPACT not in found and is_framework_tag(tag):
+        return frozenset()
     return frozenset(found) & frozenset(CHAIN_ROLES[kind])
 
 

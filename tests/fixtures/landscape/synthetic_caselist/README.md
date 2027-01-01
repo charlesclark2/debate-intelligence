@@ -121,13 +121,15 @@ position use it. Through 2026-09-15:
   documents: 2 of 6 (`b3` and `b6`). Rows with a scenario: advantage 1 of 3, DA 1 of 4. With a labelled
   internal link: advantage 0, DA 1; the card above shown instead: advantage 1, DA 0. Names withheld:
   advantage 0, DA 1.
-* **What names each rank (`v1-e32-t25`).** The first of its scenario, its labelled internal link, its
-  own tag and the card above it. Every impact card here has a tag, so the Costs advantage's rank 1 and
-  the Spending DA's rank 3 are named by their scenarios and every other rank by its tag; the card above
-  rank 1 and rank 3's internal link stay on the row but name nothing. `../readable_impact_chains/`
-  edits two tags and adds two scenario lists to reach the other sources and a left-out rank.
-* **A link names a rank (`v1-e32-t27`)**, after the scenario and the internal link and before the tag:
-  the nearest card above the impact copy under the same position heading labelled a link. The Spending
+* **What names each rank (`v1-e32-t25`, `v1-e32-t75`).** The first of its scenario, its labelled internal
+  link, its labelled link and the card above it, never its own tag, which the table above already shows.
+  The Costs advantage's rank 1 and the Spending DA's rank 3 are named by their scenarios; the card above
+  rank 1 and rank 3's internal link stay on the row but name nothing. The Costs ranks 2 and 3, the Spending
+  rank 2 and the Hospital closures rank 1 have none, so they are left out, and the Hospital closures DA has
+  no such block. `../readable_impact_chains/` edits two tags and adds two scenario lists to reach the other
+  sources. `../framework_cards/` holds the cards that are no impact at all.
+* **A link names a rank (`v1-e32-t27`)**, after the scenario and the internal link and before the card
+  above: the nearest card above the impact copy under the same position heading labelled a link. The Spending
   DA's rank 1 is the one rank it reaches here: its scenario `cedarvale crash` is withheld, and `b1`'s
   cluster 14 above it is under `link`, so it reads `Spending triggers a debt spiral (link)`.
   `../link_lead_ins/` withholds that link and reaches another behind a withheld internal link.

@@ -146,6 +146,8 @@ class BedrockStandIn:
     calls: list[AskedModel] = field(default_factory=list[AskedModel])
     raises: Exception | None = None
     """What every call raises in place of an answer."""
+    reading: dict[str, Any] = field(default_factory=lambda: READING)
+    """What `search.claim` and its repair are answered with."""
     selection: dict[str, Any] | None = None
     """What `card.select` is answered with, in place of the second paragraph whole."""
     markup: dict[str, Any] | None = None
@@ -200,11 +202,11 @@ class _StandInRouter:
         asked = repaired_prompt_id(prompt) or prompt.prompt_id
         scripted = {
             CITE_CHOOSE_PROMPT_ID: self._cite(prompt) if asked == CITE_CHOOSE_PROMPT_ID else None,
-            CLAIM_PROMPT_ID: READING,
+            CLAIM_PROMPT_ID: self._stand_in.reading,
             CARD_SELECT_PROMPT_ID: self._stand_in.selection,
             CARD_MARKUP_PROMPT_ID: self._stand_in.markup,
             CARD_MARK_AGAIN_PROMPT_ID: self._stand_in.marked_again,
-        }.get(asked if asked == CITE_CHOOSE_PROMPT_ID else prompt.prompt_id)
+        }.get(asked if asked in (CITE_CHOOSE_PROMPT_ID, CLAIM_PROMPT_ID) else prompt.prompt_id)
         if scripted is None:
             answered = await self._cards.generate_structured(task_class, prompt, schema, params)
         else:

@@ -1,14 +1,15 @@
 # The tub's table of what the site is used for (v1-e42-t30), one in each environment. It holds counts: each
 # debater's by day, the team's by month, and a debater's username with the day of the last sign-in. Under
-# partition keys of their own it also holds debaters' feature requests (v1-e42-t31), which are words.
-# debate_core.integrations.cut_jobs.tub_activity writes the first, and .feature_requests the second.
+# partition keys of their own it also holds debaters' feature requests (v1-e42-t31) and their reviews of the
+# site (v1-e42-t32), which are words. debate_core.integrations.cut_jobs.tub_activity writes the first,
+# .feature_requests the second and .reviews the third.
 #
 # It is not the table of cuts, because the cut worker can read every item of that one. Nothing here gives the
 # worker anything.
 #
 # An item ends by its TTL, `expires_at`: a debater's counts after 90 days, the team's after 400, a request
-# after 365. There is no point-in-time recovery, no stream and no backup, each of which would keep what a
-# removed debater did or wrote longer, and no index: every read is of one partition key.
+# and a review after 365. There is no point-in-time recovery, no stream and no backup, each of which would keep
+# what a removed debater did or wrote longer, and no index: every read is of one partition key.
 
 # tflint-ignore: aws_resource_missing_tags
 resource "aws_dynamodb_table" "activity" {
@@ -84,8 +85,8 @@ locals {
 
   function_request_statements = [
     {
-      # The coach's pages list, mark and delete, and a debater's page sends. No scan. This delete is the
-      # tub's only one on the table.
+      # The coach's pages list, mark and delete, and a debater's page sends. No scan. The tub's one
+      # other delete on the table is of a review, below.
       Sid      = "KeepListMarkAndDeleteFeatureRequests"
       Effect   = "Allow"
       Action   = ["dynamodb:Query", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:DeleteItem"]
@@ -150,6 +151,86 @@ locals {
       Resource = local.activity_table_arn
       Condition = {
         "ForAllValues:StringEquals" = { "dynamodb:LeadingKeys" = [local.request_day_sent] }
+        Null                        = { "dynamodb:LeadingKeys" = "false" }
+        StringEqualsIfExists        = { "dynamodb:ReturnValues" = "NONE" }
+      }
+    },
+  ]
+
+  # A review of the site (v1-e42-t32), what finds an account's, and when each debater was asked for one. The
+  # last two hold no words. They have statements of their own, so that v1-e42-t31's did not change.
+  reviews        = "REVIEWS"
+  review_finders = "REVIEWS#OF#*"
+  review_asked   = "REVIEWS#ASKED"
+
+  function_review_statements = [
+    {
+      # The coach's list reads and deletes, and a debater's page sends. No scan, and no update of one.
+      Sid      = "KeepListAndDeleteReviews"
+      Effect   = "Allow"
+      Action   = ["dynamodb:Query", "dynamodb:PutItem", "dynamodb:DeleteItem"]
+      Resource = local.activity_table_arn
+      Condition = {
+        "ForAllValues:StringEquals" = { "dynamodb:LeadingKeys" = [local.reviews] }
+        Null                        = { "dynamodb:LeadingKeys" = "false" }
+      }
+    },
+    {
+      # Written and deleted with its review. The tub can't look for one account's reviews.
+      Sid      = "KeepWhatFindsAnAccountsReviews"
+      Effect   = "Allow"
+      Action   = ["dynamodb:PutItem", "dynamodb:DeleteItem"]
+      Resource = local.activity_table_arn
+      Condition = {
+        "ForAllValues:StringLike" = { "dynamodb:LeadingKeys" = [local.review_finders] }
+        Null                      = { "dynamodb:LeadingKeys" = "false" }
+      }
+    },
+    {
+      # Read for the one debater whose page it is, and written in the same step that decides to ask.
+      Sid      = "AskADebaterForAReviewOnlyOnceInThirtyDays"
+      Effect   = "Allow"
+      Action   = ["dynamodb:Query", "dynamodb:UpdateItem"]
+      Resource = local.activity_table_arn
+      Condition = {
+        "ForAllValues:StringEquals" = { "dynamodb:LeadingKeys" = [local.review_asked] }
+        Null                        = { "dynamodb:LeadingKeys" = "false" }
+      }
+    },
+  ]
+
+  accounts_review_statements = [
+    {
+      # `tub users remove` finds an account's reviews without reading one, and deletes this last.
+      Sid      = "FindARemovedAccountsReviews"
+      Effect   = "Allow"
+      Action   = ["dynamodb:Query", "dynamodb:DeleteItem"]
+      Resource = local.activity_table_arn
+      Condition = {
+        "ForAllValues:StringLike" = { "dynamodb:LeadingKeys" = [local.review_finders] }
+        Null                      = { "dynamodb:LeadingKeys" = "false" }
+      }
+    },
+    {
+      # Neither this nor the next may ask for what it changed, so no command's answer has a review in it.
+      Sid      = "EraseARemovedAccountsReviews"
+      Effect   = "Allow"
+      Action   = "dynamodb:DeleteItem"
+      Resource = local.activity_table_arn
+      Condition = {
+        "ForAllValues:StringEquals" = { "dynamodb:LeadingKeys" = [local.reviews] }
+        Null                        = { "dynamodb:LeadingKeys" = "false" }
+        StringEqualsIfExists        = { "dynamodb:ReturnValues" = "NONE" }
+      }
+    },
+    {
+      # The mark takes the place of when the account was asked, and keeps a session still open from sending.
+      Sid      = "RefuseARemovedAccountsReviews"
+      Effect   = "Allow"
+      Action   = "dynamodb:UpdateItem"
+      Resource = local.activity_table_arn
+      Condition = {
+        "ForAllValues:StringEquals" = { "dynamodb:LeadingKeys" = [local.review_asked] }
         Null                        = { "dynamodb:LeadingKeys" = "false" }
         StringEqualsIfExists        = { "dynamodb:ReturnValues" = "NONE" }
       }

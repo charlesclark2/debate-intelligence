@@ -37,10 +37,11 @@ sentence, :meth:`~debate_core.application.landscape_staleness.FailedSyncRun.sent
 `staleness.failed_run` holds the run id and the failed stages' names or the error's class, as the hook
 holds them: never a stage's reason or the error's message, which can name a school or a path.
 
-## The school view's pages against the page budget
+## The landscape pages against the page budget
 
-Every run measures each page the search pilot will cut from `schools.md` (`v1-e32-t57`): the view's
-front page, each school, each team and each position, as its body's bytes and a 28,672-byte frame for
+Every run measures each page the search pilot will cut from `schools.md` (`v1-e32-t57`), the view's
+front page, each school, each team and each position, and from `report.md` (`v1-e39-t43`), each part's
+list and each argument, as its body's bytes and a 28,672-byte frame for
 the site's header, script and stylesheet. The `PAGES:` line says that none reaches ADR-0019's 153,600
 bytes, with the largest page's and the largest position page's bytes, or names each page that does, for
 the terminal. `--json`'s `pages` holds the budget, the frame, the pages measured, each page over the
@@ -328,8 +329,8 @@ from debate_core.domain.landscape_classification import Stance
 from debate_core.domain.landscape_pages import (
     PAGE_FRAME_ALLOWANCE,
     LandscapePage,
+    LandscapePageSizes,
     PageSize,
-    SchoolViewPageSizes,
 )
 from debate_core.domain.landscape_trends import LandscapeTrends, TrendLabel
 from debate_core.domain.model_contracts import TaskClass
@@ -1974,7 +1975,7 @@ def _summaries_lines(summaries: SummaryRun | None) -> list[str]:
     ]
 
 
-def _pages_json(sizes: SchoolViewPageSizes) -> dict[str, JsonValue]:
+def _pages_json(sizes: LandscapePageSizes) -> dict[str, JsonValue]:
     """`data.pages` (`v1-e32-t57`): the budget, the frame allowance, how many pages were measured, each
     page over the budget by kind, heading and bytes, and the largest page's and position page's bytes."""
     largest, position = sizes.largest, sizes.largest_position
@@ -1991,7 +1992,7 @@ def _pages_json(sizes: SchoolViewPageSizes) -> dict[str, JsonValue]:
     }
 
 
-def _pages_lines(sizes: SchoolViewPageSizes) -> list[str]:
+def _pages_lines(sizes: LandscapePageSizes) -> list[str]:
     """The `PAGES:` line, then each page over the budget by name, for a terminal (`v1-e32-t57`)."""
     measured = f"ADR-0019's {sizes.budget:,} bytes (a page's body and a {PAGE_FRAME_ALLOWANCE:,}-byte frame)"
     over = sizes.over_budget
@@ -1999,9 +2000,9 @@ def _pages_lines(sizes: SchoolViewPageSizes) -> list[str]:
         largest, position = sizes.largest, sizes.largest_position
         most = "" if largest is None else f"; the largest is {_page_kind(largest)} at {largest.bytes:,} bytes"
         positions = "" if position is None else f", the largest position page {position.bytes:,} bytes"
-        return [f"PAGES: none of {len(sizes.pages)} school-view pages reaches {measured}{most}{positions}."]
+        return [f"PAGES: none of {len(sizes.pages)} landscape pages reaches {measured}{most}{positions}."]
     return [
-        f"PAGES: {len(over)} of {len(sizes.pages)} school-view pages reach {measured}, named below; "
+        f"PAGES: {len(over)} of {len(sizes.pages)} landscape pages reach {measured}, named below; "
         "nothing is refused for it.",
         *(f"  {_page_name(page)}: {page.bytes:,} bytes" for page in over),
     ]

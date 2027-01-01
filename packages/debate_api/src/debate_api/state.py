@@ -7,7 +7,8 @@ the access audit (`v1-e39-t07`), the card download (`v1-e39-t08`), the landscape
 the backfile seasons' indexes (`v1-e39-t18`), none unless the composition root offers some, and web
 cutting (`v1-e42-t02`), None on a function that was not given its table, bucket and worker, and the counts of
 how the site is used (`v1-e42-t30`), None on one that was not given theirs, and debaters' feature requests
-(`v1-e42-t31`), None on one that was not told it may keep them.
+(`v1-e42-t31`), None on one that was not told it may keep them, and their reviews of the site (`v1-e42-t32`),
+None on one that was not told that.
 `debate_api.container` builds it from the function's environment; a test builds it from fakes.
 :class:`PilotState` adds what the app derives from it once, and lives on `app.state.pilot` for the
 gate and the routes.
@@ -44,6 +45,8 @@ from debate_core.application.tub.access_audit import AccessAuditService
 from debate_core.application.tub.account_page import AccountPageService
 from debate_core.application.tub.landscape_pages import LandscapeShelf
 from debate_core.application.tub.request_pages import CoachsRequests, RequestSending
+from debate_core.application.tub.review_asking import ReviewAsking
+from debate_core.application.tub.review_pages import CoachsReviews, ReviewAnswering
 from debate_core.application.tub.sessions import (
     ENROLMENT_LIFETIME,
     SESSION_ABSOLUTE_LIFETIME,
@@ -59,7 +62,14 @@ from debate_core.application.tub.usage_page import SiteUsage
 if TYPE_CHECKING:
     from debate_api.cutting import Cutting
 
-__all__ = ["PilotServices", "PilotState", "RequestServices", "UsageServices", "pilot_state"]
+__all__ = [
+    "PilotServices",
+    "PilotState",
+    "RequestServices",
+    "ReviewServices",
+    "UsageServices",
+    "pilot_state",
+]
 
 
 @dataclass(frozen=True, slots=True)
@@ -76,6 +86,16 @@ class RequestServices:
 
     sending: RequestSending
     coachs: CoachsRequests
+
+
+@dataclass(frozen=True, slots=True)
+class ReviewServices:
+    """What asks a debater to review the site, what takes the answer, and what gives a coach them all
+    (`v1-e42-t32`)."""
+
+    asking: ReviewAsking
+    answering: ReviewAnswering
+    coachs: CoachsReviews
 
 
 @dataclass(frozen=True, slots=True)
@@ -101,6 +121,8 @@ class PilotServices:
     """None on a function that was given no table to count in: it counts nothing and says nothing of it."""
     requests: RequestServices | None = None
     """None on a function that was not told it may keep feature requests: then no page of theirs exists."""
+    reviews: ReviewServices | None = None
+    """None on a function that was not told it may keep reviews of the site: then nobody is asked for one."""
 
 
 @dataclass(frozen=True, slots=True)

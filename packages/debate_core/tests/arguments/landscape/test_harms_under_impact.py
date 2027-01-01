@@ -261,7 +261,7 @@ def test_a_tag_the_fold_adds_is_withheld_as_any_other() -> None:
     assert (chain.teams_reading, chain.tag, chain.short_cite) == (2, None, "Moreau 25")
     assert report.table_tags_withheld == TableTagsWithheld(impact_cards=1, chain_cards=1, top_cards=0)
     advantage = next(one for one in report.chain_coverage if one.kind is PositionKind.ADVANTAGE)
-    assert (advantage.withheld_tags, advantage.rows_left_out) == (1, 1)
+    assert (advantage.withheld_tags, advantage.rows_left_out) == (0, 3)
     files = _files(_with_edits(tags={("a6", 3): "Birchmoor research funding prevents extinction"}))
     assert "Birchmoor" not in files["report.md"]
     assert "Birchmoor" not in files["impact_cards.csv"]

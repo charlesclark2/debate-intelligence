@@ -8,13 +8,14 @@ team's signed-in members, students and coach alike, under the E39 gate's item 11
 |---|---|
 | `GET /landscape` | the current topics and the earlier ones, each with its last report's snapshot |
 | `GET /landscape/<caselist>` | the report's front page: its header and its contents list |
-| `GET /landscape/<caselist>/report/<part>` | one `#` part of the report, by its heading's anchor |
+| `GET /landscape/<caselist>/report/<part>` | one `#` part, by its heading's anchor: a list of its arguments |
+| `GET /landscape/<caselist>/report/<part>/<position id>` | one argument, on its part (`v1-e39-t43`) |
 | `GET /landscape/<caselist>/schools` | the school view's front page: its header, its schools, its positions |
 | `GET /landscape/<caselist>/schools/<school>` | one school, by its heading's anchor |
 | `GET /landscape/<caselist>/schools/<school>/<team>` | one team's rounds (`v1-e32-t57`) |
 | `GET /landscape/<caselist>/positions/<position id>` | one position's teams, or the first page of them |
 | `GET /landscape/<caselist>/positions/<position id>/<number>` | its page 2, 3 and on (`v1-e32-t71`) |
-| `GET /landscape/<caselist>/topics/<topic id>` | that topic's last report, with the six above under it |
+| `GET /landscape/<caselist>/topics/<topic id>` | that topic's last report, with the seven above under it |
 
 Every one is a `GET` behind the gate, for any session, and changes nothing. The bundles come from
 :class:`~debate_core.application.tub.landscape_pages.LandscapeShelf`, which reads the bucket again
@@ -36,9 +37,9 @@ when what it holds is five minutes old, rendered by :mod:`debate_api.landscape_m
 ## What is audited
 
 Each page writes one `landscape-viewed` record before it is sent, naming its kind and, but for the
-list of caselists, its bundle's caselist and snapshot: never which school or position. A record that
-cannot be written answers 503 with no page, as a card page does. A caselist, topic, school or position
-not in the bundle asked for is a 404 and writes nothing, since nothing of a bundle was shown.
+list of caselists, its bundle's caselist and snapshot: never which argument, school or position. A record that
+cannot be written answers 503 with no page, as a card page does. A caselist, topic, part, argument, school or
+position not in the bundle asked for is a 404 and writes nothing, since nothing of a bundle was shown.
 
 ## Nothing here is logged
 
@@ -61,6 +62,7 @@ from debate_api.state import pilot_state
 from debate_core.application.tub.access_audit import AccessNotRecorded
 from debate_core.application.tub.landscape_pages import LandscapeUnavailable
 from debate_core.application.tub.sessions import Session
+from debate_core.arguments.landscape.pages import position_href, report_argument_href
 from debate_core.domain.landscape_pages import LandscapePage, is_position_id
 
 __all__ = [
@@ -68,6 +70,7 @@ __all__ = [
     "landscape_position",
     "landscape_position_page",
     "landscape_report",
+    "landscape_report_argument",
     "landscape_report_part",
     "landscape_school",
     "landscape_school_view",
@@ -176,7 +179,8 @@ async def landscape_report(caselist: str, request: Request) -> HTMLResponse:
 
 
 async def landscape_report_part(caselist: str, part: str, request: Request) -> HTMLResponse:
-    """One `#` part of the newest report, by its heading's anchor."""
+    """One `#` part of the newest report, by its heading's anchor: its arguments as a list, or, in a report
+    they cannot be told apart in, the whole part."""
     bundle = await _bundle(request, caselist)
     if isinstance(bundle, HTMLResponse):
         return bundle
@@ -190,6 +194,30 @@ async def landscape_report_part(caselist: str, part: str, request: Request) -> H
         bundle,
         report=bundle.report,
         part=shown,
+    )
+
+
+async def landscape_report_argument(
+    caselist: str, part: str, position_id: str, request: Request
+) -> HTMLResponse:
+    """One argument (`v1-e39-t43`), by its position's id, under the part that lists it and no other."""
+    bundle = await _bundle(request, caselist)
+    if isinstance(bundle, HTMLResponse):
+        return bundle
+    listed = bundle.report.part(part)
+    argument = bundle.report.argument(position_id)
+    if listed is None or argument is None or argument.part != listed.path:
+        return _absent(request)
+    view = bundle.school_view
+    read_by = None if view is None else view.position(position_id)
+    return await _shown(
+        request,
+        "landscape_argument.html",
+        LandscapePage.REPORT_ARGUMENT,
+        bundle,
+        part=listed,
+        argument=argument,
+        teams_href=None if read_by is None else position_href(bundle.address, read_by.path),
     )
 
 
@@ -216,7 +244,15 @@ async def landscape_school(caselist: str, school: str, request: Request) -> HTML
     piece = view.school(school)
     if piece is None:
         return _absent(request)
-    return await _shown(request, "landscape_piece.html", LandscapePage.SCHOOL, bundle, view=view, piece=piece)
+    return await _shown(
+        request,
+        "landscape_piece.html",
+        LandscapePage.SCHOOL,
+        bundle,
+        view=view,
+        piece=piece,
+        report_href=None,
+    )
 
 
 async def landscape_team(caselist: str, school: str, team: str, request: Request) -> HTMLResponse:
@@ -264,6 +300,13 @@ async def _position(request: Request, caselist: str, position_id: str, number: s
         piece = piece.later_page(number)
     if piece is None:
         return _absent(request)
+    argument = bundle.report.argument(position_id)
     return await _shown(
-        request, "landscape_piece.html", LandscapePage.POSITION, bundle, view=view, piece=piece
+        request,
+        "landscape_piece.html",
+        LandscapePage.POSITION,
+        bundle,
+        view=view,
+        piece=piece,
+        report_href=None if argument is None else report_argument_href(bundle.address, argument),
     )

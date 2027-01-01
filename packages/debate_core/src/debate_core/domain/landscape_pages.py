@@ -3,20 +3,21 @@
 The pilot shows the newest published landscape bundle of each caselist, `report.md` and its per-school
 view `schools.md`, to signed-in members. What is decided here holds whatever renders the pages:
 
-* **Which pages there are** (:class:`LandscapePage`): the caselists, a caselist's report front page
-  and one page per `#` part of it, its school view's front page, and one page per school, per team
-  (`v1-e32-t57`: each `####` heading inside a school, the PM's ruling of 2026-11-07) and per
-  position, or several for one past :data:`POSITION_PAGE_LIMIT` (`v1-e32-t71`; the PM's layout
-  ruling of 2026-10-25, and the parts from the review of 2026-10-26, when one
-  report page had reached 92% of ADR-0019's 150 KB). The page kind is all an audit record says of
-  where a member was, never which part, school or position.
+* **Which pages there are** (:class:`LandscapePage`): the caselists, a caselist's report front page,
+  one page per `#` part of it and one per argument (`v1-e39-t43`), its school view's front page, and
+  one page per school, per team (`v1-e32-t57`: each `####` heading inside a school, the PM's ruling
+  of 2026-11-07) and per position, or several for one past :data:`POSITION_PAGE_LIMIT`
+  (`v1-e32-t71`; the PM's layout ruling of 2026-10-25, and the parts from the review of 2026-10-26,
+  when one report page had reached 92% of ADR-0019's 150 KB). The page kind is all an audit record
+  says of where a member was, never which part, argument, school or position.
 * **Which bundle is the newest** (:func:`bundle_file`): a bundle is
   `reports/landscape/<caselist>/<snapshot>/<file>`, and `v1-e32-t03`'s run uploads `report.md` last,
   so a snapshot holding it is complete. The newest such snapshot is the one shown; a school view that
   a removal (`v1-e32-t13`) deleted from it is gone, and no older snapshot's is shown instead.
 * **A heading's anchor** (:func:`heading_anchor`, :class:`Anchors`): GitHub's rule, as the report's own
   contents list writes it (:mod:`debate_core.arguments.landscape.render`), with `-2`, `-3` for a
-  repeat on one page. A school's page is addressed by its heading's anchor, a position's by its id.
+  repeat on one page. A school's page is addressed by its heading's anchor, a position's and an
+  argument's by the position's id.
 * **Where a link may go** (:func:`landscape_link`): to a heading on the same page, or, in the school
   view only, to a team's openCaselist page that
   :func:`~debate_core.domain.search_source_links.team_page_url` would build itself from the bundle's
@@ -49,7 +50,7 @@ __all__ = [
     "LandscapeLink",
     "LandscapePage",
     "PageSize",
-    "SchoolViewPageSizes",
+    "LandscapePageSizes",
     "bundle_file",
     "heading_anchor",
     "is_position_id",
@@ -94,6 +95,8 @@ class LandscapePage(StrEnum):
     CASELISTS = "caselists"
     REPORT = "report"
     REPORT_PART = "report-part"
+    REPORT_ARGUMENT = "report-argument"
+    """One argument of the report, under the part that lists it (`v1-e39-t43`)."""
     SCHOOL_VIEW = "school-view"
     SCHOOL = "school"
     TEAM = "team"
@@ -104,11 +107,11 @@ class LandscapePage(StrEnum):
 
 @dataclass(frozen=True, slots=True)
 class PageSize:
-    """One school-view page as the report measures it (`v1-e32-t57`): its body's bytes and the frame."""
+    """One page of a bundle as the report measures it (`v1-e32-t57`): its body's bytes and the frame."""
 
     kind: LandscapePage
     page: str
-    """The page's heading: a school, a team code or a position id; empty for the view's front page. One of a
+    """A school, a team code, a part's heading or a position id; empty for the view's front page. One of a
     position's several pages also says which: `invented-da, page 2 of 3` (`v1-e32-t71`)."""
     body_bytes: int
     school: str | None = None
@@ -121,8 +124,9 @@ class PageSize:
 
 
 @dataclass(frozen=True, slots=True)
-class SchoolViewPageSizes:
-    """Every page the pilot cuts from a bundle's `schools.md`, measured against the budget (`v1-e32-t57`).
+class LandscapePageSizes:
+    """Every page the pilot cuts from a bundle's `schools.md` (`v1-e32-t57`), and each list and argument it
+    cuts from `report.md` (`v1-e39-t43`), measured against the budget.
 
     A page is over the budget when it would send the budget's bytes or more: the budget test holds a page
     under it. The report names those and goes on (the PM's ruling of 2026-11-07, Q2).

@@ -161,13 +161,13 @@ CHAIN_ROLES: Final = {
 class LeadInSource(StrEnum):
     """What names an impact row under report.md's "What each impact runs through" (`v1-e32-t25`).
 
-    The value is the mark report.md prints after the name, so the coach can judge it.
+    The value is the mark report.md prints after the name, so the coach can judge it. The impact card's own
+    tag is no source: the impact table above already shows it (`v1-e32-t75`).
     """
 
     SCENARIO = "scenario"
     INTERNAL_LINK = "internal link"
     LINK = "link"
-    TAG = "tag"
     CARD_ABOVE = "card above"
 
 
@@ -175,7 +175,6 @@ LEAD_IN_ORDER: Final = (
     LeadInSource.SCENARIO,
     LeadInSource.INTERNAL_LINK,
     LeadInSource.LINK,
-    LeadInSource.TAG,
     LeadInSource.CARD_ABOVE,
 )
 """The order in which an impact row's sources name it, the first it has naming it (`v1-e32-t25`)."""
@@ -307,15 +306,15 @@ class ImpactCard(TopCard):
         default=None,
         description=(
             "With no labelled internal link: the tag of the card directly above it in its block, when that "
-            "card is not an impact card. A fact about the file, never called an internal link; report.md "
-            "only."
+            "card is not an impact card or a framework card. A fact about the file, never called an internal "
+            "link; report.md only."
         ),
     )
     named_by: LeadInSource | None = Field(
         default=None,
         description=(
             "What names the row under 'What each impact runs through' (`v1-e32-t25`): the first of its "
-            "scenario, internal link, own tag and card above that is there and holds no caselist word. "
+            "scenario, internal link, link and card above that is there and holds no caselist word. "
             "None when none is: the row is left out there, and counted."
         ),
     )
@@ -335,7 +334,6 @@ class ImpactCard(TopCard):
             LeadInSource.SCENARIO: self.scenario,
             LeadInSource.INTERNAL_LINK: self.internal_link_tag,
             LeadInSource.LINK: self.link_tag,
-            LeadInSource.TAG: self.tag,
             LeadInSource.CARD_ABOVE: self.card_above_tag,
         }[self.named_by]
         return text if text is not None and text.strip() else None
@@ -380,7 +378,7 @@ class ChainCoverage(DomainModel):
         ge=0,
         description=(
             "Rows with no labelled internal link whose card above is there and holds no caselist word. It "
-            "names the row only when no scenario or tag does (`v1-e32-t25`)."
+            "names the row only when no scenario or link does (`v1-e32-t25`)."
         ),
     )
     withheld_names: int = Field(
@@ -405,7 +403,7 @@ class ChainCoverage(DomainModel):
     withheld_tags: int = Field(
         ge=0,
         description=(
-            "Internal-link, impact and card-above tags that would have named a row, withheld for holding a "
+            "Internal-link, link and card-above tags that would have named a row, withheld for holding a "
             "word of a caselist school, team code or tournament; the next source named the row instead."
         ),
     )
@@ -456,7 +454,9 @@ class TableTagsWithheld(DomainModel):
     """
 
     impact_cards: int = Field(
-        default=0, ge=0, description="Impact rows: report.md's impact tables and impact_cards.csv."
+        default=0,
+        ge=0,
+        description="Impact rows (report.md's impact tables and impact_cards.csv) and Framework rows.",
     )
     chain_cards: int = Field(default=0, ge=0, description="Link-chain rows.")
     top_cards: int = Field(default=0, ge=0, description="top_cards.csv's rows.")
@@ -725,6 +725,11 @@ class LandscapeReport(DomainModel):
     top_cards: tuple[TopCard, ...] = Field(description="Each position's most-read cards, in report order.")
     impact_cards: tuple[ImpactCard, ...] = Field(
         description="Each DA's and advantage's impact cards, in report order."
+    )
+    framework_cards: tuple[TopCard, ...] = Field(
+        default=(),
+        description="Each DA's and advantage's most-read framework card (`v1-e32-t75`), at most one per "
+        "position and rank 1 always, in report order; report.md only.",
     )
     impact_coverage: tuple[ImpactCoverage, ...] = Field(description="One per kind of :data:`IMPACT_KINDS`.")
     chain_cards: tuple[ChainCard, ...] = Field(

@@ -3,8 +3,9 @@
 `GET /feature-request` is the debater's form, `POST /feature-request` sends it, and `GET
 /feature-request/sent` is what they see then. A debater has no page of what they or anyone else sent.
 `GET /coach/requests` is every request that is kept, newest first, and `?before=<a request's key>` an older
-page. `POST /coach/requests/{key}/done` marks one as done, and `POST /coach/requests/{key}/delete` deletes it.
-A key says when a request was sent, and never whose it is.
+page. Under them it has debaters' reviews of the site, and `?reviews_before=<a review's key>` is an older page
+of those (`v1-e42-t32`, :mod:`debate_api.reviews`). `POST /coach/requests/{key}/done` marks a request as done,
+and `POST /coach/requests/{key}/delete` deletes it. A key says when a request was sent, and never whose it is.
 
 **Who.** The form is a debater's: for a coach it is not found, since they would be writing to themselves.
 The list is under `/coach`, so it is the coach's alone (:mod:`debate_api.access`), and each opening and
@@ -32,6 +33,7 @@ from starlette.concurrency import run_in_threadpool
 from debate_api.cut_pages import asked_at
 from debate_api.cutting import form_fields
 from debate_api.not_found import not_found
+from debate_api.reviews import REQUESTS_AND_REVIEWS_UNREACHABLE
 from debate_api.state import RequestServices, pilot_state
 from debate_core.application.errors import StoreError
 from debate_core.application.tub.access_audit import AccessNotRecorded
@@ -61,7 +63,6 @@ _FIELDS: Final = frozenset({"token", "request"})
 _BODY_LIMIT: Final = 32 * 1024
 """Bytes. The longest request in letters that each take twelve in a form's body is under 24,300."""
 
-_HEADING: Final = "Requests"
 _UNREACHABLE: Final = "The requests can't be opened right now. Try again in a minute."
 
 
@@ -105,23 +106,41 @@ async def send_request(request: Request) -> JSONResponse:
 
 
 def requests_page(request: Request) -> Response:
-    """The newest requests, or those from before the one the address names."""
-    session, services = _session(request), pilot_state(request).services.requests
-    before = request.query_params.get("before")
-    if services is None or (before is not None and not is_request_key(before)):
+    """The newest requests and the newest reviews, or those of one kind from before the one the address
+    names."""
+    session, state = _session(request), pilot_state(request)
+    services, reviews = state.services.requests, state.services.reviews
+    before, reviews_before = (request.query_params.get(name) for name in ("before", "reviews_before"))
+    older = [key for key in (before, reviews_before) if key is not None]
+    if (
+        services is None
+        or len(older) > 1
+        or not all(map(is_request_key, older))
+        or (reviews is None and reviews_before is not None)
+    ):
         return not_found()
-    renderer = pilot_state(request).renderer
+    heading = "Requests and reviews" if reviews else "Requests"
+    subject, role = session.subject, session.role
+    sent, answered = None, None
     try:
-        page = services.coachs.page(subject=session.subject, role=session.role, before=before)
+        if reviews_before is None:
+            sent = services.coachs.page(subject=subject, role=role, before=before)
+        if reviews is not None and before is None:
+            answered = reviews.coachs.page(subject=subject, role=role, before=reviews_before)
     except (StoreError, AccessNotRecorded):
-        return renderer.render(
-            "refused.html", holder=session, status_code=503, heading=_HEADING, message=_UNREACHABLE
+        message = REQUESTS_AND_REVIEWS_UNREACHABLE if reviews else _UNREACHABLE
+        return state.renderer.render(
+            "refused.html", holder=session, status_code=503, heading=heading, message=message
         )
-    return renderer.render(
+    return state.renderer.render(
         "coach_requests.html",
         holder=session,
-        requests=[(one, asked_at(one.sent_at)) for one in page.requests],
-        older=page.older,
+        heading=heading,
+        reviews_open=reviews is not None,
+        requests=sent and [(one, asked_at(one.sent_at)) for one in sent.requests],
+        older=sent and sent.older,
+        reviews=answered and [(one, asked_at(one.sent_at)) for one in answered.reviews],
+        older_reviews=answered and answered.older,
     )
 
 

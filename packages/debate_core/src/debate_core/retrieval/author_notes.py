@@ -18,7 +18,7 @@ A passage ends where it turns to somebody else (:func:`_turns_to_another`): "Mar
 Pike, chief economist at ..." gives her no title, and neither does "She is chief economist ..." after "Mara
 Quell wrote to Dana Pike".
 
-Four things that stand where a role does are none (`v1-e09-t101`):
+Five things that stand where a role does are none (`v1-e09-t101`, and the last since `v1-e09-t103`):
 
 * a **label of the page** under the name (:func:`_is_a_label`): "More from this expert", or the heading of the
   next section;
@@ -28,7 +28,9 @@ Four things that stand where a role does are none (`v1-e09-t101`):
 * an institution the author only **thanks for its support**
   (:func:`~debate_core.retrieval.bio_sentences.without_thanks`);
 * a present job in the hidden data that the bio on the page calls former: :func:`shown_about` is what the page
-  shows, and :mod:`~debate_core.retrieval.credential_dates` compares the two.
+  shows, and :mod:`~debate_core.retrieval.credential_dates` compares the two;
+* a role's word **in the title of a work** (:mod:`~debate_core.retrieval.work_titles`): "Mara Quell wrote The
+  Silt Director". A passage that says no more is no note, and the check refuses the word from any other.
 
 A surname that two of the work's authors share names neither when it stands alone.
 
@@ -65,6 +67,7 @@ from debate_core.retrieval.citation_harvest import page_facts
 from debate_core.retrieval.json_ld import json_ld_people
 from debate_core.retrieval.page_title import folded, the_title_line
 from debate_core.retrieval.person_names import CREDENTIAL, ROLE, TITLES, name_words, same_person
+from debate_core.retrieval.work_titles import titles_with_a_role, without_titles
 from debate_core.retrieval.writers_page import on_the_same_site
 
 __all__ = [
@@ -104,6 +107,7 @@ _LONGEST_SUBJECT: Final = 400
 
 _ROLE_WORD: Final = re.compile(rf"\b{ROLE}\b", re.IGNORECASE)
 _AUTHOR_AT: Final = re.compile(r"\bauthors?\s+at\b", re.IGNORECASE)
+_AN_AUTHOR: Final = re.compile(r"\bauthors?\b", re.IGNORECASE)
 _WORK: Final = re.compile(
     r"\b(?:covers|teaches|writes (?:about|for|on)|reports (?:on|for)|works (?:at|for|as)|leads|directs|edits|"
     r"researches|studies|specializes)\b"
@@ -369,7 +373,7 @@ def author_notes(
         subject += [text for text in closing if _FIRST_PERSON.match(text)]
     ordered = (*entries, *sorted(subject, key=lambda said: not states_role(said)), *beside)
     texts = list(dict.fromkeys(map(_as_a_note, ordered)))
-    texts = [text for text in texts if text][:_NOTES_KEPT]
+    texts = [text for text in texts if text and not _names_only_a_work(text)][:_NOTES_KEPT]
     hidden = set(map(_as_a_note, entries))
     return tuple(
         AuthorNote(name, text, states_role(text), _is_cut_off(page.blocks, text), text in hidden)
@@ -390,6 +394,17 @@ def _others(name: str, others: Iterable[str]) -> list[str]:
 def _share_a_surname(name: str, others: Iterable[str]) -> bool:
     mine = [folded(word) for word in name_words(name)[-1:]]
     return any([folded(word) for word in name_words(other)[-1:]] == mine for other in others)
+
+
+def _names_only_a_work(text: str) -> bool:
+    """Whether the title of a work holds the only role or institution in `text`, which does not even call the
+    person its author."""
+    return (
+        bool(titles_with_a_role(text))
+        and CREDENTIAL.search(rest := without_titles(text)) is None
+        and _WORK.search(rest) is None
+        and _AN_AUTHOR.search(rest) is None
+    )
 
 
 def _as_a_note(text: str) -> str:
@@ -448,8 +463,10 @@ def _without_author_at(note: str) -> str:
 
 
 def states_role(text: str) -> bool:
-    """Whether `text` holds a role, or the work somebody does."""
-    return _ROLE_WORD.search(text) is not None or _WORK.search(text) is not None
+    """Whether `text` holds a role outside the title of a work, or the work somebody does."""
+    if _WORK.search(text) is not None:
+        return True
+    return _ROLE_WORD.search(text) is not None and _ROLE_WORD.search(without_titles(text)) is not None
 
 
 def _sentences_about(
@@ -561,14 +578,16 @@ def _set_beside(
     beside = re.sub(r"[\s,;&]*(?:\band)?[\s,;&]*$", "", beside)
     if beside:
         short = len(beside.split()) <= 8 and beside[0].isupper() and not any(c.isdigit() for c in beside)
-        states = _ROLE_LINE.match(beside) is not None or (
-            CREDENTIAL.search(beside) is not None and len(beside) <= 250
+        outside = without_titles(beside)
+        states = _ROLE_LINE.match(outside) is not None or (
+            CREDENTIAL.search(outside) is not None and len(beside) <= 250
         )
         if _is_a_label(beside, of_one=True) or not states and not (short and (by or titled)):
             beside = ""
     if not beside and not after.strip() and index + 1 < len(blocks):
         line = blocks[index + 1]
-        a_role = _ROLE_LINE.match(line) if len(line) <= 160 and SAYS.search(line) is None else None
+        a_short_line = len(line) <= 160 and SAYS.search(line) is None
+        a_role = _ROLE_LINE.match(without_titles(line)) if a_short_line else None
         if a_role is not None and _MEETS.search(a_role[0]) is not None:
             a_role = None
         a_label = _is_a_label(line, of_one=not named) or _opens_a_section(blocks, index, others, ranks)
@@ -906,8 +925,19 @@ def _stem(word: str) -> str:
     return word.removesuffix("e") if len(word) > 3 else word
 
 
+def _without_article(title: str) -> str:
+    return re.sub(r"^(?:the|an?)\s+", "", folded(title))
+
+
 def unstated_words(credential: str, text: str) -> tuple[str, ...]:
-    """The words of `credential` that `text` does not state, small words and endings aside."""
+    """The words of `credential` that `text` does not state, small words and endings aside. A title of a work
+    that holds a role's word states none of its words, and a credential may name it only as a
+    work: "author of The Silt Director"."""
+    works = tuple(map(_without_article, titles_with_a_role(text)))
+    for title in titles_with_a_role(credential) if works else ():
+        if any(work.startswith(_without_article(title)) for work in works):
+            credential = credential.replace(title, " ")
+    text = without_titles(text)
     stated = set(_words(text))
     stems = {_stem(word) for word in stated}
     return tuple(

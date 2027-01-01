@@ -998,6 +998,10 @@ it, an older tub works as before, and it needs no Terraform apply.** It reaches 
 [worker deploy](#a-new-image-later), which keeps [the usual order](#the-order-of-the-deploys), because a new image carries everything
 else on `dev` too.
 
+**An article too long for what is left of a cut's $0.75** is counted in `money_refused` (`v1-e42-t34`). A cut from a sentence then goes
+on to its next article. It ends as `TOO_LITTLE_LEFT` when less is left than any card needs, $0.2973 at today's prices. Only the
+worker changes for it, so it needs no tub deploy.
+
 `find` and `search --auto-cut` add the same line to a file on your Mac, `~/.debate-research/dev/find-stages/<month>.jsonl`, and
 to the report they write.
 

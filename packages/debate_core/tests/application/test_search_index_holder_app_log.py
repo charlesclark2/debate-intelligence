@@ -554,6 +554,26 @@ def test_first_search_load_parts_give_each_steps_time_on_a_line_after_the_load_l
     ]
 
 
+def test_the_objects_speed_is_its_bytes_over_the_time_to_its_last_chunk_and_no_more(
+    make_holder: Callable[[], SearchIndexHolder],
+    bucket: TimedBucket,
+    timings: Timings,
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """`v1-e39-t44`: the manifest, the object's end and the reader's open are not the network's time."""
+    index, _ = published(tmp_path / "first", document(1, invented_words(4000)))
+    bucket.publish(index)
+    timings.set(manifest=0.04, per_byte=1 / 152_300_000, end=0.02, open_file=0.07)
+    holder = make_holder()
+
+    with caplog.at_level(logging.INFO, logger=HOLDER_LOGGER), holder.lease():
+        pass
+
+    [parts] = [message for _, message in holder_lines(caplog) if " load parts: " in message]
+    assert parts.endswith(", open 70 ms; the object arrived at 152.3 MB/s")
+
+
 @pytest.mark.usefixtures("timed_steps")
 def test_first_search_load_parts_are_logged_once_per_load_not_per_search(
     make_holder: Callable[[], SearchIndexHolder],

@@ -682,6 +682,21 @@ def test_bytes_after_the_zstd_frame_are_refused(
     assert files_in(tmp_path / "tub-index") == []
 
 
+def test_an_object_longer_than_its_manifest_says_stops_at_the_byte_past_it(
+    make_holder: Callable[..., SearchIndexHolder],
+    bucket: InMemorySearchIndexSource,
+    first_index: PublishedIndex,
+    tmp_path: Path,
+) -> None:
+    """Refused by its count, before the decoder is given the bytes that follow the frame."""
+    whole = first_index.objects[first_index.object_key]
+    bucket.publish(first_index.with_object(whole + b"\x00"))
+    holder = make_holder()
+
+    assert refusal_of(holder) is SearchIndexRefusal.OBJECT_DIGEST_MISMATCH
+    assert files_in(tmp_path / "tub-index") == []
+
+
 def test_an_object_whose_zstd_checksum_does_not_match_is_refused(
     make_holder: Callable[..., SearchIndexHolder],
     bucket: InMemorySearchIndexSource,

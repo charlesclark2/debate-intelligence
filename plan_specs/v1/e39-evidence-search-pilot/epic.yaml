@@ -981,5 +981,24 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e39-t42-earlier-seasons-are-searched-without-picking-one
+    - id: t43
+      kind: Task
+      name: 'A landscape report opens as a short list, and each argument has its own page'
+      description: >-
+        Each part of the report is a short list, and each argument opens on its own page.
+      inputs:
+        specRef: plan_specs/v1/e39-evidence-search-pilot/t43-each-argument-has-its-own-landscape-page.yaml
+        goalRef: v1-e39-t43-each-argument-has-its-own-landscape-page
+      dependsOn:
+      - t17
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e39-t43-each-argument-has-its-own-landscape-page reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e39-t43-each-argument-has-its-own-landscape-page
 status:
   phase: Pending

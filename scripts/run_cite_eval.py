@@ -59,8 +59,8 @@ from an answer, and no page the source links to is read. It replays only. A card
 recorded keeps its harvested cite, is counted (`run.choose.no_recorded_answer`) and is named in the detail
 alone. `--web-with-linked-pages DETAIL` cites those cards alone, from a `--web` run's detail, with linked
 pages on, as the answers were recorded. Without `--choose`, `--web` is the same code with no model step, to
-compare with. `--rule web` applies the PM's rule for promoting a version: the credentials rule, and a quals
-score of at least 0.65.
+compare with. `--rule web` applies the PM's rule for promoting a later version: the credentials rule, and a
+quals score of at least 0.538, the pinned 1.1.0's own.
 
 **The gold.** `--gold-file` scores either set against another gold file than its own, so that the gain from
 a change to the gold is told from the gain from the code. A report says which it was scored on

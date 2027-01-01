@@ -1476,10 +1476,10 @@ class ModelSettings(SettingsGroup):
         default=None,
         description=(
             "The cite.choose version `cut` asks to choose a cite's author and date among those harvested "
-            "and write its quals, in dev only; unset, no cut asks a model for its cite (v1-e09-t20, the PM's "
-            "ruling of 2026-12-15, Q8). It is set in config/profiles/dev.toml only when the operator's "
-            "recordings pass the task's rule (ac2), and it must name a registered cite.choose version, "
-            "a draft included. Prod refuses it."
+            "and write its quals, in dev only; unset, a cut asks the version config/promoted.yaml pins, if "
+            "any (v1-e09-t20, the PM's ruling of 2026-12-15, Q8; v1-e42-t10). It is set in "
+            "config/profiles/dev.toml only when the operator's recordings pass the task's rule (ac2), and it "
+            "must name a registered cite.choose version, a draft included. Prod refuses it."
         ),
     )
 
@@ -2149,13 +2149,13 @@ def _refuse_a_card_select_typed_version_in_prod(settings: Settings, sources: Map
 
 
 def _refuse_a_cite_choose_version_in_prod(settings: Settings, sources: Mapping[str, str]) -> None:
-    """Refuse `models.cite_choose_version` in prod (`v1-e09-t20`): prod's cites are the harvested ones,
-    and a model's choice is dev's trial until a promotion says otherwise."""
+    """Refuse `models.cite_choose_version` in prod (`v1-e09-t20`): prod asks the version
+    `config/promoted.yaml` pins, and one of its own is dev's trial of a candidate."""
     if settings.environment is Environment.PROD and settings.models.cite_choose_version is not None:
         raise _refused_setting(
             "models.cite_choose_version",
             sources,
-            "prod's cites are the harvested ones, which no model chooses among",
+            "prod asks the cite.choose version config/promoted.yaml pins",
             "A cite.choose version is dev's trial of the step; prod moves only when a promotion pins it",
         )
 

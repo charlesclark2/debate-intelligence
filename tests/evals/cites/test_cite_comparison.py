@@ -112,9 +112,11 @@ def test_the_credentials_rule_asks_the_quals_score_to_rise_and_not_the_cite_scor
     assert [failure[:21] for failure in verdict.failures] == ["(a) the quals score c"]
 
 
-@pytest.mark.parametrize(("quals", "passes"), [(0.65, True), (0.64, False)])
-def test_the_webs_rule_also_asks_for_a_quals_score_of_0_65(quals: float, passes: bool) -> None:
-    """The PM's ruling of 2026-12-30 (`v1-e42-t10`), beside all that the credentials rule asks."""
+@pytest.mark.parametrize(("quals", "passes"), [(0.538, True), (0.537, False)])
+def test_the_webs_rule_also_asks_for_the_quals_score_of_the_pinned_version(
+    quals: float, passes: bool
+) -> None:
+    """The PM's ruling of 2026-12-31 (`v1-e42-t10`), beside all that the credentials rule asks."""
     rows = [
         row(card["case_ids"][0], card["split"], {**BASE, "quals": quals}, quals_present=True)
         for card in baseline()["cards"]
@@ -125,7 +127,7 @@ def test_the_webs_rule_also_asks_for_a_quals_score_of_0_65(quals: float, passes:
     verdict = web_verdict(baseline(), scored)
     assert verdict.passed is passes
     assert [failure[:27] for failure in verdict.failures] == (
-        [] if passes else ["(e) the quals score is 0.64"]
+        [] if passes else ["(e) the quals score is 0.53"]
     )
 
 

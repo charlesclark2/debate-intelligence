@@ -16,9 +16,11 @@ beside it. It passes only when:
 **The credentials rule** (:func:`credentials_verdict`, ac3 of v1-e09-t42) is the same with (a) read on the
 quals: the quals score rises with the paired interval's lower bound above 0.
 
-**The web's rule** (:func:`web_verdict`, the PM's ruling of 2026-12-30 on `v1-e42-t10`) decides whether a
-version of `cite.choose` is promoted. It is the credentials rule, and (e) the candidate's quals score is at
-least :data:`WEB_QUALS`.
+**The web's rule** (:func:`web_verdict`, `v1-e42-t10`) is what a later version of `cite.choose` must pass to
+be promoted. It is the credentials rule, and (e) the candidate's quals score is at least :data:`WEB_QUALS`.
+That is 0.538, what the pinned 1.1.0 scored the web's way on the 30 golden cards on 2026-12-31. The PM's
+ruling of 2026-12-30 asked for 0.65, which 1.1.0 missed. The PM pinned it all the same and set this level for
+what comes after it (the ruling of 2026-12-31; `docs/data/cite-accuracy.md` says why).
 """
 
 from __future__ import annotations
@@ -43,7 +45,8 @@ __all__ = [
 
 CITE_SCORE: Final = "cite_score"
 MAX_FIELD_DROP: Final = 0.02
-WEB_QUALS: Final = 0.65
+WEB_QUALS: Final = 0.538
+"""The pinned version's own quals score the web's way, which a later version may not fall below."""
 _TOLERANCE: Final = 1e-9
 """Room for floating point, so a fall of exactly the allowance is not counted as more."""
 INTEGRITY_COUNTS: Final = ("model_verified", "model_unnamed", "quals_unstated")

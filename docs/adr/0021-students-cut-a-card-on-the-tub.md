@@ -600,8 +600,8 @@ fail.
    ([the runbook](../runbooks/cut-worker.md#the-anthropic-key-v1-e42-t14)). Only a job with such a route reads it. A call that
    fails there ends the job, and is never sent to another provider or model.
 9. **Added 2026-12-31 (`v1-e42-t10`, the PM's rulings of 2026-12-30 and 2026-12-31): a model may write a web card's
-   credentials.** When the article's own data gives a confirmed author none, the worker asks `cite.choose` for them, once a
-   version is pinned under `high_volume` in `config/promoted.yaml`. While none is pinned it asks nothing.
+   credentials.** When the article's own data gives a confirmed author none, the worker asks `cite.choose` for them, at the
+   version pinned under `high_volume` in `config/promoted.yaml`: 1.1.0 since 2026-12-31. With none pinned it asks nothing.
    - **The credentials alone.** The answer's author and date are never used, so a finished card gets no new gap. Only words
      the article says about that author are kept, and they are never verified. The card's page says that an AI model wrote
      them. The copy and the file have them with no mark.

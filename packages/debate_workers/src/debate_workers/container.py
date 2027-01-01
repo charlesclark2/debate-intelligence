@@ -16,7 +16,7 @@ Four search providers are built and no feeds. The provider keys come from Parame
 has been claimed. No draft prompt is wired. A card type is offered, and selects with the
 promoted typed `card.select`, only while `config/promoted.yaml` pins one (v1-e09-t34). A card
 with every word underlined is asked about again at the promoted `card.mark_again` (v1-e09-t68).
-Once a version of `cite.choose` is promoted, a card's cite takes the author's credentials from its answer
+While a version of `cite.choose` is promoted, a card's cite takes the author's credentials from its answer
 and nothing else, and the step reads the article alone: no page it links to is asked for (v1-e42-t10).
 
 **The seams.** :class:`WorkerSeams` is what a test replaces: the AWS clients, the HTTP transports and the

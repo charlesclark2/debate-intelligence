@@ -19,14 +19,16 @@ or `TF_*` override. **No prod step runs on a Wednesday**, the cloud run's day.
 
 ## The order, every promotion
 
-1. **Before the day: the read-only checks.**
+1. **First of all, `cite_choose_sample`:** the block in [The coach's sample](#the-coachs-sample-before-main-pins-a-new-citechoose).
+   At `STOP`, no promotion is opened or merged until the coach has read ten cards and the result is on `dev`.
+2. **Before the day: the read-only checks.**
    * The prod build of the `dev` head's site, from `dev-preview`
      ([team-website.md](team-website.md#before-a-prod-deploy-the-build-has-to-be-clean)).
    * A prod plan from `prod-deploy` at today's `main`, not saved. It should read `No changes.`, so
      the promotion's plan holds only the promotion's changes.
    * The dev preview deployed and looked at on a phone ([deploy](team-website.md#deploy-the-dev-preview),
      [smoke check](team-website.md#smoke-check-the-dev-preview)).
-2. **The refresh pull request, then the hold.** The hold starts with one merge still to make: the
+3. **The refresh pull request, then the hold.** The hold starts with one merge still to make: the
    open **Refresh generated files** pull request. `ci` on a pull request into `main` refuses a stale
    `ROADMAP.md` or `docs/README.md`, which every task merge into `dev` leaves behind. So merge that
    pull request first. Check that its branch's parent is the head of `dev`: `git rev-parse` on the
@@ -34,23 +36,70 @@ or `TF_*` override. **No prod step runs on a Wednesday**, the cloud run's day.
    for one there always stops. Then wait for the new head's pre-release, and only then read `validate-dev`, on
    that head. From there until the promotion merges, the PM holds every merge into `dev`: each one
    moves the head, needs another refresh, and starts this step again.
-3. **The gates** on the promotion pull request:
+4. **The gates** on the promotion pull request:
    * `ci`, which on a pull request into `main` runs the whole selection;
    * `promotion-source` and `back-merge`;
    * `validate-dev` on the head;
    * `prompt-promotion` ([prompt-promotion.md](prompt-promotion.md));
    * the template's checklist, then *Back-merge main into dev* dispatched just before the merge;
+   * `cite_choose_sample` once more, which must say `OK`, because `prompt-promotion` passes a pin of `cite.choose`
+     without comparing anything;
    * then **Create a merge commit**.
 
    A site-lane or hotfix change on `main` must be back-merged into `dev` first, or `back-merge`
    fails.
-4. **Prod Terraform**: one prod plan from `prod-deploy`, saved and read by the PM with every prod
+5. **Prod Terraform**: one prod plan from `prod-deploy`, saved and read by the PM with every prod
    half's plan check that applies, then applied. A re-plan then reads `No changes.` Never two prod
    plans the same weekend.
-5. **The prod site**: deployed and smoke-checked from `prod-deploy`
+6. **The prod site**: deployed and smoke-checked from `prod-deploy`
    ([team-website.md](team-website.md#deploy-prod)).
-6. **Each prod half**, by its own task's steps and order (below for December 2026).
-7. **The record**: in this runbook and in each task's report.
+7. **Each prod half**, by its own task's steps and order (below for December 2026).
+8. **The record**: in this runbook and in each task's report.
+
+## The coach's sample, before `main` pins a new `cite.choose`
+
+`cite.choose` writes the author's credentials in a cite, for the coach's cuts and the students' (`v1-e42-t10`). **No check
+compares its answers:** `prompt-promotion` names the pin and passes it. So the coach reads ten cards before `main` gets a
+version that `dev` pins (the PM's ruling of 2026-12-31, set before anyone had read one).
+
+**Operator command** (expected runtime seconds; read-only)
+Where: any checkout of this repository
+```bash
+cite_choose_sample() (
+  git fetch -q origin main dev || { echo "STOP: main and dev could not be fetched"; exit 1; }
+  main_pins=$(git show "origin/main:config/promoted.yaml") && dev_pins=$(git show "origin/dev:config/promoted.yaml") || { echo "STOP: the pins on main or dev could not be read"; exit 1; }
+  pinned() { sed -nE 's/^ +cite\.choose: *([^ ]+) *$/\1/p'; }
+  on_main=$(printf '%s\n' "$main_pins" | pinned)
+  on_dev=$(printf '%s\n' "$dev_pins" | pinned)
+  if [ -z "$on_dev" ]; then echo "OK: dev pins no cite.choose"; exit 0; fi
+  if [ "$on_dev" = "$on_main" ]; then echo "OK: main already pins cite.choose ${on_dev}"; exit 0; fi
+  if git show origin/dev:docs/runbooks/dev-to-main-promotion.md | grep -F "| ${on_dev} |" | grep -qE '\| Passed \|$'; then echo "OK: the coach's sample of cite.choose ${on_dev} passed"; exit 0; fi
+  echo "STOP: this promotion takes cite.choose ${on_dev} to prod, and no sample of it has passed. Open and merge no promotion"
+  exit 1
+)
+cite_choose_sample
+```
+Success looks like a line that starts `OK:`.
+
+**The sample is ten new cards whose credentials a model wrote,** cut in dev with the version `dev` pins, after the deploy of the
+tub and then the worker. At least five are web cuts, and all ten may be. Web cuts are the simplest: their page says "An AI
+model wrote them", and the command line doesn't. Take the cards in the order they were cut, and swap none.
+
+**All ten must give the cite's own author a role the article states.** The coach opens each card's article and looks for it.
+
+* **All ten do:** a pull request into `dev` fills in the version's row below, with `Passed` in the last column.
+* **One gives somebody else's role, or a role the article doesn't state:** there is no promotion. The row says `Failed`, and the pin
+  comes out of `dev` first. A task takes out the release and the pin together, and keeps this section and its row. It doesn't
+  revert the whole pull request, which would take the record out too. Then dev's worker is deployed, and then its tub. That order is [the rollback's](cut-worker.md#the-order-of-the-deploys).
+
+Record the counts only. No title, author, link or card text goes in this repository.
+
+| `cite.choose` | Read by the coach on | Cards | Web cuts among them | Right | Result |
+|---|---|---|---|---|---|
+| 1.1.0 | | | | | Not read yet |
+
+**Two texts also come first.** Before `main` has 1.1.0, the coach has approved the new words of the data-use policy and of the
+Students and AI page, and they are on `dev` (the PM, 2026-12-31).
 
 ## Rolling back
 
@@ -444,7 +493,7 @@ Moved up from 2026-12-25 on the coach's word. Dates are Chicago time.
 
 | Step | Date | Result |
 |---|---|---|
-| The refresh pull request | 2026-12-24 | #1104 merged after the first read of `validate-dev`, so the checks were read again on the new head. Step 2 above now puts it first. |
+| The refresh pull request | 2026-12-24 | #1104 merged after the first read of `validate-dev`, so the checks were read again on the new head. Step 3 above now puts it first. |
 | The head | 2026-12-24 | PASS. `c026af0e`, `v1.1.0-dev.597`, validated. |
 | The merge | 2026-12-24 | #1111 merged into `main` as `f325570`, a merge commit. |
 | The next version | 2026-12-24 | #1112: `dev` builds are `v1.2.0-dev.N` from here. |
@@ -496,7 +545,7 @@ to version 3 of the golden set (`v1-e09-t67`), and no pin or route changes.
 
 | Step | Date | Result |
 |---|---|---|
-| The refresh pull request | 2026-12-26 | #1176 merged last, before the checks were read. The first check of it looked for the `dev` commit in its title, which never holds one, and stopped. It was changed to read the branch's parent (step 2 above). |
+| The refresh pull request | 2026-12-26 | #1176 merged last, before the checks were read. The first check of it looked for the `dev` commit in its title, which never holds one, and stopped. It was changed to read the branch's parent (step 3 above). |
 | The head | 2026-12-26 | PASS. `d3c88192`, `v1.2.0-dev.54`, validated. |
 | `prompt-promotion` | 2026-12-26 | PASS as a baseline-only promotion, once the operator had applied `coach-approved`. The label was needed because the new floors travelled with `prompts/card/mark_again.md` (`v1-e09-t58`), which nothing pins. |
 | The merge | 2026-12-26 | #1180 merged into `main` as `db7631e1`, a merge commit, with the same files as `d3c88192`. |

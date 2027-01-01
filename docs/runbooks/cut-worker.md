@@ -2111,7 +2111,7 @@ a worker that holds it.
 
 **The tub also goes before the worker for credentials that a model writes** (`v1-e42-t10`). The new worker puts them in a card,
 and only the new tub says on the card's page that an AI model wrote them. An older tub calls them unconfirmed and doesn't say
-who wrote them. Once a version of `cite.choose` is pinned, the new tub's form also says that an AI model looks for the
+who wrote them. Since `cite.choose` 1.1.0 was pinned on 2026-12-31, the new tub's form also says that an AI model looks for the
 credentials. An old worker doesn't, so cutting stays off until the worker is deployed too. Roll back in the other order: the
 worker first, then the tub, with cutting off.
 
@@ -2178,9 +2178,9 @@ Success looks like `debate-dev-tub-cut runs an image built from <commit>`, `OK: 
 `OK:` line. For prod, run
 `cut_worker_commit prod` in the same terminal.
 
-**The line about credentials** reads `It asks no model for an author's credentials` until `config/promoted.yaml` pins a
-version of `cite.choose`, and for every worker from before that. Then it reads `It looks for an author's credentials with
-cite.choose 1.1.0`, or the version that is pinned.
+**The line about credentials** reads `It looks for an author's credentials with cite.choose 1.1.0`, or the version that
+`config/promoted.yaml` pinned in that commit. For a worker from before the pin of 2026-12-31 it reads `It asks no model for an
+author's credentials`.
 
 **Today the line reads** `It selects with card.select 1.1.0 on anthropic.claude-sonnet-4-6, and has no version for a cut
 with a card type`, and the last one starts `OK: the coach chose card.select 1.1.0`. A last line that starts

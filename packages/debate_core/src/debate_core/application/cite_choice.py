@@ -484,7 +484,8 @@ def _of(
     """What `region` says about the author `name`, one of the cite's `names`."""
     if region.about is not None:
         return [region.text] if same_person(region.about, name) else []
-    lines = SourcePage(tuple(region.text.split(LINE_BREAK)), headings=region.headings)
+    on_a_page = region.kind is RegionKind.UNDER_TITLE
+    lines = SourcePage(tuple(region.text.split(LINE_BREAK)), headings=region.headings, is_web=on_a_page)
     closing = (region.text,) if region.kind is RegionKind.CLOSING else ()
     said = [note.text for note in author_notes(lines, name, names, closing=closing)]
     if printed is None or region.linked is not None or not names_in_full(name, region.text):

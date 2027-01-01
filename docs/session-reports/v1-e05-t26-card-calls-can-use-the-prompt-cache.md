@@ -488,9 +488,18 @@ None.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-31
 
-**Notes:**
+**Notes:** Accepted, complete: cached tokens are counted and warned of (A), and Claude's prices on Bedrock are the ones we pay (B).
+
+- **Read:** the whole change to the code at e4acc34 against both sets of rulings. A replay leaves out dollars alone, keeps every token count, and never writes today's dollars over a report's own. The five prices match the figures the PM read from AWS's list. No limit changed. No fault found.
+- **Tests:** joined with dev at 95344ced and with v1-e42-t10's parts 3 and 4, 3,563 passed and 3 failed: the cut worker, both model routers, the prices, the budget, the card and cite evaluations, `tests/docs` and `tests/specs`.
+- **The 3 failures are where the two tasks meet.** `test_cut_job_credentials.py`, new in v1-e42-t10, is worked out from the old prices. With its three figures worked out again at the new ones, the file passes (10). That task merges first, so the correction goes in with this one's merge of dev.
+- **Planted faults:** 9, in A and B, and the tests caught every one.
+- **Not repeated:** the two offline replays and the count of the 40 golden cards. They need the recordings on the coach's Mac, so they stand on the session's own count.
+- **The one failure in the stopped run** was in `debate_api`, which this doesn't touch. Watch `test_usage_counts.py` in CI.
+- **After the merge, in either order:** the cut worker's deploy in dev, and a new dev build on the coach's Mac. Costs logged before each stay about 10% low.
+- **Left to CI, which must be green before the merge:** the rest of the affected set, the slow tests, `tests/smoke` and `bucket_mode`.

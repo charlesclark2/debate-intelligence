@@ -398,7 +398,7 @@ class PdfMetadataReader:
                 info = reader.metadata
                 title = _one_line(info.title if info is not None else None)
                 author = _one_line(info.author if info is not None else None)
-                first = _FirstPage.read(reader)
+                first = _FirstPage.read(reader, "" if is_a_file_name(title) else title)
         except Exception:
             # pypdf raises its own errors and plain ones on a malformed file; a candidate is optional.
             return CitationCandidates()
@@ -474,7 +474,8 @@ class _FirstPage:
     """Whom the first pages print as the author, under the title."""
 
     @classmethod
-    def read(cls, reader: PdfReader) -> _FirstPage:
+    def read(cls, reader: PdfReader, title: str) -> _FirstPage:
+        """The first page of `reader`, whose file states `title` of itself."""
         drawn = _drawn_pages(reader.pages[:_PAGES_THAT_SHOW_THE_BODY])
         if not drawn:
             return cls()
@@ -503,7 +504,7 @@ class _FirstPage:
             read_closing_credit(
                 _last_lines(reader) if len(reader.pages) > len(pages) else pages[-1].lines,
             ),
-            read_title_page_authors(with_the_authors),
+            read_title_page_authors(with_the_authors, file_title=title),
         )
 
     def authors_by_their_place(self) -> tuple[Harvested[tuple[str, ...]], ...]:

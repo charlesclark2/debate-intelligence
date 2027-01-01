@@ -17,6 +17,7 @@ from tests.fixtures.extraction.build_pdf_fixtures import Drawn, DrawnLine, Piece
 from debate_core.domain.enums import CitationFieldSource
 from debate_core.integrations.pdf_extractor import PdfMetadataReader
 
+WHO: Final = "who studied the harbor for the board"
 type Line = str | tuple[str | SetOff, ...]
 
 MARA, TOBIN, INES = "Mara Quell", "Tobin Asher", "Ines Reed"
@@ -100,17 +101,18 @@ def test_a_line_that_carries_on_the_sentence_above_it_is_no_byline(text: list[st
 
 
 @pytest.mark.parametrize(
-    ("size", "byline"),
+    ("end", "size", "byline"),
     [
-        pytest.param(18.0, ["by Mara Quell,", "who studied the harbor for the board"], id="in larger type"),
-        pytest.param(11.0, ["by Mara Quell"], id="in the text's own type"),
+        pytest.param("", 18.0, ["by Mara Quell,", WHO], id="in larger type"),
+        pytest.param("", 11.0, ["by Mara Quell"], id="in the text's own type"),
+        pytest.param(".", 11.0, ["by Mara Quell,", WHO], id="with a full stop"),
     ],
 )
 def test_a_lower_case_byline_under_a_title_with_a_verb_still_names_the_author(
-    size: float, byline: list[str]
+    end: str, size: float, byline: list[str]
 ) -> None:
-    title = down(["Why the silt was counted again"], 740.0, size)
-    assert authors([*title, *down(byline, 740.0 - size - 3, 11.0), *down(BODY, 420.0, 11.0)]) == guessed(MARA)
+    drawn = down([f"Why the silt was counted again{end}"], 740.0, size)
+    assert authors([*drawn, *down(byline, 740.0 - size - 3, 11.0), *down(BODY, 420.0, 11.0)]) == guessed(MARA)
 
 
 # The credit at the end -----------------------------------------------------------------------------
@@ -147,6 +149,7 @@ def test_the_last_page_is_read_for_a_credit_without_a_byline_when_the_pdf_is_lon
 
 # A name under the title ----------------------------------------------------------------------------
 
+COVER: Final = [TITLE, "Harbor Foundation", "May 2015"]
 THESIS: Final = [
     "Submitted to the Department of Hydrology of Harbor University",
     "in partial fulfillment of the requirements for the degree of",
@@ -189,6 +192,45 @@ def test_a_name_under_the_title_that_the_page_explains_is_the_author_without_a_b
     assert authors(page(head, foot)) == guessed(*expected)
 
 
+@pytest.mark.parametrize(
+    ("front", "heading", "expected"),
+    [
+        *[
+            (COVER, heading, [])
+            for heading in (
+                "Message from the President",
+                "From the Director",
+                "Board of Directors",
+                "Who We Are Today",
+                "About This Report",
+            )
+        ],
+        pytest.param(COVER, TITLE, [MARA], id="the cover's title"),
+        pytest.param(
+            [*BODY, "The clerks kept their books in the old customs house by the lower dock."],
+            TITLE,
+            [MARA],
+            id="after an epigraph",
+        ),
+        pytest.param([], TITLE, [], id="after a cover that is a picture"),
+        pytest.param(["Contents", TITLE, "Harbor Foundation"], TITLE, [], id="after a list of contents"),
+    ],
+)
+def test_a_later_pages_heading_names_an_author_only_when_it_is_the_works_title_without_a_byline(
+    front: list[str], heading: str, expected: list[str]
+) -> None:
+    cover = [*down(front[:1], 740.0, 24.0), *down(front[1:], 600.0, 12.0)]
+    first = cover if front is COVER else down(front, 740.0, 11.0)
+    second = page([MARA, "President and CEO, Harbor Foundation"], title=heading)
+    assert authors(first, second) == guessed(*expected)
+
+
+def test_the_title_the_file_states_makes_a_later_pages_heading_the_works_without_a_byline() -> None:
+    pages = (down(["Harbor Papers", "May 2015"], 740.0, 24.0), page([MARA, PROFESSOR]))
+    assert authors(*pages) == {}
+    assert authors(*pages, info={"/Title": TITLE}) == guessed(MARA)
+
+
 def test_a_page_in_one_type_needs_a_degree_or_a_legend_of_its_authors_without_a_byline() -> None:
     def small(head: Sequence[Line]) -> dict[str, CitationFieldSource]:
         return authors(page(head, title="Counting the Silt: A Long History", size=12.0))
@@ -223,6 +265,7 @@ def test_a_page_in_one_type_needs_a_degree_or_a_legend_of_its_authors_without_a_
         pytest.param([DANA, "Publisher, Harbor Institute"], id="a publisher"),
         pytest.param([DANA], id="nothing says who they are"),
         pytest.param([DANA, "Harbor Institute", TOBIN, "Tide College"], id="a second author below"),
+        pytest.param([DANA, "Harbor Institute", TOBIN], id="a second name below, and nothing of them"),
         pytest.param([DANA, "Harbor Institute", "with the clerks of the board"], id="with somebody unnamed"),
         pytest.param(
             ["Mara L. Quell* and Tobin Asher**", "", "* Fellow, Tide College"], id="one is not explained"
@@ -241,6 +284,7 @@ def test_a_name_under_the_title_that_may_be_anothers_names_nobody_without_a_byli
         "Harbor Institute for Tides",
         "“Silt Is the Memory of Water”",
         "The Dana Pike Lecture on Silt",
+        "A Letter from Our President",
     ],
 )
 def test_a_title_that_may_be_about_the_name_under_it_names_nobody_without_a_byline(title: str) -> None:
@@ -263,5 +307,6 @@ def test_a_guess_without_a_byline_never_replaces_another_rules_author_and_two_th
 
     assert authors(under_title) == guessed(TOBIN)
     assert authors(under_title, credit) == {}
+    assert authors(under_title, page([MARA, PROFESSOR])) == {}
     assert authors(under_title, info={"/Author": INES}).keys() == {INES}
     assert authors([*under_title, *down(["By Ines Reed"], 300.0, 11.0)]) == guessed(INES)

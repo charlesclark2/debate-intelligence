@@ -10,6 +10,9 @@ A missing author is better than a wrong one, so all of this must hold on one of 
 
 * **It stands directly under the work's title** (:func:`_title_over`): nothing is between them but "by", a
   rule or "A Thesis Presented". The title is the largest type above the name, or the first thing on its page.
+* **It is the work's own title, and no heading inside it** (:func:`_is_the_works`): a report's second page may
+  set "Who We Are Today" over its president's name. After the first page, an earlier page or the file must
+  give the same title. A heading that says what a page is, such as "Message from the President", never counts.
 * **The page says who the person is** (:func:`~debate_core.retrieval.printed_credentials.credentials_on`,
   `v1-e09-t102`): a marked note, a place, a post or a thesis's heading goes with every name on the list, or
   the page lists the authors' institutions by their marks. With one name left over, nobody is named.
@@ -32,9 +35,9 @@ from typing import Final
 from debate_core.retrieval.author_line import says_another_wrote_it
 from debate_core.retrieval.author_names import natural_order
 from debate_core.retrieval.carried_on_lines import goes_on_with_by
-from debate_core.retrieval.page_title import folded
+from debate_core.retrieval.page_title import folded, is_the_title, letters, title_forms
 from debate_core.retrieval.pdf_layout import PdfPageText
-from debate_core.retrieval.person_names import name_words, same_person
+from debate_core.retrieval.person_names import ROLE, name_words, same_person
 from debate_core.retrieval.printed_credentials import (
     PrintedPerson,
     PrintedRow,
@@ -74,6 +77,16 @@ _A_TITLE_ABOUT_SOMEBODY: Final = re.compile(
     r"celebrat\w+|life\s+of|prize|minutes|agenda|participants|contributors|review\s*$|about\s+the|letter\s+to)\b",
     re.IGNORECASE,
 )
+_SAYS_WHAT_THE_PAGE_IS: Final = re.compile(
+    r"^\W*(?:"
+    r"(?:(?:an?|the|our)\s+)?(?:\w+\s+)?(?:message|letter|welcome|statement|remarks|greetings?)\s+(?:from|of|by|to)\b"
+    rf"|from\s+(?:the|our)\s+(?:\w+\s+)?{ROLE}\W*$"
+    r"|(?:(?:the|our|meet\s+(?:the|our))\s+)?(?:\w+\s+)?"
+    r"(?:staff|team|leadership|board(?:\s+of\s+(?:directors|trustees|governors|advis[eo]rs))?)\W*$"
+    r"|about\b)",
+    re.IGNORECASE,
+)
+"""A heading that says what a page is, and not what a work is called."""
 _GOES_ON_INTO_THE_NAME: Final = re.compile(
     r"(?:[,;&–—-]|\b(?:of|for|to|with|by|from|on|in|at|and|or|the|a|an|as|about|via|featuring|honou?ring))\s*$",
     re.IGNORECASE,
@@ -116,11 +129,12 @@ publisher's mark is set larger or smaller."""
 _AN_INITIAL: Final = re.compile(r"\s[A-Z]\.(?=\s)")
 
 
-def read_title_page_authors(pages: Sequence[PdfPageText]) -> tuple[str, ...]:
-    """The authors `pages`, the first of a PDF, print under its title; nobody when that is not clear."""
+def read_title_page_authors(pages: Sequence[PdfPageText], *, file_title: str = "") -> tuple[str, ...]:
+    """The authors `pages`, the first of a PDF, print under its title; nobody when that is not clear.
+    `file_title` is the title the file states of itself, if it does."""
     read = [page_rows(page) for page in pages]
     text = "\n".join(row.text for rows in read for row in rows)
-    found = [names for rows in read if (names := _authors_on(rows, text))]
+    found = [names for at in range(len(read)) if (names := _authors_on(read, at, text, file_title))]
     if not found or any(not same_people(found[0], names) for names in found[1:]):
         return ()
     return tuple(_as_written(name, text) for name in found[0])
@@ -131,8 +145,11 @@ def same_people(first: Sequence[str], second: Sequence[str]) -> bool:
     return len(first) == len(second) and all(map(same_person, first, second))
 
 
-def _authors_on(rows: Sequence[PrintedRow], text: str) -> tuple[str, ...]:
-    """The authors one page names under its title. `text` is what all the first pages say."""
+def _authors_on(
+    pages: Sequence[Sequence[PrintedRow]], number: int, text: str, file_title: str
+) -> tuple[str, ...]:
+    """The authors the page at `number` names under the work's title. `text` is what all the `pages` say."""
+    rows = pages[number]
     if any(says_another_wrote_it(row.text) or _A_LETTER_OR_REVIEW.search(row.text) for row in rows):
         return ()
     said: dict[PrintedPerson, list[str]] = defaultdict(list)
@@ -150,6 +167,8 @@ def _authors_on(rows: Sequence[PrintedRow], text: str) -> tuple[str, ...]:
             people += rows[last].people
         # A line of the title may be shaped like a name, and has nothing to say who it is.
         if any(said[person] for person in people):
+            if number and not _is_the_works(title, pages, number, file_title):
+                return ()
             return _credited(rows, people, rows[last], title, text, said)
     return ()
 
@@ -159,6 +178,7 @@ class _Title:
     """The title over a name."""
 
     text: str
+    size: float
     stands_out: bool
     """Whether its type is larger than the page's text; otherwise it only comes first on its page."""
     has_by: bool
@@ -196,6 +216,48 @@ def _credited(
     return names if any(_is_shown_to_be_a_person(name, beside, text) for name in names) else ()
 
 
+def _is_the_works(title: _Title, pages: Sequence[Sequence[PrintedRow]], number: int, file_title: str) -> bool:
+    """Whether `title`, over a name on the page at `number`, is the whole work's, and no heading inside it.
+
+    The file or the first earlier page that could be a cover must give the same title. A page that shows no
+    words may be a cover in a picture, and gives none. Where the earlier pages are only running text and the
+    file states nothing, it is the title when its type is the largest of all."""
+    if is_the_title(letters(title.text), [letters(form) for form in title_forms(file_title)]):
+        return True
+    cover = next((rows for rows in pages[:number] if not _is_running_text(rows)), None)
+    if cover is not None:
+        return _is_its_title(cover, title.text)
+    others = [row.size for at, rows in enumerate(pages) if at != number for row in rows]
+    return not file_title and title.size >= _LARGER * max(others)
+
+
+def _is_running_text(rows: Sequence[PrintedRow]) -> bool:
+    """Whether a page has only lines of text in one type: an epigraph, and no cover."""
+    lines = [row for row in rows if _LETTER.search(row.text)]
+    return bool(lines) and all(
+        len(row.text) > _A_LINE_OF_TEXT and _is_one_size(row, lines[0]) for row in lines
+    )
+
+
+def _is_its_title(rows: Sequence[PrintedRow], title: str) -> bool:
+    """Whether a page sets `title` as its own: in its largest type, or, all in one type, before all but one
+    heading. A list of contents names the headings inside a work, and not the work."""
+    if any("contents" in folded(row.text) for row in rows):
+        return False
+    wanted = letters(title)
+    largest = max(row.size for row in rows)
+    in_one_type = all(_is_one_size(row, rows[0]) for row in rows)
+    for first in range(min(2, len(rows)) if in_one_type else len(rows)):
+        said = ""
+        for row in rows[first:]:
+            said += letters(row.text)
+            if largest > _ONE_SIZE * row.size or not wanted.startswith(said):
+                break
+            if said == wanted:
+                return True
+    return False
+
+
 def _title_over(rows: Sequence[PrintedRow], name: PrintedRow) -> _Title | None:
     """The title directly above the row of a `name`, and how it is known; None when there is none."""
     higher = sorted(
@@ -228,12 +290,14 @@ def _title_over(rows: Sequence[PrintedRow], name: PrintedRow) -> _Title | None:
         return None
     if goes_on_with_by(text, name.text, in_running_text=not stands_out):
         return None
-    return _Title(text, stands_out, has_by)
+    return _Title(text, size, stands_out, has_by)
 
 
 def _reads_as_a_title(text: str, name: PrintedRow, *, has_by: bool) -> bool:
     """Whether `text` may be the title of a work by the people on the row `name`."""
     words = [word for word in text.split() if _LETTER.search(word)]
+    if _SAYS_WHAT_THE_PAGE_IS.search(text) is not None:
+        return False
     if has_by:
         return len(words) > 1 and _ANOTHERS_PART.search(" ".join(words[-2:])) is None
     surnames = {folded(one) for person in name.people for one in name_words(person.name)[-1:]}

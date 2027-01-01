@@ -396,6 +396,63 @@ def test_an_authors_note_a_pdfs_text_leaves_out_is_read_and_an_older_text_is_rea
     assert shown.count("Ada Quillfeather is a professor of") == 1  # as the text's last paragraph
 
 
+# What a PDF prints with an author's name (v1-e09-t102) ------------------------------------------------------
+
+FROM_2018: Final = ("Counting the Silt", "March 4, 2018")
+
+
+def pdf(*lines: str) -> bytes:
+    """A page of `lines` from its top, the first its title, and a note at its foot."""
+    tops = [740.0, *(700.0 - 15 * at for at in range(len(lines)))]
+    sizes = [18.0, *[11.0] * len(lines)]
+    note = DrawnLine("* Hydrologist, Harbor Institute, mara@tide-college.example.", LEFT_MARGIN, 90.0, 8.0)
+    drawn = [
+        DrawnLine(line, LEFT_MARGIN, top, size) for line, top, size in zip(lines, tops, sizes, strict=False)
+    ]
+    return pdf_bytes([[*drawn, note]])
+
+
+def test_a_credential_printed_in_a_pdf_is_shown_checked_and_dated_as_any_other(tmp_path: Path) -> None:
+    said = {"quals": [{"author": 1, "quals": "Hydrologist, Harbor Institute", "regions": [1]}]}
+    raw = pdf(*FROM_2018, "By Mara Quell*", "", "", "Silt rose.")
+
+    resolution, shown = cite(tmp_path, None, raw, said, pdf_text="Counting the Silt\n\nSilt rose.")
+
+    assert "about Mara Quell: Mara Quell, Hydrologist, Harbor Institute" in shown.splitlines()[0]
+    assert "tide-college" not in shown
+    assert "Mara Quell, Hydrologist, Harbor Institute (as of 2018)" in printed(resolution)
+
+
+@pytest.mark.parametrize(
+    ("quals", "written"),
+    [
+        pytest.param("Tide Institute", "Tide Institute", id="the line under the name"),
+        pytest.param("Marsh Institute", None, id="a line under nobody"),
+    ],
+)
+def test_a_line_under_a_name_that_only_the_model_found_is_that_authors(
+    tmp_path: Path, quals: str, written: str | None
+) -> None:
+    answer = {
+        "author_names": [{"region": 2, "name": "Mara Quell"}],
+        "quals": [{"author": 1, "quals": quals, "regions": [2, 3]}],
+    }
+    lines = ("Counting the Silt", "Mara Quell", "Tide Institute", "", "", "", "", "Marsh Institute")
+    text = "Counting the Silt\n\nMara Quell Tide Institute\n\nMarsh Institute"
+
+    resolution, _ = cite(tmp_path, None, pdf(*lines), answer, pdf_text=text)
+
+    assert resolution.citation.author_credentials.value == written
+
+
+def test_a_pdfs_list_of_people_gives_nobody_the_next_ones_place(tmp_path: Path) -> None:
+    people = ("Mara Quell, Harbor Institute", "Tobin Asher, Tide College")
+    raw = pdf("Counting the Silt", "By Mara Quell and Tobin Asher", "", "", *people)
+    text = f"Counting the Silt\n\nBy Mara Quell and Tobin Asher\n\n{' '.join(people)}"
+    _, shown = cite(tmp_path, None, raw, pdf_text=text)
+    assert [line.partition(": ")[2] for line in shown.splitlines() if " about " in line] == list(people)
+
+
 # The year an old role is as of, and a bio cut off by its page (v1-e09-t52) -----------------------------
 
 

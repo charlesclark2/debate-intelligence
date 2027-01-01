@@ -18,21 +18,41 @@ Of 274 stored dev sources, 12 PDFs change, one of them stored twice. I read each
 one. **None of the 43 eval cards changes, and neither does any of their `cite.choose` requests**, so there was no stop. No passage of a stored
 PDF changes.
 
-**Look first at `EC61D9`**, under "A question for the PM". All four of its authors are right, but a phrase that is not a post can now be shown
-as the first one's credential.
+**Since the review of 1e29b52**, a heading inside a report no longer counts as the report's title. No stored source and no eval card differs from
+1e29b52. Look first at the next section.
 
-## A question for the PM
+## The PM's rulings of 2027-01-01, from the review of 1e29b52
 
-In `EC61D9`, the cite now has text about its first author to choose from. Part of that text is a sentence of the article that names the
-author's own earlier book, whose title has a role's word in it. The note reader takes that word for a post. It is about the right person, but
-it is no post, and the stand-in that answers for the model in my comparison chose it. The author's university is offered beside it. What the
-real model would choose isn't known, because nothing was recorded.
+Parts 1 and 2 and the 12 stored sources are accepted as built. Part 3 had a fault: on pages 2 and 3, any large heading of three words or more
+counted as the work's title, so the president who signs a report's second page became its author. `origin/dev` was merged first, at ba8687b.
 
-The fault is older than this task: it can happen to any source whose author is known. It shows here only because the author is now found.
+| Ruling | What is built |
+|---|---|
+| The title over the name must be the work's own | On a page after the first, the file's stated title must match it, or the first earlier page that could be a cover must print the same title as its own. If every earlier page is only running text and the file states no title, it must be the largest type on all the pages read |
+| A heading that says what a page is, is no title, on the first page too | A message, letter, welcome, statement, remarks or greeting of or from somebody; "From the Director"; a board, staff, team or leadership; "About ..." |
+| Tests | The cover with the second page under five headings, the same page under the work's own title, and one heading on a first page. All six refusals failed on 1e29b52 |
+| Three rules that no test needed | One row each: two pages that name different people, a second name below the author's with nothing said of it, and a byline under a line that ends its sentence. Taking out any of the three now fails its row |
+| `EC61D9` merges as it is | Its four authors are right. The role's word inside a work's title goes to v1-e09-t103 |
+| `pdf_extractor.py`, and "Governor Dana Pike" in a closing credit | Both stay as they are |
 
-* **Recommended:** merge as it is, and let v1-e09-t103 refuse a role's word inside the title of a work. That changes the note reader for web
-  pages too, which is t103's work, and its recording comes after.
-* **Or** fix it here. That may change eval cards' requests, which this task was to avoid.
+I tried all twelve of the PM's headings on made-up pages: as the second page, as the third, in type larger than the cover's, under a cover in
+small type, and behind a cover that is a picture. None names anybody.
+
+**Narrower than ruled, in three ways.** None costs a stored source its author:
+
+* The rule also holds when "by" stands between the heading and the name. An introduction signed on page 3 is no more the work than a message is.
+* An earlier page that shows no words may be a cover in a picture, so a heading after it names nobody.
+* A list of contents doesn't count as a cover, because it prints the headings inside a work.
+
+**Why each source is kept:** `T581RX` prints the same title on its first page. `BSHXMQ` has only an epigraph there, its file states no title, and
+its title is the largest type. `JZ2PWD` has the same title on the archive's front page and in the file. The other sources of the table are named on
+page 1.
+
+**What it costs:** a title page behind a cover that words the title differently names nobody, unless the file states that title. So in `JJTYTK`
+and `WJTER0` the title-page reader no longer finds the author, but another rule does, and their cites are the same.
+
+**What it still lets through:** on a first page, a heading that no list names ("Who We Are Today") over a name and a post is taken for the title,
+because nothing else on the page says otherwise. I met none.
 
 ## Why no rule found each author, and who it is now
 
@@ -51,7 +71,7 @@ article's words may be in the repository. Every author found is a guess from the
 | `5ZJR30` | No "by": a name and a place under the title | Its one author, with the institute |
 | `AHKR12` | The same | Its one author, with the institute |
 | `0WQK0T` | No "by", one type size, four names with numbers and a legend | All four authors. Two have their places; the other two places aren't ones v1-e09-t102's reader knows, so these two show none |
-| `EC61D9` | No "by", and the list runs over two lines | All four authors, each with the university. See the question above |
+| `EC61D9` | No "by", and the list runs over two lines | All four authors, each with the university. The first also has a sentence that is no post, ruled above |
 | `8JQHYR` | A "By" line, but star marks stand between its names, and the scan misprints two of the three | **Nobody.** Naming one would lose the other two, and the two can't be spelled right from that line |
 
 ## The stored sources that change
@@ -62,15 +82,17 @@ The 11 PDFs in the table above that now have an author, and `3TRMG9`. Each one's
   title before the name as the post, as of 2022. The source's title is the same as before.
 * **`PR8MN7`, `BSHXMQ` and `AHKR12`** had the right author before, but only because the stand-in for the model named them.
 * **Credentials:** each text now offered is that person's own post, place, degree or thesis statement. None is whom the paper was for or where
-  it was given. The one exception to "a post or a place" is `EC61D9`'s, above.
-* **Where another rule already names the author**, that rule's answer stays. In `JJTYTK`, `WJTER0`, `TFF7SN` and `99Q62P` the new reader finds
-  the same people on its own, and it never finds anybody else.
+  it was given. The one exception is in `EC61D9`: a sentence naming the first author's earlier
+  book, whose title has a role's word in it. The stand-in for the model chose it as the credential. What the real model would choose isn't
+  known, because nothing was recorded.
+* **Where another rule already names the author**, that rule's answer stays. In `TFF7SN` and `99Q62P` the new reader finds the same people on
+  its own, and it never finds anybody else.
 
 ## Plan nodes
 
 | Node | Status | Notes |
 |---|---|---|
-| `mentioned-person-not-author` | PASS | The node's command on the final code → 369 passed |
+| `mentioned-person-not-author` | PASS | The node's command on the final code → 383 passed |
 
 ## Acceptance criteria
 
@@ -81,7 +103,7 @@ The 11 PDFs in the table above that now have an author, and `3TRMG9`. Each one's
 | ac3: the title in the closing credit | PASS | `test_the_title_before_the_author_in_a_pdfs_closing_credit_is_their_post_without_a_byline`: the author's own title is their post, and one before another person's name gives the author nothing. Both failed first |
 | ac4: cards whose request changes | PASS | None of the 43. Nothing was recorded |
 | ac5: the PDFs without an author | PASS | The table above: 12 of 13 have their right author, and `8JQHYR` has none, with the reason |
-| Node: `uv run pytest packages/debate_core/tests -k "report_cover or author_notes or byline"` | PASS | 369 passed |
+| Node: `uv run pytest packages/debate_core/tests -k "report_cover or author_notes or byline"` | PASS | 383 passed |
 
 The 43 stored and golden PDFs were extracted again on the final code: the same hashes as in step 1, so no passage changes. 14 held-out snapshots were
 left out of the dev comparison by their ids and not opened.
@@ -91,6 +113,8 @@ left out of the dev comparison by their ids and not opened.
 A name is the author only when all of this holds on one of the first three pages, and no other rule names anybody:
 
 * It stands directly under the work's title. Only "by", a rule or "A Thesis Presented" may be between them.
+* The title is the work's own. After the first page, the file or an earlier page must give the same one; the PM's rulings above say how. A
+  heading that says what a page is, such as "Message from the President", never counts.
 * v1-e09-t102's reader ties a note, a place, a post or a thesis statement to every name on the list. One name left over, and nobody is named.
 * Something shows a person and not a heading: "by", a post or a degree at an institution, an initial, the surname printed first elsewhere, or
   an e-mail address made of the name.
@@ -117,14 +141,17 @@ A name is the author only when all of this holds on one of the first three pages
 
 | Tests added | Tests removed | Seconds added |
 |---|---|---|
-| 49 | 0 | about 3 |
+| 63 (14 of them since the review) | 0 | about 3 |
 
-More than 25, because most are one-line rows of four tables. Each refusal row names one way to credit the wrong person, which is the fault
+More than 25, because most are one-line rows of five tables. Each refusal row names one way to credit the wrong person, which is the fault
 this task must not make.
 
 On the code from before this task, 16 of the first 45 failed, each at its assertion. The others guard what must stay or be refused, so they pass
 there. To show that they work, I took out 31 rules one at a time. Five passed unnoticed: four got sharper pages, and the fifth was a
 check that did nothing, so I removed it. Taking out any of the other 30 now fails a test.
+
+Since the review, 10 of the new file's 61 cases fail on 1e29b52, each at its assertion. I took out 15 more rules one at a time, the PM's three
+among them. Five passed unnoticed at first, and got sharper pages. All 15 now fail a test.
 
 My own made-up pages also found two faults before the report, both fixed: a heading over a subtitle that opens like a post ("Secretary of
 State Policy and Its Limits") was named as the author, and a co-author in smaller type was left out.
@@ -137,7 +164,7 @@ State Policy and Its Limits") was named as the author, and a co-author in smalle
 | `pyright` (whole project) | 0 errors |
 | `lint-imports` | 24 kept, 0 broken |
 | thin handlers, schemas, links, command blocks, `validate_specs.py` | pass |
-| `hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` | pass: 17,519 passed, then its slow tests, 117 passed |
+| `hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` | pass on the final code: 17,600 passed, then its slow tests, 120 passed |
 | Left to the pull request's CI | `tests/smoke` and `packages/debate_cli/tests/bucket_mode` |
 
 ## Deviations from the spec
@@ -161,7 +188,7 @@ None.
 
 ## Follow-up work
 
-* **v1-e09-t103:** a role's word inside the title of a work is no post (`EC61D9`, the question above). I met no other web-page shape.
+* **v1-e09-t103:** a role's word inside the title of a work is no post (`EC61D9`, ruled above). I met no other web-page shape.
 * **Still without an author:** `XM57XW`, `RWBVTH`, `7Z7X09`, `BBW6SD`, `SRJR88`, `25NJWH` and `8JQHYR`. **Named only when the model does:**
   `4JQQ3J`, `HEKFQQ`, `FEVV0S` and `PKDYP9`. Except in `8JQHYR`, no printed credential is tied to all of their authors, so part 3's rule doesn't
   apply. I suggest no task for them.

@@ -56,9 +56,10 @@ spec:
         The figures, the audit record and who may open the page are unchanged, by test.
     - id: ac4
       description: >-
-        The coach has approved the sentence before the merge.
+        The coach has approved the sentence before the merge. (Met: the coach opened the sample
+        page and approved the sentence as written on 2026-12-31.)
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

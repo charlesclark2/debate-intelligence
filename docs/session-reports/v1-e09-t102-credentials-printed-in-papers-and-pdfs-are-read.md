@@ -209,9 +209,19 @@ The order is ruled: v1-e09-t105 comes before v1-e09-t103's recording.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2027-01-01
 
-**Notes:**
+**Notes:** Accepted, complete. This is the second review. The three faults of the first are fixed.
+
+- **Read:** the change since c1ee76f, and the report.
+- **Made-up pages:** I ran my pages from the first review again, and 35 new lines under one name and under two. Whom a paper is for, or where it was given, is no longer the author's. Two institutions under two names go to nobody. "School of Law, Harbor University", "Department of Physics and Astronomy, Harbor University" and "Harbor Institute for War and Peace" are still read.
+- **Tests:** joined with dev at 6d0af55c, 4,181 passed and 2 failed as expected: the PDF, cite, credential and author tests, `tests/docs` and `tests/specs`.
+- **Planted faults:** 10. Nine were caught. The tenth, a check for "Institute and College" that a later check repeats, changed no test.
+- **Accepted as they are:** the four places your report says the new rules get wrong, and three more that I saw: a subtitle that opens like a post or a place ("Secretary of State Policy and Its Limits", "Harbor University Conference on Tides"), and "Faculty of Law, Harbor University", which isn't read. All are rare, none is in a stored source, and the student is told to check.
+- **Your three differences from my wording: yes to all.** The narrower "of" saves a true credential.
+- **Not repeated:** the comparison over the 262 stored sources, whose data is on the coach's Mac.
+- **Left to CI, which must be green before the merge:** `tests/smoke` and the `bucket_mode` tests.
+- **Ruled in the first review:** v1-e09-t105 comes before v1-e09-t103's recording.

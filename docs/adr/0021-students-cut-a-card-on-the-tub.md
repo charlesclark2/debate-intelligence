@@ -126,7 +126,9 @@ This applies to release v1.9, in dev and prod. No part of it changes the search 
      fetched *(amended by the PM, 2026-12-22: this said "at most 3 articles tried", and many publishers
      refuse an AWS address before anything is spent)*. *Amended 2026-12-28 (`v1-e42-t26`):* when none is verified, the job
      gives the first card that lacks only parts of its cite ([(6) 3](#6-the-card-no-added-line-in-the-copy-its-origin-on-the-page)).
-     It gives it also when a limit, the clock or the switch stopped the job after that card was made.
+     It gives it also when a limit, the clock or the switch stopped the job after that card was made. *Amended 2026-12-31
+     (`v1-e42-t34`):* an article too long for what is left of the job's $0.75 is passed over for the next one
+     ([(2)](#2-spending-reserved-before-the-job-held-again-before-each-call)).
    - *A link:* that one article is fetched and cut for the sentence the student gives with it. The
      sentence is required, because the pipeline cuts an article *for* an argument.
    - Both run the same `debate_core` services as `find` and `cut`. The worker adds only their wiring.
@@ -246,6 +248,22 @@ Sonnet 4.6. The $0.75 and the 16,384 tokens of answer stay, so shorter articles 
 All 40 golden cards still fit with every call repaired: the highest need is $0.685, from $0.623. The 204,000-character article's
 repair no longer fits from a sentence ($0.787), and does from a link ($0.733). One call can now take a cut at most $0.85 over
 its $0.75, so the table of what each limit could be passed by still holds, and so does the $11.
+
+*Amended 2026-12-31 (`v1-e42-t34`).* **A cut from a sentence goes on past an article too long for what is left of its $0.75.** Until
+now the first refused call ended the job.
+
+- **Only the job's own $0.75 lets it go on.** The team's or the environment's day or month, a call with no price, a provider's
+  spending limit, the clock and the switch each end the job as before. So does every refused call of `find`, `search --auto-cut` and
+  `daily --auto-cut`.
+- **It starts no article once less than $0.2973 is left.** No article, however short, could then give a card: the guard must hold
+  $0.2901 for the second of a card's calls, and the first has really cost $0.0072 or more. The worker works the figure out from the
+  routes, the prices and the guard's own bounds, so it moves with them. It counts the credentials' call too, which needs $0.0317 in
+  all. A card whose credentials' call no longer fits is given with the cite its article states, as before.
+- **No limit is raised.** The reservation is still one $0.75, money spent stays spent, and an article passed over is one of the 3 that
+  may be cut.
+- **What it ends as.** Whatever ended the job names it. If nothing did, and there is no card, one article passed over for its size
+  makes it `LIMIT_REACHED`, whatever the other articles came to. The debater reads the same words as before, and the day's count
+  comes back by the same rule.
 
 **The one gap** is a cut of unknown cost. It keeps $0.75, so an excess in it is not counted, and the log can't show it because no token count
 came back. AWS's own budget alerts are what would show it.

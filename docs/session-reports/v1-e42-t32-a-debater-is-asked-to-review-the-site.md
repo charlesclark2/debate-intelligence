@@ -6,17 +6,39 @@
 | Spec | [`plan_specs/v1/e42-student-web-card-cutting/t32-a-debater-is-asked-to-review-the-site.yaml`](../../plan_specs/v1/e42-student-web-card-cutting/t32-a-debater-is-asked-to-review-the-site.yaml) |
 | Epic / release | `v1-e42-student-web-card-cutting` / `v1.9` |
 | Branch | `task/v1-e42-t32-a-debater-is-asked-to-review-the-site` |
-| Session status | PARTIAL: built and tested. The coach's look, the applies and the deploys are left <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | PARTIAL: every criterion passes. The applies, the deploys and dev's check are left, and are the operator's <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
 **A debater who has used the site on three different days is asked on the search page how it works for them, at most once in 30 days, and the coach reads and deletes the answers.** The year, the removal, the permissions, the runbook, policy 1.39, the ADR, the guide and the draft page are built with it. Nothing is applied, deployed or pushed.
 
-- **It merges as `--partial`, and the Goal stays `InProgress`.** Only ac6 is open: the coach's look at the pages, and the school's answer.
-- **All eleven conditions are met,** and each is answered [below](#the-conditions-and-where-each-is-met). There are [four questions](#questions-for-the-pm), each with a recommendation. The first one is about prod, and can hold up other tasks.
+- **It merges as `--partial`, and the Goal stays `InProgress`.** Every criterion passes. The operator's applies, deploys and dev's check are [left](#operator-follow-ups).
+- **All eleven conditions are met,** and each is answered [below](#the-conditions-and-where-each-is-met). The PM has answered the [four questions](#questions-for-the-pm), and the code didn't change.
 - **The coach's sample pages** are in `~/.debate-intelligence/t32-reviews/`: six pages, each as a file to open and as two pictures. Every debater on them is made up.
 
+## The PM's rulings, and the school's answer
+
+*Dated note, 2027-01-01.* The PM reviewed `5ff443c`. The code is right and doesn't change. Only words changed after it.
+
+| Question | Ruling |
+|---|---|
+| 1. What goes to prod first | Settled. The school has answered, so no prod plan waits for it |
+| 2. The GET forms without JavaScript | Kept, as built |
+| 3. A debater who passes the box over | Waits 30 days, as built |
+| 4. The new words | The coach approved the sample pages and every new word on 2026-12-31 |
+
+**The school's answer,** as the coach reported it on 2026-12-31: the coach talked with the school about a month before, around the start of December 2026. No exact day is known. The school is fine with surveying students. The coach notifies the school if a student writes something worrying. The school set no other rule.
+
+**What changed for it:** the policy's question 6, its sentence on from when, its list of open questions and its note on version 1.39; the guide's last bullet on reviews; and the runbook, where nothing on prod waits for the school any more and [What to record](../runbooks/cut-worker.md#what-to-record) has the answer. No test held the old sentences.
+
+**Two sentences that I left, for the PM to judge:**
+
+- This task's spec still says of the school's answer, "No answer has come yet." I was not asked to change the spec.
+- Question 6 also says that the coach's message of 2026-12-28 asked the school about surveys. The talk that answers it was before that message. Both are written as the coach reported them.
+
 ## Questions for the PM
+
+*All four are [ruled](#the-pms-rulings-and-the-schools-answer). They stand here as they were asked at `5ff443c`.*
 
 1. **The school's answer now gates more than this task on prod. What goes first?** The apply turns the box on. So once a promotion carries this task to `main`, every prod plan from that `main` holds it and waits for the school. By the runbook's record, prod is still waiting for its first cutting permissions, the plan that `v1-e42-t06` needs. The spec says that no student's access waits for this task. *Recommendation:* apply what prod is waiting for from a `main` without this task, and promote this one after. It needs no code. If a prod apply is needed later and there is still no answer, a follow-up can add a setting that keeps the box off in prod.
 2. **May the box be answered by a plain link-like request when JavaScript is off?** A plain form's POST is refused before it reaches the site, so the two forms go out as GET, and a script turns them into POSTs. ADR-0019 says that a GET never changes state. This is one written exception to it, in a commit of its own (`The review box is answered or refused without JavaScript`). Each form needs an id that was on one page only, the right account, and a request that the browser marks as from this site. No words are ever in an address: that field is off without JavaScript. *Recommendation:* keep it. Without it, condition 5 can't be met.
@@ -49,7 +71,7 @@
 | 8. The removal | It erases the reviews and the record of the asking. Before the apply it refuses, changes nothing, and names the runbook's section |
 | 9. The runbook | [Reviews of the site](../runbooks/cut-worker.md#reviews-of-the-site-v1-e42-t32). `site_use_plan` names this task alone, with `v1-e42-t31`, and with both, in dev and in prod, and prod's with `v1-e42-t29` too. `cutting_access_plan prod` names it as well |
 | 10. The policy | Version 1.39: `dev` has 1.38. The pages under `site/content` stay drafts |
-| 11. The school | Open, in the policy's question 6, in the runbook and below. The school's yes of 2026-12-29 to the plans for the tool didn't speak of surveys |
+| 11. The school | Recorded as open at `5ff443c`. [Answered](#the-pms-rulings-and-the-schools-answer) since, in the policy's question 6 and in the runbook |
 
 ## Acceptance criteria
 
@@ -62,8 +84,9 @@
 | ac3: only a coach reads or deletes, each audited without its words | PASS | `test_a_debater_reads_and_deletes_no_review_not_even_their_own`, `test_no_review_is_given_or_deleted_that_is_not_recorded_as_a_coachs`, `test_what_cannot_be_read_or_recorded_is_not_shown_or_deleted`, `test_a_reviews_words_are_escaped_for_the_coach_and_are_in_no_log_record_error_or_address`, and the cases of the access matrix and the audit schema → passed |
 | ac4: a year, and the removal | PASS | `test_each_item_of_a_review_ends_after_a_year_and_only_one_has_its_words`, `test_the_list_gives_fifty_at_a_time_and_none_past_its_year`, `test_a_removed_accounts_reviews_and_asking_are_erased_and_it_is_not_asked_again`, and the removal stopped at every call it makes and run again → passed |
 | ac5: the policy, the guide and the draft page, in the same pull request | PASS | In this branch. Each rule holds in an environment from its tub's deploy, and the policy says so. `tests/docs` → passed |
-| ac6: the coach has seen the box and the answers' page before the merge | **NOT RUN** | The samples are saved. The coach opens them |
-| ac6: the school's answer is recorded before the prod deploy | **NOT RUN** | No answer yet. It is a condition of prod's deploy, and not of the merge |
+| ac6: the coach has seen the box and the answers' page before the merge | PASS | The coach approved the sample pages and every new word on 2026-12-31, as the PM reports |
+| ac6: the school's answer is recorded before the prod deploy | PASS | The coach reported the answer on 2026-12-31, from a talk about a month before. It is in the policy's question 6 and in the runbook's What to record. Nothing is deployed on prod |
+| The applies, the deploys and dev's check (not a criterion; the Goal stays `InProgress` for them) | **NOT RUN** | They are [the operator's](#operator-follow-ups), after the merge |
 | `Site reviews checks pass` | PASS | The command's selection, run in parts under the 115-second limit: 654 passed in `debate_core`, 886 in `debate_api` |
 
 ### Shown failing first
@@ -81,6 +104,7 @@
 | `lint-imports`, `scripts/check_thin_handlers.py` | 24 contracts kept; 118 handlers within the limit |
 | `terraform test` in `evidence_search`, offline, and `scripts/terraform_checks.sh` | 31 passed; the others passed |
 | `scripts/validate_specs.py`, `scripts/check_links.py`, `scripts/check_command_blocks.py --base origin/dev` | OK |
+| After the rulings, on the merge of `origin/dev` at `97e850e`: `tests/docs` and `tests/scripts/test_tub_cut_runbook.py`, and the document checks | 418 passed. `validate_specs.py`, `check_links.py`, `check_command_blocks.py` and `docs_index.py --check-descriptions`: OK |
 | **Left to CI** | `tests/smoke`, `packages/debate_cli/tests/bucket_mode` and the site's own checks, for one sentence of a draft page. I changed no file in the first two. Also the last 28% of the affected set's fast tests, and the other files' slow tests |
 
 ## The new permissions
@@ -139,16 +163,14 @@ Most are cases of tests that were there, and grow with a route or a call: 84 in 
 
 Each environment: **the apply first, then the tub.** Not on a Wednesday. The worker isn't deployed for this task. The blocks and what success looks like are in [the runbook](../runbooks/cut-worker.md#reviews-of-the-site-v1-e42-t32).
 
-1. **Before the merge:** the coach opens the six pages in `~/.debate-intelligence/t32-reviews/` and answers question 4.
-2. **Merge into `dev`,** with `--partial`.
-3. **Dev's plan:** `site_use_plan dev`. Its last line names every task that it holds. The PM reads it.
-4. **Dev's apply:** `site_use_apply dev`. From the merge until this is done, `tub users remove` from the new checkout refuses in dev.
-5. **Dev's tub,** from the same commit.
-6. **Dev's check,** ten to fifteen minutes, with the two made-up debaters.
-7. **The school's answer,** recorded in the policy's question 6 and in the runbook. **It is open.** Nothing below happens before it.
-8. **The promotion to `main`,** in the order that question 1 settles.
-9. **Prod's plan and apply:** `cutting_access_plan prod` if prod's nine changes were never applied, or `site_use_plan prod` if they were. The PM reads it.
-10. **Prod's tub,** by the order of the deploys. Also run `tub users` from a checkout of that `main` from then on: an older command doesn't erase reviews.
+1. **Merge into `dev`,** with `--partial`.
+2. **Dev's plan:** `site_use_plan dev`. Its last line names every task that it holds. The PM reads it.
+3. **Dev's apply:** `site_use_apply dev`. From the merge until this is done, `tub users remove` from the new checkout refuses in dev.
+4. **Dev's tub,** from the same commit.
+5. **Dev's check,** ten to fifteen minutes, with the two made-up debaters.
+6. **The promotion to `main`.**
+7. **Prod's plan and apply:** `cutting_access_plan prod` if prod's nine changes were never applied, or `site_use_plan prod` if they were. The PM reads it.
+8. **Prod's tub,** by the order of the deploys. Also run `tub users` from a checkout of that `main` from then on: an older command doesn't erase reviews.
 
 ## Follow-up work
 

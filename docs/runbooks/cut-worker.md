@@ -67,7 +67,7 @@ repository. The deploy script pushes the image, and a second apply creates the f
 | [Where finds end](#where-finds-end-and-what-they-take-v1-e43-t02) | Later, in both: the web's lines of counts, saved at least every four weeks | `debate-admin` |
 | [How the site is used](#how-the-site-is-used-v1-e42-t30) | Later, once each in dev and prod, **before** the new tub: one plan the PM reads and its apply. Then the check, in dev | `debate-admin`, `debate-dev-tub-accounts` |
 | [Feature requests](#feature-requests-v1-e42-t31) | Later, once each in dev and prod, **before** the new tub: one plan the PM reads and its apply. Then the check, in dev | `debate-admin`, `debate-dev-tub-accounts` |
-| [Reviews of the site](#reviews-of-the-site-v1-e42-t32) | Later, once each in dev and prod, **before** the new tub: one plan the PM reads and its apply. Then the check, in dev. In prod not before the school's answer about surveys is recorded | `debate-admin`, `debate-dev-tub-accounts` |
+| [Reviews of the site](#reviews-of-the-site-v1-e42-t32) | Later, once each in dev and prod, **before** the new tub: one plan the PM reads and its apply. Then the check, in dev. | `debate-admin`, `debate-dev-tub-accounts` |
 | [The order of the deploys](#the-order-of-the-deploys) | Later, in each environment, every time the tub or the worker is deployed for web cutting | the coach, `debate-<env>-tub-deployer`, `debate-admin` |
 | [Which commit is deployed](#which-commit-the-deployed-worker-is-from), and what it selects with | Before cutting is turned on, every time | `debate-admin` |
 | [A trial cut in dev](#a-trial-cut-in-dev) | The coach cuts one card, turns cutting off, and takes it off the list | the coach, `debate-admin` |
@@ -1751,20 +1751,9 @@ A line that names `StoreAccessDenied` means that the permission has not reached 
 
 Send the PM the lines of step 7 and that the other steps passed. Record them in [What to record](#what-to-record).
 
-### Prod: not before the school's answer
-
-**The coach asked the school two things on 2026-12-28, and the school's yes of 2026-12-29 to the plans for the tool answered neither:** whether it has rules about asking students to fill in
-surveys, and what it expects if a student writes something worrying. They are in question 6 of the policy's [open
-questions](../policies/caselist-data-use.md#open-questions). Nothing here runs in prod until the answer is there and in [What to
-record](#what-to-record). If the school says no, or sets a condition, stop and tell the PM.
-
-The apply is what turns the box on in prod, with any tub that holds this task. So from the promotion that carries `v1-e42-t32`, **every**
-prod plan from that `main` waits for the answer, whichever task it is made for: the plan's last line names `v1-e42-t32`. **Apply what prod
-is still waiting for before that promotion.** If something else needs a prod apply after it and there is still no answer, ask the PM first.
-
 ### Prod: reviews' plan, the apply, then the tub
 
-After the school's answer, the promotion that carries `v1-e42-t32` to `main`, and dev's check. `MAIN_WT` is a clean `main` worktree with
+After the promotion that carries `v1-e42-t32` to `main`, and after dev's check. `MAIN_WT` is a clean `main` worktree with
 prod's `owner.auto.tfvars`. Turn cutting off first ([step 1 of the order](#the-order-of-the-deploys)).
 
 **If prod's nine changes were never applied,** don't use the blocks here. Go to [their plan](#prod-the-plan-and-the-apply), whose ten lines
@@ -1999,9 +1988,6 @@ OK: the ten changes expected and no other. It holds v1-e42-t29, v1-e42-t30, v1-e
 **Read the last line.** From a `main` that does not hold `v1-e42-t31` or `v1-e42-t32` yet, it says `and not` with their names instead. The
 ten lines are the same, and [feature requests](#feature-requests-v1-e42-t31) or [reviews](#reviews-of-the-site-v1-e42-t32) then need an apply
 of their own later.
-
-**If it holds `v1-e42-t32`, the school's answer about surveys comes first.** Don't apply this plan in prod until that answer is in [What to
-record](#what-to-record): [why](#prod-not-before-the-schools-answer).
 
 **In the file, the PM checks that the function's policy gains no delete:** neither `DeleteACutJob` nor `DeleteACutsFiles` is in it,
 on either side of the change. If one is on the old side, prod's tub was given the permission after all: stop, because this
@@ -2572,9 +2558,9 @@ For `v1-e42-t30`, in each environment: the date, which plan it was, its `Plan:` 
 the tub runs, and the day counting started. In dev: the milliseconds of the connection, the first write and the second. No count.
 For `v1-e42-t31`, in each environment: the date, which tasks the plan's last line named, its `Plan:` line and who read it, the apply's last
 line, the commit the tub runs, and that dev's check passed. No request, no username and no key of a request.
-For `v1-e42-t32`, in each environment: the same as for `v1-e42-t31`, and no review, no username and no key of a review. **Before prod: the
-school's answer about surveys and about a worrying review,** in one line, with its date and the role, not the name, of who gave it. It is
-open on 2026-12-31.
+For `v1-e42-t32`, in each environment: the same as for `v1-e42-t31`, and no review, no username and no key of a review. The school's
+answer on reviews is in already: the coach reported on 2026-12-31 a talk with the school around the start of December 2026. The school is
+fine with surveying students, the coach notifies the school if a student writes something worrying, and the school set no other rule.
 
 **`v1-e42-t09`, dev, 2026-12-26,** from `57a7aa03`. The PM read the full plan before the apply.
 

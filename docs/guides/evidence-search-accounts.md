@@ -535,7 +535,7 @@ Each time you open the page or delete a review, that is recorded, without the re
 - **Delete** erases a review at once. You can't bring it back.
 - **A review goes by itself after one year,** and at once when you remove the debater's account.
 - **Read them yourself.** Nothing on the site looks for a worrying answer or tells you of a new one. If a debater writes something that
-  worries you, do what the school expects of you.
+  worries you, notify the school.
 
 ## When something goes wrong
 

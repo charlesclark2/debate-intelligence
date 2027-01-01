@@ -758,3 +758,47 @@ def test_the_commit_check_says_what_the_deployed_worker_selects_with(
 
     assert selects in said
     assert said.splitlines()[-1].startswith(ends)
+
+
+CITES = f"{CORE}/application/cite_choice.py"
+WORKER = "packages/debate_workers/src/debate_workers/container.py"
+
+
+@pytest.mark.parametrize(
+    ("version", "wired", "said_of_credentials"),
+    [
+        ('"9.1.0"', True, "It looks for an author's credentials with cite.choose 9.1.0"),
+        ("None", True, "It asks no model for an author's credentials"),
+        ('"9.1.0"', False, "It asks no model for an author's credentials"),
+        (None, True, "STOP: which cite.choose that commit asks could not be read"),
+    ],
+    ids=["promoted", "none-promoted", "a-worker-from-before", "unreadable"],
+)
+def test_the_commit_check_names_the_deployed_workers_version_of_cite_choose(
+    pasted: Pasted, version: str | None, wired: bool, said_of_credentials: str
+) -> None:
+    """`v1-e42-t10`. The PM is still sent the line about the selection, which stays last but one."""
+    source = (REPO_ROOT / CITES).read_text(encoding="utf-8")
+    name = "PROMOTED_CITE_CHOOSE_VERSION: Final[str | None]"
+    lines = [line for line in source.splitlines() if not line.startswith(name)]
+    assert len(lines) == len(source.splitlines()) - 1
+    worker = (REPO_ROOT / WORKER).read_text(encoding="utf-8")
+
+    said = commit_check(
+        pasted,
+        "dev",
+        {
+            **JOINS_PASSAGES,
+            SELECTION: pinned("1.1.0", "None"),
+            CITES: "\n".join([*lines, *([] if version is None else [f"{name} = {version}"]), ""]),
+            WORKER: worker if wired else worker.replace("chooser=", "no_chooser="),
+            "config/cut_worker.toml": 'routing_file = "config/routes.yaml"\n',
+            "config/routes.yaml": THE_CLASS_ROUTE,
+        },
+    ).splitlines()
+
+    if version is None:
+        assert said[-1].startswith(said_of_credentials)
+    else:
+        assert said[-3] == said_of_credentials
+        assert said[-2].startswith("It selects with card.select 1.1.0")

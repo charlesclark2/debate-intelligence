@@ -1868,6 +1868,12 @@ to read the record a new worker writes, and an old worker refuses a card type th
 job is made between the two. A tub older than `v1-e09-t52` can't read a card with a dated role, such as "(as of 2018)", from
 a worker that holds it.
 
+**The tub also goes before the worker for credentials that a model writes** (`v1-e42-t10`). The new worker puts them in a card,
+and only the new tub says on the card's page that an AI model wrote them. An older tub calls them unconfirmed and doesn't say
+who wrote them. Once a version of `cite.choose` is pinned, the new tub's form also says that an AI model looks for the
+credentials. An old worker doesn't, so cutting stays off until the worker is deployed too. Roll back in the other order: the
+worker first, then the tub, with cutting off.
+
 **Where a Terraform apply goes.** An apply that adds something goes before the tub. One that takes something away goes after it.
 Before the tub means after step 1 and before step 2, and a key, such as one for a route to another model, is stored there too.
 After it means between steps 2 and 3. [The 90 days](#the-coach-sees-students-cuts-v1-e42-t23) take a permission away, so in dev they go
@@ -1889,7 +1895,8 @@ too, so they go before the tub in both.
 
 The deploy script tags each image with the commit it was built from. This reads the digest the function runs,
 finds its tag, and looks in that commit for the code the first two added. Then it reads, from the same commit, the
-`card.select` versions the worker sends and the model its routing file sends them to.
+version of `cite.choose` the worker asks for an author's credentials (`v1-e42-t10`), the `card.select` versions it sends
+and the model its routing file sends them to.
 
 **Operator command** (expected runtime seconds; read-only)
 Where: any checkout of this repository
@@ -1910,6 +1917,11 @@ cut_worker_commit() (
   routing=$(git show "${built_from}:config/cut_worker.toml" 2> /dev/null | sed -nE 's/^routing_file = "([^"]+)"$/\1/p')
   model=$(git show "${built_from}:${routing}" 2> /dev/null | awk '/^[^ #]/ { part = $1; name = "" } /^  [^ #]/ { name = $1 } $1 == "model_id:" && part == "routes:" && name == "complex_reasoning:" { shared = $2 } $1 == "model_id:" && part == "prompt_routes:" && name == "card.select:" { own = $2 } END { print (own != "" ? own : shared) }')
   if [ -z "$select" ] || [ -z "$typed" ] || [ -z "$model" ]; then echo "STOP: what that commit selects with could not be read. Tell the PM"; exit 1; fi
+  worker=packages/debate_workers/src/debate_workers/container.py
+  cites=$(git show "${built_from}:packages/debate_core/src/debate_core/application/cite_choice.py" 2> /dev/null | sed -nE 's/^PROMOTED_CITE_CHOOSE_VERSION: Final\[str \| None\] = "?([^"]+)"?$/\1/p')
+  if ! git grep -q '[( ]chooser=cite_chooser(' "$built_from" -- "$worker" 2> /dev/null; then cites=None; fi
+  if [ -z "$cites" ]; then echo "STOP: which cite.choose that commit asks could not be read. Tell the PM"; exit 1; fi
+  if [ "$cites" = None ]; then echo "It asks no model for an author's credentials"; else echo "It looks for an author's credentials with cite.choose ${cites}"; fi
   if [ "$typed" = None ]; then for_a_type="has no version for a cut with a card type"; else for_a_type="with ${typed} for a cut with a card type"; fi
   echo "It selects with card.select ${select} on ${model}, and ${for_a_type}"
   case "${select} ${typed}" in
@@ -1921,8 +1933,13 @@ cut_worker_commit() (
 cut_worker_commit dev
 ```
 Success looks like `debate-dev-tub-cut runs an image built from <commit>`, `OK: that commit holds v1-e42-t03`,
-`OK: that commit holds v1-e09-t43`, the line that starts `It selects with`, and an `OK:` line. For prod, run
+`OK: that commit holds v1-e09-t43`, a line about the author's credentials, the line that starts `It selects with`, and an
+`OK:` line. For prod, run
 `cut_worker_commit prod` in the same terminal.
+
+**The line about credentials** reads `It asks no model for an author's credentials` until `config/promoted.yaml` pins a
+version of `cite.choose`, and for every worker from before that. Then it reads `It looks for an author's credentials with
+cite.choose 1.1.0`, or the version that is pinned.
 
 **Today the line reads** `It selects with card.select 1.1.0 on anthropic.claude-sonnet-4-6, and has no version for a cut
 with a card type`, and the last one starts `OK: the coach chose card.select 1.1.0`. A last line that starts

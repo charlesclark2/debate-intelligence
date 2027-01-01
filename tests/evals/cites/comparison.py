@@ -15,12 +15,16 @@ beside it. It passes only when:
 
 **The credentials rule** (:func:`credentials_verdict`, ac3 of v1-e09-t42) is the same with (a) read on the
 quals: the quals score rises with the paired interval's lower bound above 0.
+
+**The web's rule** (:func:`web_verdict`, the PM's ruling of 2026-12-30 on `v1-e42-t10`) decides whether a
+version of `cite.choose` is promoted. It is the credentials rule, and (e) the candidate's quals score is at
+least :data:`WEB_QUALS`.
 """
 
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Final
 
 from tests.evals.card_spans.paired_comparison import PairedResult, compare, pair_reports
@@ -29,14 +33,17 @@ from tests.evals.cites.metrics import FIELDS
 __all__ = [
     "CITE_SCORE",
     "MAX_FIELD_DROP",
+    "WEB_QUALS",
     "Ac2Verdict",
     "ac2_verdict",
     "compare_reports",
     "credentials_verdict",
+    "web_verdict",
 ]
 
 CITE_SCORE: Final = "cite_score"
 MAX_FIELD_DROP: Final = 0.02
+WEB_QUALS: Final = 0.65
 _TOLERANCE: Final = 1e-9
 """Room for floating point, so a fall of exactly the allowance is not counted as more."""
 INTEGRITY_COUNTS: Final = ("model_verified", "model_unnamed", "quals_unstated")
@@ -83,6 +90,16 @@ def ac2_verdict(baseline: Mapping[str, Any], candidate: Mapping[str, Any]) -> Ac
 def credentials_verdict(baseline: Mapping[str, Any], candidate: Mapping[str, Any]) -> Ac2Verdict:
     """The credentials rule on every card both reports hold; see the module docstring."""
     return _verdict(baseline, candidate, "quals", "the quals score")
+
+
+def web_verdict(baseline: Mapping[str, Any], candidate: Mapping[str, Any]) -> Ac2Verdict:
+    """The web's rule on every card both reports hold; see the module docstring."""
+    verdict = credentials_verdict(baseline, candidate)
+    reached = compare_reports(baseline, candidate)["quals"].candidate_mean
+    if reached >= WEB_QUALS - _TOLERANCE:
+        return verdict
+    failure = f"(e) the quals score is {reached:.3f}, and the web asks for at least {WEB_QUALS}"
+    return replace(verdict, failures=(*verdict.failures, failure))
 
 
 def _verdict(

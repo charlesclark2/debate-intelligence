@@ -13,9 +13,11 @@ function's role. It may send the card's prompts to Anthropic, when the routing f
 nothing else (:mod:`~debate_core.application.cut_jobs.allowed_calls`, `v1-e42-t14`). There is no replay
 default, because a worker exists to make real calls.
 Four search providers are built and no feeds. The provider keys come from Parameter Store, read once a job
-has been claimed. No draft prompt or cite chooser is wired. A card type is offered, and selects with the
+has been claimed. No draft prompt is wired. A card type is offered, and selects with the
 promoted typed `card.select`, only while `config/promoted.yaml` pins one (v1-e09-t34). A card
 with every word underlined is asked about again at the promoted `card.mark_again` (v1-e09-t68).
+Once a version of `cite.choose` is promoted, a card's cite takes the author's credentials from its answer
+and nothing else, and the step reads the article alone: no page it links to is asked for (v1-e42-t10).
 
 **The seams.** :class:`WorkerSeams` is what a test replaces: the AWS clients, the HTTP transports and the
 Bedrock factory. Everything between them runs as it does in the function.
@@ -45,6 +47,7 @@ from debate_core.application.budget import BudgetRun, RunSpend
 from debate_core.application.card_selection import CardSelector
 from debate_core.application.card_service import CardService
 from debate_core.application.citation_service import CitationService
+from debate_core.application.cite_choice import cite_chooser
 from debate_core.application.claim_reading import ClaimReader
 from debate_core.application.cut_jobs.allowed_calls import ROUTED_CARD_PROMPTS, CardPromptsOnly
 from debate_core.application.cut_jobs.record import CutJob
@@ -363,6 +366,9 @@ class CutWorker:
                         cite_pages=watch_pages(
                             FileCitePages(settings.storage.data_dir / CITE_PAGES_DIRECTORY, fetcher=fetcher)
                         ),
+                        chooser=cite_chooser(guard),
+                        credentials_only=True,
+                        linked_pages=False,
                     ),
                     verifier=EvidenceVerifier(articles=articles, snapshots=snapshots, clock=clock),
                     cards=SqliteCardRepository(database),

@@ -17,6 +17,7 @@ from tests.evals.cites.hand_reports import baseline, candidate
 from tests.evals.cites.invented_pages import (
     FETCHED_AT,
     LD_PAGE,
+    PF_PAGE,
     REPO_ROOT,
     InventedWorld,
     build_invented_world,
@@ -321,3 +322,60 @@ def test_options_that_need_another_are_refused(world: InventedWorld, extra: list
 
 def test_the_default_cassettes_are_outside_every_checkout() -> None:
     assert Path("~/.debate-intelligence/t20-cite-choose") == harness.DEFAULT_CASSETTES
+
+
+# ------------------------------------------------------------------------------------------------
+# A student's web cut: the credentials alone, from the article alone (v1-e42-t10)
+# ------------------------------------------------------------------------------------------------
+
+
+def test_a_web_run_takes_the_credentials_alone_and_counts_a_card_nobody_recorded(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The first article links its author's page and a request with that page's words was recorded. A web cut
+    asks without them, so nobody recorded its answer. The second run, with linked pages on, is that card's
+    alone, and it takes the credentials and not the author."""
+    hers = "https://courier.example/by/dana"
+    without_bio, _, _ = LD_PAGE.html.partition('<div class="author-bio">')
+    other_date = '<head><meta property="article:published_time" content="2025-03-01T09:00:00-05:00">'
+    html = without_bio.replace("<head>", other_date) + f'<a href="{hers}">Dana Whitfield</a></body></html>'
+    page = replace(LD_PAGE, html=html)
+    world = build_invented_world(tmp_path, (page, PF_PAGE), {"ld-901": "dev", "pf-901": "held-out"})
+    body = b"<html><p>Dana Whitfield is an agriculture reporter.</p></html>"
+    FileCitePages(tmp_path / "author-pages").keep(CitePage(hers, "text/html", FETCHED_AT, body, hers))
+    quals = {"author": 1, "quals": "agriculture reporter", "regions": [1]}
+    scripted = scripted_recording(monkeypatch, {"date_candidate": 2, "quals": [quals]}, {})
+    cassettes = tmp_path / "cassettes"
+    record = choose(world, cassettes, "--model-mode", "record", "--max-cost", "1")
+    assert harness.main(record) == 0
+    asked = len(scripted.calls)
+    assert report_of(world)["run"]["choose"]["chosen_fields"] == {"author_credentials": 1, "published_at": 1}
+    capsys.readouterr()
+
+    assert harness.main(choose(world, cassettes, "--web")) == 0
+
+    web = report_of(world)
+    assert web["run"]["choose"]["no_recorded_answer"] == 1
+    assert web["run"]["web"] == "the article alone"
+    assert web["run"]["pages_not_saved"] == 0
+    assert (web["summary"]["cards"], web["summary"]["quals_present"]) == (2, 0)
+    said = capsys.readouterr().out
+    assert "1 card(s) have no recorded answer" in said
+    assert "ld-901" not in said and "ld-901" not in json.dumps(web["run"])
+
+    detail = tmp_path / "web.json"
+    (world.detail / "cite.choose-1.0.0__all.json").rename(detail)
+    assert harness.main(choose(world, cassettes, "--web-with-linked-pages", str(detail))) == 0
+
+    linked = report_of(world)
+    assert (linked["summary"]["cards"], linked["summary"]["quals_present"]) == (1, 1)
+    assert linked["run"]["choose"]["no_recorded_answer"] == 0
+    assert linked["run"]["choose"]["chosen_fields"] == {"author_credentials": 1}
+    assert len(scripted.calls) == asked, "nothing is recorded by either run"
+
+
+@pytest.mark.parametrize("way", ["--web", "--web-with-linked-pages=web.json"])
+def test_a_web_run_records_nothing(world: InventedWorld, tmp_path: Path, way: str) -> None:
+    with pytest.raises(SystemExit) as refused:
+        harness.main(choose(world, tmp_path, way, "--model-mode", "fill", "--max-cost", "1"))
+    assert refused.value.code == 2

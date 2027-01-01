@@ -54,6 +54,14 @@ full text. The eval reads the copies the operator saved (`--author-pages`, by de
 `~/.debate-intelligence/author-pages/pages`, outside every checkout), and never fetches. An address a card
 wanted and nobody saved is counted in the report (`run.pages_not_saved`) and named in the detail only.
 
+**A student's web cut** (v1-e42-t10). `--web` cites as the cut worker does: only the credentials are taken
+from an answer, and no page the source links to is read. It replays only. A card whose request nobody
+recorded keeps its harvested cite, is counted (`run.choose.no_recorded_answer`) and is named in the detail
+alone. `--web-with-linked-pages DETAIL` cites those cards alone, from a `--web` run's detail, with linked
+pages on, as the answers were recorded. Without `--choose`, `--web` is the same code with no model step, to
+compare with. `--rule web` applies the PM's rule for promoting a version: the credentials rule, and a quals
+score of at least 0.65.
+
 **The gold.** `--gold-file` scores either set against another gold file than its own, so that the gain from
 a change to the gold is told from the gain from the code. A report says which it was scored on
 (`run.gold_sha256`), and `--compare` refuses two reports that name different ones.
@@ -69,7 +77,8 @@ headline, the mean of the five field means, because a card with no quals in its 
 shown verified or does not name its prompt, or the page its quals name does not state them. 2: stopped
 before scoring, with no report written: a folder inside a checkout, a missing snapshot or a changed digest,
 a gold or split that does not cover the corpus, a `--choose` version no prompt file registers, a replay with
-no cassettes, or a choice that fell open for a reason other than a refused answer; or a command line
+no cassettes, or a choice that fell open for a reason other than a refused answer (or, in a web run, an
+answer nobody recorded); or a command line
 argparse refuses (a recording with no `--max-cost`, a model option with no `--choose`).
 """
 
@@ -107,7 +116,12 @@ from tests.evals.card_spans.split import (  # noqa: E402
     read_split,
 )
 from tests.evals.card_spans.split import check_covers as check_split_covers  # noqa: E402
-from tests.evals.cites.comparison import ac2_verdict, compare_reports, credentials_verdict  # noqa: E402
+from tests.evals.cites.comparison import (  # noqa: E402
+    ac2_verdict,
+    compare_reports,
+    credentials_verdict,
+    web_verdict,
+)
 from tests.evals.cites.fill_router import FillRouter  # noqa: E402
 from tests.evals.cites.gold import (  # noqa: E402
     CITE_GOLDEN_VERSION,
@@ -154,6 +168,9 @@ DEFAULT_CASSETTES: Final = Path("~/.debate-intelligence/t20-cite-choose")
 DEFAULT_AUTHOR_PAGES: Final = Path("~/.debate-intelligence/author-pages/pages")
 """The author pages and full texts the operator saved: pages of people, so outside every checkout."""
 CREDENTIALS_RULE: Final = "credentials"
+WEB_RULE: Final = "web"
+NOT_RECORDED: Final = "MISSING_FIXTURE_ERROR"
+"""The other one a web run scores, as its harvested cite: nobody recorded the answer."""
 REFUSED_ANSWER: Final = "INVALID_MODEL_OUTPUT"
 """The one fall-open a run scores: the model answered, and its answer was refused after a repair."""
 GOLDEN_SET: Final = "golden"
@@ -184,11 +201,24 @@ def _arguments(argv: Sequence[str] | None) -> argparse.Namespace:
     parser.add_argument("--reports", type=Path)
     parser.add_argument("--detail", type=Path)
     parser.add_argument("--compare", nargs=2, type=Path, metavar=("BASELINE", "CANDIDATE"))
-    parser.add_argument("--rule", choices=("cite", CREDENTIALS_RULE), default="cite", help="for --compare")
+    parser.add_argument(
+        "--rule", choices=("cite", CREDENTIALS_RULE, WEB_RULE), default="cite", help="for --compare"
+    )
     parser.add_argument("--choose", metavar="VERSION", help="give the service cite.choose at this version")
     parser.add_argument("--model-mode", choices=(ModelMode.REPLAY.value, ModelMode.RECORD.value, FILL))
     parser.add_argument("--cassettes", type=Path)
     parser.add_argument("--max-cost", type=float, help="a recording's cap on its whole spend, in USD")
+    parser.add_argument(
+        "--web",
+        action="store_true",
+        help="cite as a student's web cut does: credentials alone, no linked page",
+    )
+    parser.add_argument(
+        "--web-with-linked-pages",
+        type=Path,
+        metavar="DETAIL",
+        help="credentials alone and linked pages on, for the cards with no recorded answer in a --web run",
+    )
     arguments = parser.parse_args(argv)
     if arguments.compare is None and not arguments.arm:
         parser.error("--arm is required unless --compare is given")
@@ -197,8 +227,17 @@ def _arguments(argv: Sequence[str] | None) -> argparse.Namespace:
         parser.error("--model-mode, --cassettes and --max-cost go with --choose")
     if arguments.model_mode in (ModelMode.RECORD.value, FILL) and arguments.max_cost is None:
         parser.error("a recording needs --max-cost, the cap on its whole spend")
+    if arguments.web and arguments.web_with_linked_pages is not None:
+        parser.error("--web reads no linked page: give one of the two")
+    arguments.of_the_web = arguments.web or arguments.web_with_linked_pages is not None
+    if arguments.of_the_web and arguments.model_mode not in (None, ModelMode.REPLAY.value):
+        parser.error("a web run replays recorded answers and records none")
+    if arguments.web_with_linked_pages is not None and arguments.choose is None:
+        parser.error("--web-with-linked-pages goes with --choose")
     arguments.model_mode = arguments.model_mode or ModelMode.REPLAY.value
     second = arguments.set == SECOND_SET
+    if second and arguments.of_the_web:
+        parser.error(f"a web run is of the {GOLDEN_SET} cards")
     if second and arguments.split is not None:
         parser.error(f"the {SECOND_SET} set has no splits")
     arguments.split = SECOND_SET if second else arguments.split or DEFAULT_SPLIT
@@ -333,8 +372,18 @@ def _cite(arguments: argparse.Namespace, chooser: CiteChooser | None, pages: Sav
     groups = group_cases(cases)
     check_cards(gold, [group.case_ids for group in groups])
     chosen = [group for group in groups if in_split(splits[group.first.case_id], arguments.split)]
+    if arguments.web_with_linked_pages is not None:
+        only = _without_an_answer(arguments.web_with_linked_pages)
+        chosen = [group for group in chosen if group.first.case_id in only]
     doi_metadata = CachedDoiMetadata(FileDoiCache(arguments.crossref_cache.expanduser()))
-    make_service = citation_service(doi_metadata, PageMetadata(), chooser, pages)
+    make_service = citation_service(
+        doi_metadata,
+        PageMetadata(),
+        chooser,
+        pages,
+        credentials_only=arguments.of_the_web,
+        linked_pages=not arguments.web,
+    )
     return asyncio.run(
         cite_groups(
             chosen,
@@ -345,6 +394,17 @@ def _cite(arguments: argparse.Namespace, chooser: CiteChooser | None, pages: Sav
             cite_pages=pages,
         )
     )
+
+
+def _without_an_answer(detail: Path) -> frozenset[str]:
+    """The cards a `--web` run's `detail` says nobody recorded an answer for, by their first case."""
+    try:
+        cards = json.loads(detail.expanduser().read_text(encoding="utf-8"))["no_recorded_answer"]
+    except (OSError, ValueError, KeyError) as error:
+        raise SetupError(f"{detail} is not the detail of a --web run: {type(error).__name__}") from error
+    if not cards:
+        raise SetupError(f"every card of {detail} has a recorded answer")
+    return frozenset(cards)
 
 
 def _gold_file(arguments: argparse.Namespace, second: SecondSet | None) -> Path:
@@ -376,11 +436,16 @@ def _run(arguments: argparse.Namespace) -> int:
     except (SetupError, SplitError, CiteGoldError) as error:
         print(f"run_cite_eval: {error}", file=sys.stderr)
         return SETUP_FAILED
+    if arguments.of_the_web:
+        facts["web"] = "the article alone" if arguments.web else "with linked pages"
+    not_recorded = [run.group.first.case_id for run in runs if run.resolution.choice_code == NOT_RECORDED]
     if chooser is not None:
         facts["choose"] |= _choice_facts(runs)
-        stopped = {
-            code: count for code, count in facts["choose"]["fell_open"].items() if code != REFUSED_ANSWER
-        }
+        scored = {REFUSED_ANSWER}
+        if arguments.of_the_web:
+            scored.add(NOT_RECORDED)
+            facts["choose"]["no_recorded_answer"] = len(not_recorded)
+        stopped = {code: count for code, count in facts["choose"]["fell_open"].items() if code not in scored}
         if stopped:
             reasons = ", ".join(f"{code} on {count} card(s)" for code, count in stopped.items())
             print(
@@ -399,6 +464,7 @@ def _run(arguments: argparse.Namespace) -> int:
         {
             "run": report["run"],
             "pages_not_saved": pages.wanted,
+            **({"no_recorded_answer": not_recorded} if arguments.of_the_web else {}),
             "cards": [detail_row(run) for run in runs],
         },
     )
@@ -411,6 +477,8 @@ def _run(arguments: argparse.Namespace) -> int:
             f"PROVISIONAL: the coach has not confirmed {second.unconfirmed} of the {len(second.gold)} gold "
             "cites, so this is not a final score"
         )
+    if arguments.of_the_web and chooser is not None:
+        print(f"{len(not_recorded)} card(s) have no recorded answer, and are scored as the harvested cite")
     print(f"report: {report_path}; detail (local only): {detail}")
     return INTEGRITY_FAILED if any(report["summary"]["integrity"].values()) else 0
 
@@ -427,7 +495,7 @@ def _compare(arguments: argparse.Namespace) -> int:
         if None not in golds and golds[0] != golds[1]:
             raise ComparisonError(f"the reports are scored on different golds, {golds[0]} and {golds[1]}")
         compared = compare_reports(baseline, candidate)
-        rule = credentials_verdict if arguments.rule == CREDENTIALS_RULE else ac2_verdict
+        rule = {CREDENTIALS_RULE: credentials_verdict, WEB_RULE: web_verdict}.get(arguments.rule, ac2_verdict)
         verdict = rule(baseline, candidate)
     except (OSError, ValueError, KeyError, ComparisonError) as error:
         print(f"run_cite_eval: {error}", file=sys.stderr)
@@ -443,7 +511,7 @@ def _compare(arguments: argparse.Namespace) -> int:
             f"{result.difference:+.3f} [{result.low:+.3f}, {result.high:+.3f}] on {result.cards} cards"
         )
     print(f"  quals present on {verdict.quals_present[0]} -> {verdict.quals_present[1]} cards")
-    rule_name = "the credentials rule" if arguments.rule == CREDENTIALS_RULE else "ac2's rule"
+    rule_name = "ac2's rule" if arguments.rule == "cite" else f"the {arguments.rule} rule"
     if verdict.passed:
         print(f"{rule_name} passes")
         return 0

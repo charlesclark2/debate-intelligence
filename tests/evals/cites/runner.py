@@ -114,11 +114,15 @@ def citation_service(
     page_metadata: PageMetadataReader | None = None,
     chooser: CiteChooser | None = None,
     cite_pages: CitePages | None = None,
+    *,
+    credentials_only: bool = False,
+    linked_pages: bool = True,
 ) -> ServiceFactory:
     """The citation service as the container builds it: `doi_metadata` for Crossref, `page_metadata`
     for what a page's bytes state beyond its markup (htmldate, a PDF's metadata), and `chooser` for
     `cite.choose`, as dev's `models.cite_choose_version` wires it. `cite_pages` holds the saved pages that
-    state a source's cite (an arXiv paper's abstract page); the eval gives them no fetcher."""
+    state a source's cite (an arXiv paper's abstract page); the eval gives them no fetcher.
+    `credentials_only` and `linked_pages` are what the cut worker sets for a student's card (`v1-e42-t10`)."""
 
     def make(articles: ArticleRepository, snapshot_service: SnapshotService) -> CitationService:
         return CitationService(
@@ -129,6 +133,8 @@ def citation_service(
             page_metadata=page_metadata,
             chooser=chooser,
             cite_pages=cite_pages,
+            credentials_only=credentials_only,
+            linked_pages=linked_pages,
         )
 
     return make

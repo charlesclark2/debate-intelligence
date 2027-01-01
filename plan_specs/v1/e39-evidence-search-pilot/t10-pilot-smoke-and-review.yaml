@@ -103,6 +103,10 @@ spec:
     waits for that round to be within 8 s with the cold start.** A round over 8 s goes to the
     PM. The 3 lines first counted as refusals on 2026-12-28 are the web adapter's notice that a
     start took over 2 seconds, so nothing waits for them.
+    (PM amendment, 2027-01-01.) **Prod's round is within 8 s, so the first student account no
+    longer waits for it.** It took 7.27 s with the cold start, on the format 5 index, with no
+    refusal line. v1-e39-t35 is closed on it. The index grows, and v1-e39-t44 keeps the wait
+    under 8 s; no account waits for that task.
   priority: 1
   constraints:
     # PM amendment 2026-10-21: validate-dev's wiring and its test.
@@ -126,11 +130,7 @@ spec:
     - kind: TaskRef
       name: v1-e09-t29-v1-promoted-from-dev-to-main
       relation: dependsOn
-    # PM amendment 2026-12-25: t33 closed on the PM's ruling with the wait at 10.07 s, so the pilot waits for
-    # v1-e39-t35, which carries the fix.
-    - kind: TaskRef
-      name: v1-e39-t35-the-first-searchs-wait-stays-under-8-seconds-as-the-index-grows
-      relation: dependsOn
+    # PM amendment 2027-01-01: v1-e39-t35 is closed and is no longer listed here (prod's round, 7.27 s).
     # PM amendment 2026-12-23: the cookie keys are replaced before the coach makes the beta's prod accounts.
     - kind: TaskRef
       name: v1-e39-t38-the-tubs-cookie-keys-stay-out-of-terraform-state

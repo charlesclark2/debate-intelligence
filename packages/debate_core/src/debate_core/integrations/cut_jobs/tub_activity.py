@@ -1,7 +1,7 @@
 """The table of what the site is used for, `debate-<env>-tub-activity` (`v1-e42-t30`).
 
-A table of its own, which the cut worker has no permission on. `v1-e42-t31` keeps requests and reviews in it
-too, under partitions of their own.
+A table of its own, which the cut worker has no permission on. Debaters' feature requests (`v1-e42-t31`) and
+their reviews of the site (`v1-e42-t32`) are in it too, under partitions of their own.
 
 | `pk` | `sk` | What it is | Kept |
 |---|---|---|---|
@@ -179,6 +179,12 @@ class DynamoDbUsageCounts:
                 found.append(DayOfUse(account, date.fromisoformat(day), _counts_of(item)))
         return tuple(found)
 
+    def days_used(self, account: str, *, since: date) -> int:
+        """A day is found by its date before its account, so this reads everyone's, and is answered with their
+        keys alone: under 100 KB for 15 debaters and 90 days."""
+        found = self._all(_DAYS, since=f"DAY#{since.isoformat()}", ProjectionExpression="sk, account_removed")
+        return sum(item["sk"]["S"].split("#", 2)[2] == account for item in found)
+
     def months(self) -> tuple[MonthOfUse, ...]:
         found: list[MonthOfUse] = []
         with self._readable():
@@ -223,13 +229,13 @@ class DynamoDbUsageCounts:
             "ConsistentRead": True,
         }
 
-    def _all(self, partition: str, *, since: str = "0") -> list[_Item]:
+    def _all(self, partition: str, *, since: str = "0", **settings: str) -> list[_Item]:
         """Every item of one kind but a removed account's mark, however many answers it takes."""
         found: list[_Item] = []
         more: dict[str, Any] = {}
         while True:
             with self._asking("Query") as client:
-                answer = client.query(**self._one_kind(partition, since=since), **more)
+                answer = client.query(**self._one_kind(partition, since=since), **settings, **more)
             found.extend(item for item in answer["Items"] if "account_removed" not in item)
             if not answer.get("LastEvaluatedKey"):
                 return found

@@ -3815,7 +3815,8 @@ class ServiceContainer:
 
     def tub_account_removal(self, environment: str, user_pool_id: str, profile: str | None) -> AccountRemoval:
         """`tub users remove`: the account, its cuts in the job table and the bucket (`v1-e42-t09`), the
-        counts of how it used the site (`v1-e42-t30`) and its feature requests (`v1-e42-t31`).
+        counts of how it used the site (`v1-e42-t30`), its feature requests (`v1-e42-t31`) and its reviews of
+        the site (`v1-e42-t32`).
 
         Apart from the other account commands, so that `disable` needs nothing of web cutting: it works
         in an environment whose apply has not given `TubAccounts` the job table yet. Of those, `list` and
@@ -3830,6 +3831,7 @@ class ServiceContainer:
                 build_result_bucket_client,
             )
             from debate_core.integrations.cut_jobs.feature_requests import DynamoDbFeatureRequests
+            from debate_core.integrations.cut_jobs.reviews import DynamoDbReviews
             from debate_core.integrations.cut_jobs.tub_activity import (
                 DynamoDbUsageCounts,
                 build_activity_eraser_client,
@@ -3851,6 +3853,11 @@ class ServiceContainer:
                     profile=accounts_profile,
                 ),
                 requests=DynamoDbFeatureRequests(
+                    lambda: build_dynamodb_client(region=PILOT_REGION, profile=accounts_profile),
+                    table=activity_table,
+                    profile=accounts_profile,
+                ),
+                reviews=DynamoDbReviews(
                     lambda: build_dynamodb_client(region=PILOT_REGION, profile=accounts_profile),
                     table=activity_table,
                     profile=accounts_profile,

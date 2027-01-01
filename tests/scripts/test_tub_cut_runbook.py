@@ -11,11 +11,18 @@ import json
 import re
 import shutil
 import subprocess
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from textwrap import dedent
 from typing import Any
 
+import boto3
 import pytest
+from moto import mock_aws
 from tests.scripts.stub_calls import clear_calls, read_calls, write_stub
+
+from debate_core.application.budget import budget_day
+from debate_core.integrations.cut_jobs.tub_activity import DynamoDbUsageCounts
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 RUNBOOK = REPO_ROOT / "docs" / "runbooks" / "cut-worker.md"
@@ -406,7 +413,7 @@ def test_the_ninety_days_blocks_stop_on_a_wednesday(keeping: Pasted, step: str) 
 
 
 # The table of how the site is used (`v1-e42-t30`, ac7), and what shares its plan: prod's read of dev
-# (`v1-e42-t29`) and debaters' feature requests (`v1-e42-t31`) ------------------------------------------
+# (`v1-e42-t29`), debaters' feature requests (`v1-e42-t31`) and their reviews (`v1-e42-t32`) -------------
 
 THE_ACTIVITY_TABLE = Path("infrastructure/modules/evidence_search/activity_table.tf")
 THE_TABLE = "module.evidence_search.aws_dynamodb_table.activity"
@@ -433,6 +440,19 @@ FEATURE_REQUESTS: Given = {
         "RefuseARemovedAccountsFeatureRequests",
     ],
     THE_FUNCTION: ["TUB_FEATURE_REQUESTS"],
+}
+REVIEWS: Given = {
+    THE_FUNCTIONS_ROLE: [
+        "KeepListAndDeleteReviews",
+        "KeepWhatFindsAnAccountsReviews",
+        "AskADebaterForAReviewOnlyOnceInThirtyDays",
+    ],
+    THE_COACHS_POLICY: [
+        "FindARemovedAccountsReviews",
+        "EraseARemovedAccountsReviews",
+        "RefuseARemovedAccountsReviews",
+    ],
+    THE_FUNCTION: ["TUB_REVIEWS"],
 }
 
 
@@ -504,8 +524,20 @@ def run_site_use(pasted: Pasted, step: str, environment: str, **settings: str) -
             True,
             "five changes expected and no other. This plan is for v1-e42-t30 and v1-e42-t31 together.",
         ),
+        ([REVIEWS], False, "four changes expected and no other. This plan is for v1-e42-t32 alone."),
+        (
+            [FEATURE_REQUESTS, REVIEWS],
+            False,
+            "four changes expected and no other. This plan is for v1-e42-t31 and v1-e42-t32 together.",
+        ),
+        (
+            [COUNTS_OF_USE, FEATURE_REQUESTS, REVIEWS],
+            True,
+            "five changes expected and no other. "
+            "This plan is for v1-e42-t30, v1-e42-t31 and v1-e42-t32 together.",
+        ),
     ],
-    ids=["the-counts", "feature-requests", "both"],
+    ids=["the-counts", "feature-requests", "both", "reviews", "requests-and-reviews", "all-three"],
 )
 def test_the_plan_is_named_for_every_task_it_holds_and_applied_once(
     main_checkout: Pasted, environment: str, tasks: list[Given], table: bool, says: str
@@ -524,11 +556,21 @@ def test_the_plan_is_named_for_every_task_it_holds_and_applied_once(
     assert "STOP: there is no saved plan" in run_site_use(main_checkout, "apply", environment)[0]
 
 
-def test_only_prods_plan_may_hold_the_read_of_dev(main_checkout: Pasted) -> None:
-    will_be(main_checkout, a_plan(READ_OF_DEV, COUNTS_OF_USE, FEATURE_REQUESTS, table=True))
+@pytest.mark.parametrize(
+    ("later", "says"),
+    [
+        ([FEATURE_REQUESTS], "v1-e42-t29, v1-e42-t30 and v1-e42-t31 together."),
+        ([FEATURE_REQUESTS, REVIEWS], "v1-e42-t29, v1-e42-t30, v1-e42-t31 and v1-e42-t32 together."),
+    ],
+    ids=["feature-requests", "reviews-too"],
+)
+def test_only_prods_plan_may_hold_the_read_of_dev(
+    main_checkout: Pasted, later: list[Given], says: str
+) -> None:
+    will_be(main_checkout, a_plan(READ_OF_DEV, COUNTS_OF_USE, *later, table=True))
 
     said, saved = run_site_use(main_checkout, "plan", "prod")
-    assert ("This plan is for v1-e42-t29, v1-e42-t30 and v1-e42-t31 together." in said, saved) == (True, True)
+    assert (f"This plan is for {says}" in said, saved) == (True, True), said
 
     said, saved = run_site_use(main_checkout, "plan", "dev")
     assert ("STOP: this is not the plan expected" in said, saved) == (True, False)
@@ -538,7 +580,7 @@ def test_every_name_the_plans_are_told_apart_by_is_in_the_infrastructure() -> No
     module = REPO_ROOT / "infrastructure" / "modules" / "evidence_search"
     code = "".join(path.read_text(encoding="utf-8") for path in module.glob("*.tf"))
 
-    for task in (READ_OF_DEV, COUNTS_OF_USE, FEATURE_REQUESTS):
+    for task in (READ_OF_DEV, COUNTS_OF_USE, FEATURE_REQUESTS, REVIEWS):
         for name in (name for names in task.values() for name in names):
             assert re.search(rf"\b{name}\b", code), name
             assert f'"{name}"' in function("site_use_plan")
@@ -546,6 +588,7 @@ def test_every_name_the_plans_are_told_apart_by_is_in_the_infrastructure() -> No
 
 
 HALF: Given = {THE_FUNCTIONS_ROLE: FEATURE_REQUESTS[THE_FUNCTIONS_ROLE]}
+HALF_OF_REVIEWS: Given = {name: REVIEWS[name] for name in (THE_FUNCTIONS_ROLE, THE_FUNCTION)}
 A_SCAN: Given = {THE_FUNCTIONS_ROLE: ["ScanTheTable"]}
 THE_WORKERS_ROLE = {
     "address": "module.tub_cut.aws_iam_role_policy.worker",
@@ -567,6 +610,10 @@ THE_WORKERS_ROLE = {
         a_plan(COUNTS_OF_USE, HALF, table=True),
         a_plan(FEATURE_REQUESTS, A_SCAN, table=False),
         a_plan(FEATURE_REQUESTS, table=False, was_there="*"),
+        a_plan(FEATURE_REQUESTS, HALF_OF_REVIEWS, table=False),
+        a_plan(REVIEWS, A_SCAN, table=False),
+        a_plan(REVIEWS, table=False, was_there="*"),
+        a_plan(REVIEWS, table=True),
         a_plan(table=False),
         {"resource_changes": []},
     ],
@@ -577,6 +624,10 @@ THE_WORKERS_ROLE = {
         "half-of-feature-requests",
         "a-permission-of-neither",
         "a-statement-that-was-there-changed",
+        "half-of-reviews",
+        "reviews-and-a-permission-of-no-task",
+        "reviews-and-a-statement-that-was-there-changed",
+        "reviews-with-a-new-table",
         "nothing-given",
         "nothing",
     ],
@@ -607,6 +658,50 @@ def test_a_checkout_without_the_table_of_use_is_refused_before_a_plan(main_check
 
     assert "STOP: this checkout does not hold v1-e42-t30" in run_site_use(main_checkout, "plan", "dev")[0]
     assert main_checkout.calls == []
+
+
+def test_the_dev_checks_two_earlier_days_are_days_of_use_of_the_made_up_debater_alone(
+    pasted: Pasted,
+) -> None:
+    """`v1-e42-t32`: a debater is asked after three different days, and the check takes ten minutes. What the
+    block writes has to be what the tub counts."""
+    write_stub(pasted.stubs, "aws", 'case "$*" in *" query "*) echo "$FOUND" ;; esac\n')
+    name = "two_earlier_days_in_dev"
+    [inside_a_step] = re.findall(
+        rf"^   {name}\(\) \(\n.*?^   \)\n", RUNBOOK.read_text(encoding="utf-8"), re.MULTILINE | re.DOTALL
+    )
+    give = f"{dedent(inside_a_step)}{name}"
+
+    said = pasted.run(f"{give} debater.trial", FOUND="a-made-up-account")
+
+    _, *puts = pasted.calls
+    items = [json.loads(call[call.index("--item") + 1]) for call in puts]
+    assert "OK: debater.trial has two earlier days of use" in said
+    with mock_aws():
+        client = boto3.client("dynamodb", region_name="us-east-1")
+        client.create_table(
+            TableName="activity",
+            BillingMode="PAY_PER_REQUEST",
+            KeySchema=[
+                {"AttributeName": "pk", "KeyType": "HASH"},
+                {"AttributeName": "sk", "KeyType": "RANGE"},
+            ],
+            AttributeDefinitions=[{"AttributeName": name, "AttributeType": "S"} for name in ("pk", "sk")],
+        )
+        for item in items:
+            client.put_item(TableName="activity", Item=item)
+        today = budget_day(datetime.now(UTC))
+        counts = DynamoDbUsageCounts(lambda: client, table="activity")
+        assert counts.days_used("a-made-up-account", since=today - timedelta(days=3)) == 2
+        assert {one.day for one in counts.days(since=today - timedelta(days=3))} == {
+            today - timedelta(days=1),
+            today - timedelta(days=2),
+        }
+    assert all("expires_at" in item for item in items)
+
+    for who, found in (("a.student", "x"), ("debater.trial", ""), ("debater.trial", "one two")):
+        assert "STOP:" in pasted.run(f"{give} {who}", FOUND=found)
+        assert not any("put-item" in call for call in pasted.calls)
 
 
 @pytest.mark.parametrize(

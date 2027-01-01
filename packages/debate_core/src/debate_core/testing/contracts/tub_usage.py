@@ -9,7 +9,7 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Protocol
 
 from debate_core.application.budget import CalendarMonth
-from debate_core.application.ports.tub_usage import UsageCounter, UsageEraser, UsageReader
+from debate_core.application.ports.tub_usage import DaysOfUse, UsageCounter, UsageEraser, UsageReader
 from debate_core.application.tub.usage import DayOfUse, DebaterSeen, MonthOfUse, UsageCount
 
 __all__ = ["DAY", "DEBATER", "OTHER_DEBATER", "UsageCounts", "UsageCountsContract"]
@@ -19,7 +19,7 @@ DAY = date(2026, 12, 29)
 """A Tuesday, two days before the month ends."""
 
 
-class UsageCounts(UsageCounter, UsageReader, UsageEraser, Protocol):
+class UsageCounts(UsageCounter, UsageReader, DaysOfUse, UsageEraser, Protocol):
     """A store that counts, reads and erases."""
 
 
@@ -50,6 +50,18 @@ class UsageCountsContract:
 
         assert counts.count_day(DEBATER, DAY, UsageCount.COPIED, 1)
         assert [dict(one.counts) for one in counts.days(since=DAY)] == [{cart: 2, UsageCount.COPIED: 1}]
+
+    def test_a_debaters_days_of_use_are_each_one_day_and_nobody_elses(self, counts: UsageCounts) -> None:
+        """`v1-e42-t32` asks a debater to review the site by them."""
+        for back in (0, 1, 89, 90):
+            counts.count_day(DEBATER, DAY - timedelta(days=back), UsageCount.SEARCHES, 2)
+            counts.count_day(DEBATER, DAY - timedelta(days=back), UsageCount.COPIED, 1)
+        counts.count_day(OTHER_DEBATER, DAY - timedelta(days=5), UsageCount.SEARCHES, 1)
+        since = DAY - timedelta(days=89)
+
+        assert [counts.days_used(who, since=since) for who in (DEBATER, OTHER_DEBATER, "nobody")] == [3, 1, 0]
+        counts.mark_removed(DEBATER, [DAY], until=datetime(2026, 12, 31, tzinfo=UTC))
+        assert counts.days_used(DEBATER, since=since) == 2
 
     def test_a_removed_account_is_read_nowhere_and_nothing_counts_it_again(self, counts: UsageCounts) -> None:
         tomorrow = DAY + timedelta(days=1)

@@ -18,7 +18,9 @@ students is <code>docs/guides/evidence-search-accounts.md</code>.</p>
 <p>Sign-ins and searches, and cards opened, added to the cart, copied and downloaded.</p>
 </section>
 {% endif %}{% if requests_open %}<section aria-labelledby="requests">
-<h2 id="requests"><a href="/coach/requests">Requests</a></h2>
+{% if reviews_open %}<h2 id="requests"><a href="/coach/requests">Requests and reviews</a></h2>
+<p>What debaters asked for, and what they think of the site.</p>
+{% else %}<h2 id="requests"><a href="/coach/requests">Requests</a></h2>
 <p>What debaters asked for.</p>
-</section>
+{% endif %}</section>
 {% endif %}{% endblock %}

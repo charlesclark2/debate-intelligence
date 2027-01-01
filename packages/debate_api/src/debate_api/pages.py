@@ -138,6 +138,7 @@ _PLACES: Final = {
     "cut_job.html": "cut",
     "account.html": "account",
     "feature_request.html": "feature-request",
+    "review_sent.html": "search",
     "coach.html": "coach",
     "coach_cut.html": "coach",
     "coach_cuts.html": "coach",

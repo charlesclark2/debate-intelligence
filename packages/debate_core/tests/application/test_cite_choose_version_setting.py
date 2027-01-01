@@ -69,7 +69,7 @@ def test_prod_refuses_a_cite_choose_version_and_names_it_both_ways(
     message = str(refused.value)
     assert "models.cite_choose_version" in message
     assert "DEBATE_MODELS__CITE_CHOOSE_VERSION" in message
-    assert "harvested" in message
+    assert "prod asks the cite.choose version config/promoted.yaml pins" in message
     assert refused.value.field == "models.cite_choose_version"
 
 

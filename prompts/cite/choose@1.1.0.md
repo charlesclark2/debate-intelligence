@@ -1,7 +1,7 @@
 ---
 prompt_id: cite.choose
 version: 1.1.0
-status: draft
+status: released
 task_class: high_volume
 output_schema: debate_core.application.cite_choice.CiteChoice
 owner: v1-e09-v1-quality-pilot

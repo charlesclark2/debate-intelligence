@@ -17,14 +17,17 @@ A missing credential is better than another person's, so a text is given to nobo
 
 * a mark counts only when it stands beside names alone, and one note opens with it. A mark in the title or in
   the text may be a footnote's or a reference's, and a note that opens with two marks may be either's;
-* the lines under a name end at the next name. Under several names, only one institution is everybody's;
+* the lines under a name end at the next name. Under several names, only one institution is everybody's, and
+  a line that names two gives nobody either (:func:`_is_one_place`);
 * where the posts stand above the names, or a mark's note opens with somebody else's name, nobody gets them.
 
 ## What counts
 
 Only a text that **opens** as a post, an institution or a degree, and is no sentence (:func:`_credential`). So
 a reference, an ordinary footnote, news about the author, thanks, a label of the page, a publisher and a post
-with its last year are none. An e-mail address is never read, nor is anything after it on its line.
+with its last year are none. Nor is whom the paper is for, or where it was given: there a "for" or an "at"
+stands before the institution or the post ("Prepared for the Harbor Institute"), and not after it. An e-mail
+address is never read, nor is anything after it on its line.
 
 What is found here is never put into the article's text; :mod:`~debate_core.application.author_sources` shows
 it to the model as what the source says about that author.
@@ -147,8 +150,8 @@ _A_VERB: Final = re.compile(
 )
 """What makes a text a sentence, or somebody's thanks."""
 _ITS_OPENING: Final = re.compile(
-    r"^(?:(?:the\s+|this\s+)?authors?|he|she|they)\s+(?:is|are)\s+(?:currently\s+|now\s+)?(?:an?\s+|the\s+)?"
-    r"|^(?:is|are)\s+(?:currently\s+|now\s+)?(?:an?\s+|the\s+)?",
+    r"^(?:(?:the\s+|this\s+)?authors?|he|she|they)\s+(?:is|are)\s+(?:currently\s+|now\s+)?(?:an?\s+|the\s+|at\s+)?"
+    r"|^(?:is|are)\s+(?:currently\s+|now\s+)?(?:an?\s+|the\s+|at\s+)?",
     re.IGNORECASE,
 )
 _NO_CREDENTIAL: Final = re.compile(
@@ -159,18 +162,35 @@ _NO_CREDENTIAL: Final = re.compile(
 """A quotation, and the words of a citation."""
 _IT_ENDED: Final = re.compile(r"\buntil\b|\b(?:19|20)\d\d\s?[-–—]\s?(?:19|20)?\d\d\b", re.IGNORECASE)
 _A_PUBLICATION: Final = re.compile(
-    r"\b(?:press|journal|review|proceedings|papers?|reports?|series|quarterly|bulletin|repository)\b",
+    r"\b(?:press|journal|review|proceedings|papers?|reports?|series|quarterly|bulletin|repository|briefs?|"
+    r"thes[ei]s|dissertations?|memorandum|lectures?|remarks|statement|testimony)\b",
     re.IGNORECASE,
 )
+_OF_AN_INSTITUTION: Final = re.compile(r"\b(?:commons|scholarship|grants?)\b", re.IGNORECASE)
+"""What an institution gives or keeps, after its name: "Harbor Foundation Grant", not "Grant Foundation"."""
+_LEADS_TO_ANOTHER: Final = re.compile(r"\b(?:for|at|before|behalf|on|in|of(?=\s+the\b))\b", re.IGNORECASE)
+"""What stands before the institution or the office that a paper was written for or given at. An "of" alone
+may be in the institution's own name: "The Future of Tides Institute"."""
+_BEFORE_A_POST: Final = re.compile(r"\b(?:for|at|before|behalf|of)\b", re.IGNORECASE)
 _ADDRESS: Final = re.compile(
     r"[\s,;(]*(?:\b(?:e-?mails?|correspondence|contact|tel|phone|orcid)\b\s*[:.].*|(?:https?://|www\.)\S.*|\S*@.*)$",
     re.IGNORECASE,
 )
+_WITH_A_TITLE: Final = (
+    rf"(?P<title>(?:[\w.'’-]+\s+){{0,3}}?(?:[A-Z][a-z]+\.|(?i:{ROLE}|{'|'.join(sorted(TITLES))}))"
+    r"(?:\s+of\s+[A-Z][\w'’-]+)?\s+)?(?P<name>[A-Z][\w.'’-]+(?:\s+[A-Z][\w.'’-]+){1,2})"
+)
+"""A name, and the title before it: "Dana Pike", "Dr. Dana Pike", "Secretary of State Dana Pike"."""
 _BESIDE_SOMEBODY: Final = re.compile(
-    r"\b(?:to|with|under|by|(?:student|assistant|advis[eo]r|aide|deputy) of)\s+(?:(?:the|[A-Z][a-z]+\.)\s+)*"
-    r"(?P<name>[A-Z][\w.'’-]+(?:\s+[A-Z][\w.'’-]+){1,2})$"
+    rf"\b(?:to|with|under|by|(?:assistant|advis[eo]r|aide|deputy) of)\s+{_WITH_A_TITLE}$"
 )
 """Somebody the post is held beside, whose own post comes next: "Adviser to Dana Pike, Mayor of ..."."""
+_A_STUDENT_OF: Final = re.compile(rf"\b(?i:student\s+of)\s+{_WITH_A_TITLE}")
+_A_SUBJECT: Final = re.compile(
+    r"\b(?:\w+(?:ology|ics|istry|onomy|graphy|eering)|history|law|literature|politic\w*|sciences?|studies)\b",
+    re.IGNORECASE,
+)
+"""What tells "Marine Biology" from a name of two words."""
 _PARTS: Final = re.compile(r"(\s*[,;]\s*)")
 _LONGEST: Final = 300
 
@@ -190,6 +210,8 @@ def _credential(text: str, *, of_one: bool = True) -> str:
         or _IT_ENDED.search(said)
     ):
         return ""
+    if _is_somebodys_student(said):
+        return ""
     a_degree = _A_DEGREE.match(said) is not None
     kept = ""
     pieces = _PARTS.split(said)
@@ -205,15 +227,90 @@ def _credential(text: str, *, of_one: bool = True) -> str:
         kept = kept.removesuffix(".")
     role = _A_ROLE.match(kept)
     if role is not None:
-        return "" if of_one and role["role"].lower().endswith("s") else kept
+        if of_one and role["role"].lower().endswith("s"):
+            return ""
+        if _BEFORE_A_POST.search(kept[: role.start("role")]) is None:
+            return kept
     if a_degree and len(kept) > 12:
         return kept
     first = _PARTS.split(kept)[0]
-    an_institution = names_an_institution(first) or _A_SERVICE.match(first) is not None
+    # "University of Harbor professor of law" opens with a place, and only that is asked for its capitals.
+    opening = first[: role.start("role")] if role is not None else first
     proper = all(
-        _PROPER_WORD.fullmatch(word) and word.lower() not in _NOT_IN_A_PLACES_NAME for word in first.split()
+        _PROPER_WORD.fullmatch(word) and word.lower() not in _NOT_IN_A_PLACES_NAME for word in opening.split()
     )
-    return kept if an_institution and proper and _A_PUBLICATION.search(kept) is None else ""
+    return kept if proper and _opens_with_a_place(opening) and _A_PUBLICATION.search(kept) is None else ""
+
+
+def _is_somebodys_student(text: str) -> bool:
+    """Whether `text` says whose student one is, and not of what: the place after it is the teacher's."""
+    of = _A_STUDENT_OF.search(text)
+    if of is None or not reads_as_a_writer(of["name"]):
+        return False
+    return of["title"] is not None or _A_SUBJECT.search(of["name"]) is None
+
+
+def _opens_with_a_place(text: str) -> bool:
+    """Whether `text` names an institution or a service, and nothing before it makes it somebody else's."""
+    if _A_SERVICE.match(text) is not None:
+        return True
+    words = text.split()
+    at = next((at for at, word in enumerate(words) if names_an_institution(word)), None)
+    return (
+        at is not None
+        and names_an_institution(text)
+        and _LEADS_TO_ANOTHER.search(" ".join(words[: at + 1])) is None
+        and _OF_AN_INSTITUTION.search(" ".join(words[at + 1 :])) is None
+    )
+
+
+# What may be a part of the institution beside it. Of the second kind, only what says its field: "School of
+# Law", and not "Harbor School".
+_A_PART: Final = re.compile(
+    r"(?:the\s+)?(?:(?:[\w’'&-]+\s+){0,5}(?:department|laboratory|lab|program(?:me)?|project)\b"
+    r"|(?:school|college|cent(?:er|re)|institute)\s+(?:of|for|on|in)\b)",
+    re.IGNORECASE,
+)
+_A_LATER_PART: Final = re.compile(r"(?:school|cent(?:er|re))\b", re.IGNORECASE)
+_HAS_PARTS: Final = re.compile(
+    r"\b(?:university|université|universität|college|school|institute\s+of)\b", re.IGNORECASE
+)
+"""A place whose departments, schools and centers are named beside it. Beside another, "Center for Tides" may
+be a place of its own."""
+
+
+def _is_one_place(line: str) -> bool:
+    """Whether `line` names one institution: alone, or a part of it and the whole ("School of Law, Harbor
+    University"). "Harbor Institute and Tide College" are two, and the page does not say whose each is."""
+    parts: list[str] = []
+    wholes: list[str] = []
+    for piece in re.split(r"\s*[,;/|]\s*", line):
+        sides = re.split(r"\s+(?:and|&)\s+", piece)
+        if any(names_an_institution(side.split()[-1]) for side in sides[:-1] if side.strip()):
+            return False
+        named = [side for side in sides if names_an_institution(side) or _A_SERVICE.match(side)]
+        if len(named) > 1:
+            return False
+        for side in named:
+            words = side.split()
+            at = [at for at, word in enumerate(words) if names_an_institution(word)]
+            for one, other in pairwise(at):
+                beside = " ".join(words[other:])
+                if not (
+                    other == one + 1
+                    or "at" in words[one:other]
+                    or _A_PART.match(" ".join(words[:other]))
+                    or _A_PART.match(beside)
+                    or _A_LATER_PART.match(beside)
+                ):
+                    return False
+            (parts if len(at) == 1 and _A_PART.match(side) else wholes).append(side)
+    kinds = [next(filter(names_an_institution, part.split())).lower() for part in parts]
+    if len(set(kinds)) < len(kinds) or (parts and wholes and not _HAS_PARTS.search(wholes[-1])):
+        return False
+    # "Harbor Law School, Harbor University": the one name says that they belong together.
+    *others, whole = wholes or [""]
+    return all(_A_LATER_PART.search(one) and one.split()[0] == whole.split()[0] for one in others)
 
 
 def _in_a_note(text: str, name: str, *, of_one: bool) -> str:
@@ -524,6 +621,7 @@ def _under(rows: Sequence[_Row]) -> Iterator[tuple[_Person, str]]:
         if _is_under_a_post(rows, first) or _shares_its_line(rows, at):
             continue
         kept: list[str] = []
+        read: list[str] = []
         above = row
         for under in rows[at + 1 : at + 1 + 2 * _LINES_UNDER_A_NAME]:
             if not under.is_right_under(above, _WIDEST_GAP) or under.opens:
@@ -544,7 +642,9 @@ def _under(rows: Sequence[_Row]) -> Iterator[tuple[_Person, str]]:
                 kept.append(said)
             else:
                 break
-        if of_one or len(kept) == 1 and _A_ROLE.match(kept[0]) is None:
+            read.append(_ADDRESS.sub("", under.text))
+        for_all = len(kept) == 1 and _A_ROLE.match(kept[0]) is None and _is_one_place(" ".join(read))
+        if of_one or for_all:
             for person in people if kept else ():
                 yield person, ", ".join(kept)
 

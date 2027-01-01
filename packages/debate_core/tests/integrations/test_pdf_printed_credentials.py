@@ -113,6 +113,30 @@ def printed(head: Sequence[Line], foot: Sequence[Line] = (), body: Sequence[Line
             id="a post beside somebody, whose own post is not hers",
         ),
         pytest.param(
+            ["Mara Quell", "Adviser to Vice President Dana Pike, Tide College"],
+            [],
+            "Adviser to Vice President Dana Pike",
+            id="a post beside somebody with a title",
+        ),
+        pytest.param(
+            ["Mara Quell", "Student of Marine Biology, Tide College"],
+            [],
+            "Student of Marine Biology, Tide College",
+            id="a student of a subject, which is shaped like a name",
+        ),
+        pytest.param(
+            ["Mara Quell", "The Future of Tides Institute"],
+            [],
+            "The Future of Tides Institute",
+            id="an institution with an of in its own name",
+        ),
+        pytest.param(
+            ["Mara Quell*"],
+            ["* The author is at the Harbor University Law Library."],
+            "the Harbor University Law Library",
+            id="where the author is said to be",
+        ),
+        pytest.param(
             ["Mara Quell Research Fellow, Harbor Institute"],
             [],
             "Research Fellow, Harbor Institute",
@@ -192,6 +216,22 @@ def test_what_a_pdf_prints_about_its_author_is_read(
             dict.fromkeys(PEOPLE, "Harbor Institute"),
             id="one institution under one list of names",
         ),
+        *(
+            pytest.param(
+                ["Mara Quell and Tobin Asher", line], [], dict.fromkeys((MARA, TOBIN), line), id=line
+            )
+            for line in ("School of Law and Tides, Harbor University", "Harbor Institute of Silt and Tides")
+        ),
+        *(
+            pytest.param(["Mara Quell and Tobin Asher", line], [], {}, id=line)
+            for line in (
+                "Harbor Institute and Tide College",
+                "Harbor Institute; Tide College",
+                "Harbor Institute, Tide College",
+                "Harbor Institute Tide College",
+                "Department of Silt and School of Law, Harbor University",
+            )
+        ),
         pytest.param(
             ["Mara Quell and Tobin Asher", "Professor of Law, Tide College"], [], {}, id="one post for two"
         ),
@@ -223,6 +263,26 @@ def test_a_printed_credential_goes_to_the_name_it_stands_with_or_to_nobody(
         pytest.param(["Fellows, Harbor Institute"], [], id="a heading over several people"),
         pytest.param(["Harbor University Press"], [], id="a publisher"),
         pytest.param(["", "", "", "", "Harbor Institute"], [], id="a line far under the name"),
+        pytest.param([], ["* Presented at Harbor University."], id="where it was given, in a note"),
+        *(
+            pytest.param([line], [], id=line)
+            for line in (
+                "Prepared for the Harbor Institute",
+                "On Behalf of the Harbor Institute",
+                "Notes on the Harbor Institute",
+                "Guests of the Harbor Institute",
+                "Memorandum for the Secretary of Defense",
+                "Statement before the Secretary of Defense",
+                "Testimony of the Director",
+                "Student of Dana Pike, Professor, Tide College",
+                "Student of Professor Dana Law at Tide College",
+                "Harbor Institute Policy Brief",
+                "Harbor University Doctoral Dissertation",
+                "Harbor University Digital Commons",
+                "Harbor University Scholarship Archive",
+                "Harbor Foundation Grant",
+            )
+        ),
     ],
 )
 def test_what_is_no_credential_of_the_author_is_read_as_none(head: list[Line], foot: list[Line]) -> None:

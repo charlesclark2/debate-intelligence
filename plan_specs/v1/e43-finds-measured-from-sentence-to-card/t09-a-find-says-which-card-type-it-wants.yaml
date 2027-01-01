@@ -70,7 +70,7 @@ spec:
       description: >-
         Prod's cuts and every web cut are unchanged, by tests.
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

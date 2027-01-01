@@ -79,7 +79,7 @@ spec:
         listed by id, with the author it now gets or the reason it gets none. None gets a person who
         isn't its author.
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

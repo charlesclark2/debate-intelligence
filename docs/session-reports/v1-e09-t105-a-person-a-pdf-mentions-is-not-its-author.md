@@ -6,62 +6,165 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t105-a-person-a-pdf-mentions-is-not-its-author.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t105-a-person-a-pdf-mentions-is-not-its-author.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t105-a-person-a-pdf-mentions-is-not-its-author` |
-| Session status | IN PROGRESS <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | COMPLETE |
 
 ## Summary
 
-<!-- 3-6 sentences: what was built, how it fits the epic, anything the PM should look at first. -->
+All three parts are built, and part 3 found a safe rule. A first-page line that starts with "by" and carries on the sentence above it is no
+longer a byline. A title before the author's name in a PDF's closing credit is read as that author's post. And a name that the first pages
+print under the title is now the author, where the page says who that person is and nothing says the name may be another's.
+
+Of 274 stored dev sources, 12 PDFs change, one of them stored twice. I read each by hand: every one now has its right author, and none has a wrong
+one. **None of the 43 eval cards changes, and neither does any of their `cite.choose` requests**, so there was no stop. No passage of a stored
+PDF changes.
+
+**Look first at `EC61D9`**, under "A question for the PM". All four of its authors are right, but a phrase that is not a post can now be shown
+as the first one's credential.
+
+## A question for the PM
+
+In `EC61D9`, the cite now has text about its first author to choose from. Part of that text is a sentence of the article that names the
+author's own earlier book, whose title has a role's word in it. The note reader takes that word for a post. It is about the right person, but
+it is no post, and the stand-in that answers for the model in my comparison chose it. The author's university is offered beside it. What the
+real model would choose isn't known, because nothing was recorded.
+
+The fault is older than this task: it can happen to any source whose author is known. It shows here only because the author is now found.
+
+* **Recommended:** merge as it is, and let v1-e09-t103 refuse a role's word inside the title of a work. That changes the note reader for web
+  pages too, which is t103's work, and its recording comes after.
+* **Or** fix it here. That may change eval cards' requests, which this task was to avoid.
+
+## Why no rule found each author, and who it is now
+
+The sources of v1-e09-t102's list, and `AHKR12`, whose author only the model had named. No names are given here, since none of a stored
+article's words may be in the repository. Every author found is a guess from the page's looks, so it is unverified.
+
+| Source | Why no rule found the author | Now |
+|---|---|---|
+| `34NWV8` | "by" stands alone on its line, and the name on the next | Its one author, with the service under the name |
+| `GDE5EW` | The same, on a thesis | Its one author, with the thesis statement |
+| `JZ2PWD` (stored twice) | The same, on page 3. The archive's front page prints the name surname first under a label | Its one author, with the thesis statement |
+| `T581RX` | No "by", and the whole page is in one type size | Its one author, with college and degree |
+| `JJTYTN` | No "by": a starred name under the title | Its one author, with the degree of the star's note |
+| `PR8MN7` | No "by": a starred name under the title | Its one author, with the posts of the star's note |
+| `BSHXMQ` | No "by", and the title page is page 2 | Its one author, with the department |
+| `5ZJR30` | No "by": a name and a place under the title | Its one author, with the institute |
+| `AHKR12` | The same | Its one author, with the institute |
+| `0WQK0T` | No "by", one type size, four names with numbers and a legend | All four authors. Two have their places; the other two places aren't ones v1-e09-t102's reader knows, so these two show none |
+| `EC61D9` | No "by", and the list runs over two lines | All four authors, each with the university. See the question above |
+| `8JQHYR` | A "By" line, but star marks stand between its names, and the scan misprints two of the three | **Nobody.** Naming one would lose the other two, and the two can't be spelled right from that line |
+
+## The stored sources that change
+
+The 11 PDFs in the table above that now have an author, and `3TRMG9`. Each one's `cite.choose` request changes too.
+
+* **`3TRMG9`** is the source this task was filed for. The wrong person is gone. The true author comes from the closing credit, with the
+  title before the name as the post, as of 2022. The source's title is the same as before.
+* **`PR8MN7`, `BSHXMQ` and `AHKR12`** had the right author before, but only because the stand-in for the model named them.
+* **Credentials:** each text now offered is that person's own post, place, degree or thesis statement. None is whom the paper was for or where
+  it was given. The one exception to "a post or a place" is `EC61D9`'s, above.
+* **Where another rule already names the author**, that rule's answer stays. In `JJTYTK`, `WJTER0`, `TFF7SN` and `99Q62P` the new reader finds
+  the same people on its own, and it never finds anybody else.
 
 ## Plan nodes
 
-<!-- One row per Plan graph node, in the order they were completed. -->
-
 | Node | Status | Notes |
 |---|---|---|
-| | | |
+| `mentioned-person-not-author` | PASS | The node's command on the final code → 369 passed |
 
 ## Acceptance criteria
 
-<!-- Goal criteria (ac1…) and every node criterion. Status: PASS / FAIL / NOT RUN. -->
-
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| | | |
+| ac1: a "by" line that carries on a sentence | PASS | `test_a_line_that_carries_on_the_sentence_above_it_is_no_byline`, 2 made-up PDFs, both failing on the code before this task. The rule is `goes_on_with_by` in `carried_on_lines.py`, moved out of `author_notes.py`; both readers call it |
+| ac2: true bylines stay | PASS | 274 dev sources and 43 cards compared before and after: 12 PDFs change, each read by hand and listed above, and none loses its right author. `test_a_lower_case_byline_under_a_title_with_a_verb_still_names_the_author` |
+| ac3: the title in the closing credit | PASS | `test_the_title_before_the_author_in_a_pdfs_closing_credit_is_their_post_without_a_byline`: the author's own title is their post, and one before another person's name gives the author nothing. Both failed first |
+| ac4: cards whose request changes | PASS | None of the 43. Nothing was recorded |
+| ac5: the PDFs without an author | PASS | The table above: 12 of 13 have their right author, and `8JQHYR` has none, with the reason |
+| Node: `uv run pytest packages/debate_core/tests -k "report_cover or author_notes or byline"` | PASS | 369 passed |
+
+The 43 stored and golden PDFs were extracted again on the final code: the same hashes as in step 1, so no passage changes. 14 held-out snapshots were
+left out of the dev comparison by their ids and not opened.
+
+## The rule of part 3
+
+A name is the author only when all of this holds on one of the first three pages, and no other rule names anybody:
+
+* It stands directly under the work's title. Only "by", a rule or "A Thesis Presented" may be between them.
+* v1-e09-t102's reader ties a note, a place, a post or a thesis statement to every name on the list. One name left over, and nobody is named.
+* Something shows a person and not a heading: "by", a post or a degree at an institution, an initial, the surname printed first elsewhere, or
+  an e-mail address made of the name.
+* Nothing near the name gives it another part: editor, translator, adviser, committee, funder, recipient, speaker, publisher, a review, a
+  letter. Nor does the title say that it is about somebody, or run on into the name.
+* No second name stands below it, and no two pages name different people.
+
+**What it still gets wrong, none of it in a stored source:**
+
+* A subtitle shaped like a name, with a star whose note is the author's, is taken for the author when the author's own name isn't there.
+* The subject of a work, printed under its title with an initial and a post ("Dana L. Pike, Mayor of Port Tide"), is taken for its author.
 
 ## Files changed
 
-<!-- Group by package or directory; one line on why each group changed. -->
+* `debate_core/retrieval/`: three new files. `carried_on_lines.py` has the shared rule, `closing_credit.py` reads the credit at the end, and
+  `title_page_authors.py` the name under the title.
+* `report_cover.py` and `author_notes.py` call the shared rule. `printed_credentials.py` lets the title-page reader use its rows and its tests
+  for a post or a degree; what it reads is unchanged.
+* `debate_core/integrations/pdf_extractor.py` asks the two new readers, only when nothing else names an author. The extraction of the
+  article's text is untouched.
+* Tests: one new file, and one new test in `test_author_sources.py`. The tests of v1-e09-t101 and v1-e09-t102 are unchanged.
 
 ## Tests added and removed
 
-<!-- Working agreement 12. More than 25 added tests, or more than 10 seconds, needs a sentence saying
-why. Evidence text, removals, access control and spending limits keep their thorough tests. -->
-
 | Tests added | Tests removed | Seconds added |
 |---|---|---|
-| | | |
+| 49 | 0 | about 3 |
+
+More than 25, because most are one-line rows of four tables. Each refusal row names one way to credit the wrong person, which is the fault
+this task must not make.
+
+On the code from before this task, 16 of the first 45 failed, each at its assertion. The others guard what must stay or be refused, so they pass
+there. To show that they work, I took out 31 rules one at a time. Five passed unnoticed: four got sharper pages, and the fifth was a
+check that did nothing, so I removed it. Taking out any of the other 30 now fails a test.
+
+My own made-up pages also found two faults before the report, both fixed: a heading over a subtitle that opens like a post ("Secretary of
+State Policy and Its Limits") was named as the author, and a co-author in smaller type was left out.
+
+## Closing checks
+
+| Check | Result |
+|---|---|
+| `ruff check`, `ruff format --check` | pass |
+| `pyright` (whole project) | 0 errors |
+| `lint-imports` | 24 kept, 0 broken |
+| thin handlers, schemas, links, command blocks, `validate_specs.py` | pass |
+| `hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` | pass: 17,519 passed, then its slow tests, 117 passed |
+| Left to the pull request's CI | `tests/smoke` and `packages/debate_cli/tests/bucket_mode` |
 
 ## Deviations from the spec
 
-None.
+* `debate_core/integrations/pdf_extractor.py` isn't under the spec's `constraints.packages`. The change there is the call to the new readers,
+  which has no other place to go, and the PM's instructions name the file.
 
 ## Decisions and assumptions
 
-<!-- Choices the spec left open, with the reasoning. -->
+* **A closing credit must say that the text is theirs:** "Text by", "Words by", "Story by" or "Written by". A bare "By" on the last page names
+  nobody.
+* **A title that already reads as part of a name stays in it** ("Dr. Mara Quell", "Colonel Mara Quell"), as in a byline today.
+* **A name all in capitals is written as the first pages also print it**, when they do.
+* **On a page in one type size**, where nothing shows which line is the title, a name without "by" needs a degree or a legend of the authors'
+  places. A post isn't enough there.
+* **When the closing credit and the title page name different people, nobody is named.**
 
 ## Operator follow-ups
-
-<!-- Commands the operator must run (anything over ~2 minutes), with where to run them, the exact
-command, expected runtime and what success looks like. Also GitHub/AWS settings to change. -->
 
 None.
 
 ## Follow-up work
 
-<!-- Bugs, gaps or ideas outside this task's scope, each with the task or epic it belongs to.
-The PM decides whether they become spec changes or new tasks. -->
-
-None.
+* **v1-e09-t103:** a role's word inside the title of a work is no post (`EC61D9`, the question above). I met no other web-page shape.
+* **Still without an author:** `XM57XW`, `RWBVTH`, `7Z7X09`, `BBW6SD`, `SRJR88`, `25NJWH` and `8JQHYR`. **Named only when the model does:**
+  `4JQQ3J`, `HEKFQQ`, `FEVV0S` and `PKDYP9`. Except in `8JQHYR`, no printed credential is tied to all of their authors, so part 3's rule doesn't
+  apply. I suggest no task for them.
 
 ## PM review
 

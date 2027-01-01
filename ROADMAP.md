@@ -62,14 +62,14 @@ v2.3's extension work.
 |---|---|---|---|---|---|
 | [v1.0](plan_specs/releases/v1.0.yaml) | Foundation & verified evidence core | 3 | 55 | 55 | 252 |
 | [v1.1](plan_specs/releases/v1.1.yaml) | Caselist evidence store | 4 | 129 | 109 | 560 |
-| [v1.2](plan_specs/releases/v1.2.yaml) | Argument landscape & file building | 3 | 120 | 100 | 460 |
+| [v1.2](plan_specs/releases/v1.2.yaml) | Argument landscape & file building | 3 | 120 | 101 | 460 |
 | [v1.3](plan_specs/releases/v1.3.yaml) | URL → verified card | 2 | 29 | 25 | 134 |
 | [v1.4](plan_specs/releases/v1.4.yaml) | Federated research from the CLI | 2 | 69 | 57 | 203 |
-| [v1.5](plan_specs/releases/v1.5.yaml) | V1 quality gate & team pilot | 1 | 106 | 75 | 535 |
+| [v1.5](plan_specs/releases/v1.5.yaml) | V1 quality gate & team pilot | 1 | 106 | 76 | 535 |
 | [v1.6](plan_specs/releases/v1.6.yaml) | Public team website | 3 | 37 | 31 | 183 |
 | [v1.7](plan_specs/releases/v1.7.yaml) | Team evidence search pilot | 1 | 43 | 33 | 149 |
 | [v1.8](plan_specs/releases/v1.8.yaml) | Weekly caselist run in the cloud | 2 | 107 | 69 | 232 |
-| [v1.9](plan_specs/releases/v1.9.yaml) | Students cut a card on the tub | 1 | 43 | 19 | 250 |
+| [v1.9](plan_specs/releases/v1.9.yaml) | Students cut a card on the tub | 1 | 43 | 20 | 250 |
 | [v1.10](plan_specs/releases/v1.10.yaml) | Finds measured from sentence to card | 1 | 15 | 0 | 90 |
 | [v2.0](plan_specs/releases/v2.0.yaml) | Cloud platform foundation | 3 | 17 | 0 | 164 |
 | [v2.1](plan_specs/releases/v2.1.yaml) | Web app, debate tub & async jobs | 3 | 18 | 0 | 198 |
@@ -430,7 +430,7 @@ Weekly argument-landscape reports show which positions are being read and with w
 | [A position's page in the school view is split before it passes the page budget, with every team kept](plan_specs/v1/e32-argument-landscape/t71-position-pages-stay-inside-the-page-budget.yaml) `v1-e32-t71-position-pages-stay-inside-the-page-budget` | InProgress | 2 | 4.0 |
 | [One command copies dev's finished landscape report to prod, after checking that it was accepted](plan_specs/v1/e32-argument-landscape/t72-devs-finished-landscape-report-is-copied-to-prod.yaml) `v1-e32-t72-devs-finished-landscape-report-is-copied-to-prod` | InProgress | 2 | 4.0 |
 | [A stopped landscape copy waits for its downloads before it deletes its private copy](plan_specs/v1/e32-argument-landscape/t73-a-stopped-landscape-copy-waits-for-its-downloads.yaml) `v1-e32-t73-a-stopped-landscape-copy-waits-for-its-downloads` | Succeeded | 1 | 6.0 |
-| [A cancelled download never writes its file afterwards](plan_specs/v1/e32-argument-landscape/t74-a-cancelled-download-never-writes-its-file-afterwards.yaml) `v1-e32-t74-a-cancelled-download-never-writes-its-file-afterwards` | Pending | 1 | 6.0 |
+| [A cancelled download never writes its file afterwards](plan_specs/v1/e32-argument-landscape/t74-a-cancelled-download-never-writes-its-file-afterwards.yaml) `v1-e32-t74-a-cancelled-download-never-writes-its-file-afterwards` | Succeeded | 1 | 6.0 |
 | [A framework card is not ranked as an impact, and the impact blocks stop repeating themselves](plan_specs/v1/e32-argument-landscape/t75-a-framework-card-is-not-an-impact.yaml) `v1-e32-t75-a-framework-card-is-not-an-impact` | Succeeded | 2 | 4.0 |
 | [A model sorts the cards no team labelled into uniqueness, link, internal link, impact, inherency, solvency or framework](plan_specs/v1/e32-argument-landscape/t76-an-unlabelled-card-gets-its-role-from-a-model.yaml) `v1-e32-t76-an-unlabelled-card-gets-its-role-from-a-model` | Pending | 2 | 10.0 |
 
@@ -604,7 +604,7 @@ Golden-card and LLM evaluations gate prompt/model changes; the CLI is packaged a
 | [Model markup spans are snapped to whole words and same-style overlaps merged before the guard, so no card is refused](plan_specs/v1/e09-v1-quality-pilot/t10-overlapping-underlines-merged-before-the-guard.yaml) `v1-e09-t10-overlapping-underlines-merged-before-the-guard` | Succeeded | 2 | 3.0 |
 | [Six more first halves keep their hyphen in a PDF](plan_specs/v1/e09-v1-quality-pilot/t100-six-more-first-halves-keep-their-hyphen.yaml) `v1-e09-t100-six-more-first-halves-keep-their-hyphen` | Pending | 1 | 6.0 |
 | [A role that isn't the author's is refused](plan_specs/v1/e09-v1-quality-pilot/t101-a-role-that-is-not-the-authors-is-refused.yaml) `v1-e09-t101-a-role-that-is-not-the-authors-is-refused` | Succeeded | 2 | 6.0 |
-| [Credentials printed in papers and PDFs are read](plan_specs/v1/e09-v1-quality-pilot/t102-credentials-printed-in-papers-and-pdfs-are-read.yaml) `v1-e09-t102-credentials-printed-in-papers-and-pdfs-are-read` | Pending | 1 | 6.0 |
+| [Credentials printed in papers and PDFs are read](plan_specs/v1/e09-v1-quality-pilot/t102-credentials-printed-in-papers-and-pdfs-are-read.yaml) `v1-e09-t102-credentials-printed-in-papers-and-pdfs-are-read` | Succeeded | 1 | 6.0 |
 | [Credentials on web pages are read](plan_specs/v1/e09-v1-quality-pilot/t103-credentials-on-web-pages-are-read.yaml) `v1-e09-t103-credentials-on-web-pages-are-read` | Pending | 1 | 6.0 |
 | [An author's own page on another site is read](plan_specs/v1/e09-v1-quality-pilot/t104-an-authors-own-page-on-another-site-is-read.yaml) `v1-e09-t104-an-authors-own-page-on-another-site-is-read` | Pending | 1 | 6.0 |
 | [A person a PDF mentions is not its author](plan_specs/v1/e09-v1-quality-pilot/t105-a-person-a-pdf-mentions-is-not-its-author.yaml) `v1-e09-t105-a-person-a-pdf-mentions-is-not-its-author` | Pending | 1 | 6.0 |
@@ -980,7 +980,7 @@ Debaters cut their own cards on the tub: a signed-in student pastes an argument 
 | [The spending page says when cutting is off](plan_specs/v1/e42-student-web-card-cutting/t38-the-spending-page-says-when-cutting-is-off.yaml) `v1-e42-t38-the-spending-page-says-when-cutting-is-off` | Succeeded | 1 | 6.0 |
 | [The dev journey says plainly when it meets a page it doesn't expect](plan_specs/v1/e42-student-web-card-cutting/t39-the-dev-journey-knows-the-authenticator-page.yaml) `v1-e42-t39-the-dev-journey-knows-the-authenticator-page` | Pending | 1 | 6.0 |
 | [The cut worker refuses an older card.select version once a newer one is pinned](plan_specs/v1/e42-student-web-card-cutting/t40-the-cut-worker-refuses-an-older-pin.yaml) `v1-e42-t40-the-cut-worker-refuses-an-older-pin` | Pending | 2 | 6.0 |
-| [The spending guard counts the whole call that reads a sentence](plan_specs/v1/e42-student-web-card-cutting/t41-the-guard-counts-a-finds-own-wording.yaml) `v1-e42-t41-the-guard-counts-a-finds-own-wording` | Pending | 1 | 6.0 |
+| [The spending guard counts the whole call that reads a sentence](plan_specs/v1/e42-student-web-card-cutting/t41-the-guard-counts-a-finds-own-wording.yaml) `v1-e42-t41-the-guard-counts-a-finds-own-wording` | Succeeded | 1 | 6.0 |
 | [The copy and download box stands above the tag, the cite and the card](plan_specs/v1/e42-student-web-card-cutting/t42-the-copy-box-stands-above-the-card.yaml) `v1-e42-t42-the-copy-box-stands-above-the-card` | Pending | 1 | 6.0 |
 | [The spending page marks a debater whom a coach has stopped](plan_specs/v1/e42-student-web-card-cutting/t43-the-spending-page-marks-a-stopped-debater.yaml) `v1-e42-t43-the-spending-page-marks-a-stopped-debater` | Pending | 2 | 6.0 |
 

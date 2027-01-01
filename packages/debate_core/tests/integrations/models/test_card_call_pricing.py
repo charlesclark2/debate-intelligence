@@ -221,7 +221,7 @@ def request_bytes(prompt: ModelPrompt, schema: type[BaseModel], policy: RoutingP
 @pytest.mark.parametrize("repaired", [False, True], ids=["first-call", "its-repair"])
 @pytest.mark.parametrize("model_id", SHORT_ROUTES)
 @pytest.mark.parametrize("of", SHORT_VERSIONS, ids="@".join)
-def test_a_short_calls_pricing_bound_covers_every_byte_of_its_request(
+def test_a_short_calls_budget_bound_covers_every_byte_of_its_request(
     of: tuple[str, str], model_id: str, repaired: bool
 ) -> None:
     """One token a byte, which no tokenizer passes, for the variables, and 6,000 for all the rest. A longer

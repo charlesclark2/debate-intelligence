@@ -114,7 +114,7 @@ spec:
         The coach has seen the box and the answers' page before the merge, and the school's
         answer about surveys is recorded before the prod deploy (operator).
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

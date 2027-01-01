@@ -55,7 +55,21 @@ from debate_core.retrieval.person_names import (
     same_person,
 )
 
-__all__ = ["PrintedCredential", "PrintedNames", "only_their_own", "read_printed_names"]
+__all__ = [
+    "PrintedCredential",
+    "PrintedNames",
+    "PrintedPerson",
+    "PrintedRow",
+    "credentials_on",
+    "gives_a_credential",
+    "gives_a_degree",
+    "gives_a_post",
+    "is_a_legend_of_authors",
+    "only_their_own",
+    "opens_a_thesis_statement",
+    "page_rows",
+    "read_printed_names",
+]
 
 
 @dataclass(frozen=True, slots=True)
@@ -363,20 +377,23 @@ _LONGEST_NAME_LINE: Final = 200
 
 
 @dataclass(frozen=True, slots=True)
-class _Person:
+class PrintedPerson:
+    """A name on a line, and the marks beside it."""
+
     name: str
     marks: tuple[str, ...]
 
 
 @dataclass(frozen=True, slots=True)
-class _Row:
+class PrintedRow:
     """One line, with the names it opens with."""
 
     text: str
     """As printed, its marks with it."""
+    x: float
     y: float
     size: float
-    people: tuple[_Person, ...]
+    people: tuple[PrintedPerson, ...]
     rest: str
     """What follows the last of the names."""
     opens: tuple[tuple[tuple[str, ...], bool, str], ...]
@@ -388,7 +405,12 @@ class _Row:
     def is_names(self) -> bool:
         return bool(self.people) and not self.rest
 
-    def is_right_under(self, above: _Row, widest: float) -> bool:
+    @property
+    def goes_on(self) -> bool:
+        """Whether a list of names on it goes on below: "Mara Quell, Tobin Asher,"."""
+        return _GOES_ON.search(self.text) is not None
+
+    def is_right_under(self, above: PrintedRow, widest: float) -> bool:
         return 0 < above.y - self.y <= widest * max(above.size, self.size)
 
 
@@ -399,7 +421,7 @@ def _marks(text: str) -> tuple[str, ...]:
     return tuple(found) if "".join(found) == "".join(pieces) else ()
 
 
-def _row(line: PositionedLine) -> _Row:
+def _row(line: PositionedLine) -> PrintedRow:
     """`line` with its marks held by single characters, and read for names and for notes."""
     held: list[tuple[str, ...]] = []
 
@@ -431,8 +453,9 @@ def _row(line: PositionedLine) -> _Row:
     beside_names = {mark for person in people for mark in person.marks}
     written = {mark for marks in held for mark in marks}
     opening = {mark for marks, _, _ in opens for mark in marks}
-    return _Row(
+    return PrintedRow(
         line.text.strip(),
+        line.x,
         line.y,
         line.main_size or line.font_size,
         tuple(people),
@@ -442,10 +465,10 @@ def _row(line: PositionedLine) -> _Row:
     )
 
 
-def _people(text: str, held: Sequence[tuple[str, ...]]) -> tuple[list[_Person], str]:
+def _people(text: str, held: Sequence[tuple[str, ...]]) -> tuple[list[PrintedPerson], str]:
     """The people `text` opens with, their marks, and the rest of it. A mark may stand behind the comma."""
     text = re.sub(r"\s*([,;])\s*([\ue000-\uf8ff]+)", r"\2\1", _LEAD.sub("", text))
-    people: list[_Person] = []
+    people: list[PrintedPerson] = []
     at = 0
     while at < len(text):
         between = _BETWEEN_NAMES.search(text, at)
@@ -456,7 +479,7 @@ def _people(text: str, held: Sequence[tuple[str, ...]]) -> tuple[list[_Person], 
             if not _is_a_person(name):
                 break
             marks = tuple(mark for place in _PLACE.findall(part) for mark in held[ord(place) - _FIRST_PLACE])
-            people.append(_Person(name, marks))
+            people.append(PrintedPerson(name, marks))
         at = between.end() if between is not None else len(text)
     return (people, _PLACE.sub("", text[at:]).strip()) if people else ([], "")
 
@@ -511,8 +534,8 @@ def read_printed_names(pages: Sequence[PdfPageText]) -> PrintedNames:
     credentials: list[PrintedCredential] = []
     unmarked: list[str] = []
     for page in pages:
-        rows = [_row(line) for line in page.lines if line.text.strip()]
-        for person, text in (*_sender(rows), *_by_mark(rows), *_under(rows), *_thesis(rows)):
+        rows = page_rows(page)
+        for person, text in credentials_on(rows):
             credentials.append(PrintedCredential(person.name, text))
         for at, row in enumerate(rows):
             if row.opens or len(row.text) > _LONGEST_NAME_LINE:
@@ -522,7 +545,42 @@ def read_printed_names(pages: Sequence[PdfPageText]) -> PrintedNames:
     return PrintedNames(tuple(dict.fromkeys(credentials)), tuple(unmarked))
 
 
-def _goes_on_from_above(rows: Sequence[_Row], at: int) -> bool:
+def page_rows(page: PdfPageText) -> list[PrintedRow]:
+    """The lines of `page` that hold text, each read for names and for notes."""
+    return [_row(line) for line in page.lines if line.text.strip()]
+
+
+def credentials_on(rows: Sequence[PrintedRow]) -> tuple[tuple[PrintedPerson, str], ...]:
+    """Each credential that one page's `rows` print with a name."""
+    return (*_sender(rows), *_by_mark(rows), *_under(rows), *_thesis(rows))
+
+
+def gives_a_credential(text: str) -> bool:
+    """Whether `text` opens as a post, an institution or a degree: "Harbor Institute for Tides"."""
+    return _credential(text) != ""
+
+
+def gives_a_post(text: str) -> bool:
+    """Whether a part of a credential read here is a post, which a person has and a place has not."""
+    return any(_A_ROLE.match(part) for part in _PARTS.split(text))
+
+
+def gives_a_degree(text: str) -> bool:
+    """Whether a part of a credential read here is a degree: "Tide College, MPhil Hydrology"."""
+    return any(_A_DEGREE.match(part) for part in _PARTS.split(text))
+
+
+def is_a_legend_of_authors(row: PrintedRow) -> bool:
+    """Whether `row` lists the authors' institutions by their marks: "Author affiliations. 1: ..."."""
+    return _LEGEND.match(row.text) is not None and "author" in row.text.lower()
+
+
+def opens_a_thesis_statement(row: PrintedRow) -> bool:
+    """Whether `row` begins to say where a thesis was submitted."""
+    return _THESIS.match(row.text) is not None
+
+
+def _goes_on_from_above(rows: Sequence[PrintedRow], at: int) -> bool:
     """Whether the line above runs on into the row at `at`: a list of names, a name whose post this is ("Ines
     Reed, / Mara Quell Professor of Law"), or a line of text that ends no sentence."""
     row, above = rows[at], rows[at - 1] if at else None
@@ -552,7 +610,7 @@ def _after_the_name(line: str, name: str) -> str:
     return _credential(line[named.end() :])
 
 
-def _sender(rows: Sequence[_Row]) -> Iterator[tuple[_Person, str]]:
+def _sender(rows: Sequence[PrintedRow]) -> Iterator[tuple[PrintedPerson, str]]:
     """What a memo's "From" line says after its sender's name. The line for who gets it stands near."""
     for at, row in enumerate(rows):
         if len(row.people) != 1 or not row.rest or _FROM.match(row.text) is None:
@@ -562,9 +620,9 @@ def _sender(rows: Sequence[_Row]) -> Iterator[tuple[_Person, str]]:
             yield row.people[0], said
 
 
-def _by_mark(rows: Sequence[_Row]) -> Iterator[tuple[_Person, str]]:
+def _by_mark(rows: Sequence[PrintedRow]) -> Iterator[tuple[PrintedPerson, str]]:
     """Each note whose mark stands beside names and nowhere else, for each of those names."""
-    bearers: dict[str, list[_Person]] = defaultdict(list)
+    bearers: dict[str, list[PrintedPerson]] = defaultdict(list)
     strays = {mark for row in rows for mark in row.strays}
     for row in rows:
         stands_alone = row.is_names or _credential(row.rest) != ""
@@ -592,7 +650,7 @@ def _by_mark(rows: Sequence[_Row]) -> Iterator[tuple[_Person, str]]:
                 yield person, said
 
 
-def _run_on(rows: Sequence[_Row], at: int, words: str) -> str:
+def _run_on(rows: Sequence[PrintedRow], at: int, words: str) -> str:
     """The note whose first `words` open on the row `at`, with the lines it goes on over."""
     text, above = words.strip(), rows[at]
     for row in rows[at + 1 : at + _LONGEST_NOTE]:
@@ -608,7 +666,7 @@ def _joined(text: str, line: str) -> str:
     return f"{text[:-1]}{line}" if parted else f"{text} {line}"
 
 
-def _under(rows: Sequence[_Row]) -> Iterator[tuple[_Person, str]]:
+def _under(rows: Sequence[PrintedRow]) -> Iterator[tuple[PrintedPerson, str]]:
     """The lines under a name, or under one list of names, that say what those people are."""
     for at, row in enumerate(rows):
         if not row.is_names or _GOES_ON.search(row.text):
@@ -659,7 +717,7 @@ def _opens_with_somebody(line: str) -> bool:
     return any(reads_as_a_writer(" ".join(before[:stop])) for stop in range(2, len(before) + 1))
 
 
-def _is_under_a_post(rows: Sequence[_Row], at: int) -> bool:
+def _is_under_a_post(rows: Sequence[PrintedRow], at: int) -> bool:
     """Whether the lines that the name at `at` stands among open with a post: then each name's own may be the
     one above it."""
     first = at
@@ -671,7 +729,7 @@ def _is_under_a_post(rows: Sequence[_Row], at: int) -> bool:
     return first < at and not rows[first].is_names
 
 
-def _shares_its_line(rows: Sequence[_Row], at: int) -> bool:
+def _shares_its_line(rows: Sequence[PrintedRow], at: int) -> bool:
     """Whether another text stands beside the row at `at`: what is under it may be that one's."""
     return any(
         other is not rows[at] and abs(other.y - rows[at].y) < 2 and other.size > 0.8 * rows[at].size
@@ -679,7 +737,7 @@ def _shares_its_line(rows: Sequence[_Row], at: int) -> bool:
     )
 
 
-def _thesis(rows: Sequence[_Row]) -> Iterator[tuple[_Person, str]]:
+def _thesis(rows: Sequence[PrintedRow]) -> Iterator[tuple[PrintedPerson, str]]:
     """What the front of a thesis says of where it was submitted, for the one name that stands over it."""
     for at, row in enumerate(rows):
         if _THESIS.match(row.text) is None:

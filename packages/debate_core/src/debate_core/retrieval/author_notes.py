@@ -23,8 +23,8 @@ Four things that stand where a role does are none (`v1-e09-t101`):
 * a **label of the page** under the name (:func:`_is_a_label`): "More from this expert", or the heading of the
   next section;
 * the post of **a person the article mentions or quotes**: "a term coined / by Dana Pike, the first fellow of
-  ..." breaks a sentence, and opens as a byline does (:func:`_goes_on_with_by`); and what a speaker says after
-  their name and a colon (:func:`_is_what_they_say`) is about somebody else;
+  ..." breaks a sentence, and opens as a byline does (:mod:`~debate_core.retrieval.carried_on_lines`); and
+  what a speaker says after their name and a colon (:func:`_is_what_they_say`) is about somebody else;
 * an institution the author only **thanks for its support**
   (:func:`~debate_core.retrieval.bio_sentences.without_thanks`);
 * a present job in the hidden data that the bio on the page calls former: :func:`shown_about` is what the page
@@ -60,6 +60,7 @@ from debate_core.retrieval.arxiv_abstract import arxiv_link
 from debate_core.retrieval.author_names import is_one_full_name
 from debate_core.retrieval.bio_sentences import sentences, without_thanks
 from debate_core.retrieval.canonical_url import InvalidUrlError, canonicalize_url
+from debate_core.retrieval.carried_on_lines import SAYS, VERB, goes_on_with_by
 from debate_core.retrieval.citation_harvest import page_facts
 from debate_core.retrieval.json_ld import json_ld_people
 from debate_core.retrieval.page_title import folded, the_title_line
@@ -114,18 +115,11 @@ _ROLE_LINE: Final = re.compile(
 )
 """A line that opens with a role, as set under a name: "Senior Fellow, Harbor Program". Not a headline that
 opens with an office and its holder ("President Reed signs ...")."""
-_VERB: Final = (
-    r"(?:is|was|are|were|serves|served|works|worked|writes|wrote|covers|covered|teaches|taught|leads|led|"
-    r"directs|directed|holds|held|reports|reported|graduated|maintains|joined|studies|studied|researches|"
-    r"specializes|founded|co-founded|edits|edited|has|earned|received|currently|previously)\b"
-)
-_SAYS: Final = re.compile(rf"\b(?:said\b|says\b|{_VERB})")
-"""A verb that makes a line a sentence, about whoever it names, and not a role set under a name."""
 _JOINT_VERB: Final = r"(?:are|were|teach|work|serve|write|lead|direct|cover|report|study)\b"
 _DEGREES: Final = r"(?:,?\s*(?:\([^)]{1,60}\)|(?>(?:[A-Z][A-Za-z]{0,3}\.?){1,4})(?=[\s,(])))*+,?"
 """What may stand between a name and its verb: ", Ph.D.," or ", MT (ASCP),". Atomic and possessive: a word in
 capitals splits into such pieces in many ways, and trying them all never ends on a line of them."""
-_DOES: Final = rf"{_DEGREES}\s+(?:also\s+|now\s+)?{_VERB}"
+_DOES: Final = rf"{_DEGREES}\s+(?:also\s+|now\s+)?{VERB}"
 _GOES_ON: Final = re.compile(
     r"(?:He|She|They|His|Her|Their|Previously|Formerly|Additionally|Prior to|Before joining|Before that)\b"
 )
@@ -197,9 +191,6 @@ job may begin with "contact" ("Contact tracing researcher"), so that one counts 
 like, or before a bare role."""
 _MANY: Final = re.compile(rf"(?:[\w&’'.-]+ ){{0,3}}?{ROLE}(?<=s)", re.IGNORECASE)
 """A line that names more people than one, and nothing else: "Contributors", "Related experts"."""
-_CARRIES_ON: Final = re.compile(r"by\s")
-_ENDS_A_SENTENCE: Final = re.compile(r"[.!?:;][”\"')\]]*\s*$")
-_WHO_DID: Final = re.compile(r",\s+who\s+\w+ed\b")
 _SPOKEN: Final = re.compile(r"\b(?:I|[Ww]e|[Yy]ou|me|us|[Yy]our|our|my|[Ll]et['’]s)\b|[?!]\W*$")
 """Words of somebody talking, to somebody. "US" and "Our World" are names."""
 _WHO: Final = re.compile(r",?\s+(?:who|whose)\b")
@@ -549,7 +540,7 @@ def _set_beside(
 ) -> str | None:
     """What a byline, a list of authors or a heading sets beside the author's name."""
     block = blocks[index]
-    if _goes_on_with_by(blocks, index):
+    if goes_on_with_by(blocks[index - 1] if index else None, block):
         return None
     end = min((start for start, _ in named if start >= span[1]), default=len(block))
     before, written, after = block[: span[0]], block[span[0] : span[1]], block[span[1] : end]
@@ -577,7 +568,7 @@ def _set_beside(
             beside = ""
     if not beside and not after.strip() and index + 1 < len(blocks):
         line = blocks[index + 1]
-        a_role = _ROLE_LINE.match(line) if len(line) <= 160 and _SAYS.search(line) is None else None
+        a_role = _ROLE_LINE.match(line) if len(line) <= 160 and SAYS.search(line) is None else None
         if a_role is not None and _MEETS.search(a_role[0]) is not None:
             a_role = None
         a_label = _is_a_label(line, of_one=not named) or _opens_a_section(blocks, index, others, ranks)
@@ -591,24 +582,12 @@ def _set_beside(
     return f"{full}, {beside}" if beside else full
 
 
-def _goes_on_with_by(blocks: Sequence[str], index: int) -> bool:
-    """Whether the line at `index` carries on the sentence of the line above, with "by" and somebody it
-    mentions: "Low water is a term coined in 1955 / by Mara Quell, a hydrologist, who ...". It runs on past
-    what they are, as no byline does, and the line above has a verb and no end."""
-    block = blocks[index]
-    if _CARRIES_ON.match(block) is None:
-        return False
-    if index and (_ENDS_A_SENTENCE.search(blocks[index - 1]) or _SAYS.search(blocks[index - 1]) is None):
-        return False
-    return _WHO_DID.search(sentences(block[:_READ_AHEAD])[0]) is not None
-
-
 def _is_what_they_say(blocks: Sequence[str], name: str, words: str) -> bool:
     """Whether `words`, after a name and a colon, are what the person says, as an interview prints them, and
     not who they are. Where the name opens several paragraphs so, only a line without a verb is a role."""
     if _SPOKEN.search(words) is not None:
         return True
-    if _SAYS.search(words) is None:
+    if SAYS.search(words) is None:
         return False
     if _ROLE_LINE.match(_WHO.split(words)[0]) is None:
         return True
@@ -737,7 +716,9 @@ def bylined_names(
     names: list[str] = []
     masthead = _masthead(page.blocks, title)
     for index, block in enumerate(masthead):
-        if page.own_lines is not None and block not in page.own_lines or _goes_on_with_by(masthead, index):
+        if page.own_lines is not None and block not in page.own_lines:
+            continue
+        if goes_on_with_by(masthead[index - 1] if index else None, block):
             continue
         opening = block[:_LONGEST_SUBJECT]
         if (byline := _BYLINE.match(block)) is not None:

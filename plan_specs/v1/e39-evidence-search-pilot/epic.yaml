@@ -310,7 +310,6 @@ spec:
       dependsOn:
       - ext-v1-e09-t29-v1-promoted-from-dev-to-main
       - t33
-      - t35
       - t38
       - t41
       - t07
@@ -1000,5 +999,25 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e39-t43-each-argument-has-its-own-landscape-page
+    - id: t44
+      kind: Task
+      name: 'The first search after a cold start stays under 8 seconds through the season'
+      description: >-
+        A new environment's first search stays under 8 s with the cold start through the
+        season, by the ruled change.
+      inputs:
+        specRef: plan_specs/v1/e39-evidence-search-pilot/t44-the-first-search-stays-under-8-seconds-through-the-season.yaml
+        goalRef: v1-e39-t44-the-first-search-stays-under-8-seconds-through-the-season
+      dependsOn:
+      - t35
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e39-t44-the-first-search-stays-under-8-seconds-through-the-season reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e39-t44-the-first-search-stays-under-8-seconds-through-the-season
 status:
   phase: Pending

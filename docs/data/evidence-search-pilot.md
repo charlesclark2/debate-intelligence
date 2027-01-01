@@ -130,6 +130,22 @@ after 2000ms url=http://127.0.0.1:8080/healthz`, and the count's search for `not
 ready`. The lines were matched by their length, their number and the adapter's source (release 1.1.0),
 not read out.
 
+**Prod's round, 2027-01-01: within 8 s.** The first round on format 5 that caught a cold start: two first
+searches on 4 environments, on index `4243dbe4c484b089`, which dev serves too. The bytes are the search
+half's. The card half loaded once, and there was no refusal line. The image's digest was not recorded.
+
+| Case | Init Duration (ms) | SQLite bytes, object bytes | Index load | Load parts (ms): manifest, reading, unzstd, object sha256, writes, open | Query, the rest (ms) | First search | With the cold start | 8 s reached at about, of this SQLite file |
+|---|---:|---|---:|---|---|---:|---:|---:|
+| (i) | 2467, on an earlier request | 574865408, 393212847 | 4.72 | 49, 1854, 1660, 293, 861, 2 | 40, 206 | 4.97 | | 0.94 GB |
+| (ii) | 2504 | 574865408, 393212847 | 4.54 | 26, 1776, 1592, 285, 861, 3 | 37, 192 | 4.77 | 7.27 | 0.67 GB |
+
+It stands in for dev's round, which had no cold start (the PM's ruling, 2027-01-01), and closes `v1-e39-t35`.
+**The aim ruled for that task is missed.** The wait was to stay under 8 s until 2027-06-20, and its estimate
+was 5.0 s. The search half grew from 528,052,224 bytes with the week of 2026-12-15 to 574,865,408 with the
+week of 2026-12-29, about 23 MB a week. At that rate 0.67 GB is about four weeks away, near the end of
+January. That rests on one round and two holiday weeks. Past 8 s nothing breaks: a new environment's first
+search is slower. `v1-e39-t44` carries it on.
+
 **Round 3 is index format 4's** (`v1-e39-t33`), on the index the weekly run of 2026-12-23 published;
 it was the evening of 2026-12-24 in Chicago. **The 8 s target was missed.** With the cold start the wait is 10.07 s: 3.12 s less than round 2's, on an index 8% larger, and still over 8 s.
 `v1-e39-t33` had estimated about 8.0 s at this size; decompression took 4,185 ms, against about 3,130 ms by that

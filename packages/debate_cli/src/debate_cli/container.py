@@ -1060,8 +1060,15 @@ class ServiceContainer:
     a command actually asks for it, so `debate-research --help` and `--version` stay instant.
     """
 
-    def __init__(self, *, settings_loader: Callable[[], Settings] | None = None) -> None:
+    def __init__(
+        self,
+        *,
+        settings_loader: Callable[[], Settings] | None = None,
+        on_long_download_wait: Callable[[], None] | None = None,
+    ) -> None:
         self._settings_loader = settings_loader
+        # Every S3 store below is given it: what a stopped command says while it waits (v1-e32-t74).
+        self._on_long_download_wait = on_long_download_wait
         self._instances: dict[str, object] = {}
         self._paid_call_made = False
 
@@ -2915,6 +2922,7 @@ class ServiceContainer:
 
         def bucket_store() -> S3EvidenceObjectStore:
             return S3EvidenceObjectStore(
+                on_long_wait=self._on_long_download_wait,
                 bucket=str(storage.s3.bucket),
                 client=client,
                 profile=storage.s3.aws_profile,
@@ -3023,6 +3031,7 @@ class ServiceContainer:
             # digest is present, for the report stage, retention and `caselist status` alike (v1-e40-t13).
             bucket_mode=self._in_bucket_mode,
             versions=S3EvidenceVersionStore(
+                on_long_wait=self._on_long_download_wait,
                 bucket=str(storage.s3.bucket),
                 profile=storage.s3.aws_profile,
                 profile_setting=_EVERYDAY_PROFILE_SETTING,
@@ -3072,6 +3081,7 @@ class ServiceContainer:
             # The everyday profile, which may list versions under the removable prefixes
             # (v1-e29-t06). Where that grant is not applied, the plan says they were not counted.
             remote_versions=S3EvidenceVersionStore(
+                on_long_wait=self._on_long_download_wait,
                 bucket=str(storage.s3.bucket),
                 profile=storage.s3.aws_profile,
                 profile_setting=_EVERYDAY_PROFILE_SETTING,
@@ -3157,12 +3167,14 @@ class ServiceContainer:
         client = self._s3_client(profile=profile, profile_setting=_REMOVAL_PROFILE_SETTING)
         return TakedownAccess(
             versions=S3EvidenceVersionStore(
+                on_long_wait=self._on_long_download_wait,
                 bucket=str(storage.s3.bucket),
                 profile=profile,
                 profile_setting=_REMOVAL_PROFILE_SETTING,
                 client=client,
             ),
             objects=S3EvidenceObjectStore(
+                on_long_wait=self._on_long_download_wait,
                 bucket=str(storage.s3.bucket),
                 client=client,
                 profile=profile,
@@ -3533,6 +3545,7 @@ class ServiceContainer:
         if not storage.s3.bucket:
             raise EvidenceStoreNotConfigured(settings.environment)
         return S3EvidenceObjectStore(
+            on_long_wait=self._on_long_download_wait,
             bucket=str(storage.s3.bucket),
             client=self._s3_client(profile=storage.s3.aws_profile, profile_setting=_EVERYDAY_PROFILE_SETTING),
             profile=storage.s3.aws_profile,

@@ -21,36 +21,51 @@ spec:
     **Stop at a proposal; the PM rules before any code or call.** v1-e32-t14 gives a card a role
     only when a heading or the start of its tag says it, so most chains are empty: teams rarely
     label a 1AC. This task asks a model for the role of the cards left over. It supersedes t14's
-    "never guessed" for these cards alone. A team's own label always wins and is never sent for
-    a second opinion.
+    "never guessed" for these cards alone. A team's own label always wins. A labelled card is
+    sent only in the free test below. (PM amendment, 2027-01-01: the proposal is accepted, and
+    this text carries its rulings. The coach approved what each role means and the look of a
+    sorted row that day. Every model call waits for the policy's sentence on the test.)
     **What is asked.** For each DA and advantage, the most-read distinct tags with no role, up
-    to 40, in batches. The model is sent the position's name, kind and description, each card's
-    tag and sub-headings after the name scrub, and the tags of the cards just before and after
-    it. It is sent no evidence, cite, school, team code, debater, tournament, round or file
-    path. It answers with one id per card: a role the position's kind allows, framework, answer,
-    or unclear, and how sure it is. Answer and unclear fill nothing. Code refuses any other
-    answer.
+    to 40, 20 cards of one position to a call. A card is asked about once, with its most-read
+    tag, and the row prints that tag and never another copy's. A card that another copy labels
+    isn't asked: the label most teams gave wins, and on a tie no model is asked, because the
+    policy lets a model see a labelled card only in the test. A tied card shows as it does
+    today. Cards under an "AT:" heading are left out. The model is sent the position's name,
+    kind and description, each card's tag and sub-headings after the name scrub, and the tags
+    of the cards just before and after it. It is sent no evidence, cite, school, team code,
+    debater, tournament, round or file path. It answers with one id per card: a role the
+    position's kind allows, framework, answer, reply, or unclear, and how sure it is. Answer,
+    reply and unclear fill nothing. An answer is the other side's argument against this one:
+    the affirmative's against a DA, the negative's against an advantage, turns on the link,
+    internal link or impact included. A reply is the side that runs the argument defending it
+    with a card that proves none of its parts. A card that proves a part is that part: a
+    negative team backing its DA's link is a link. Code refuses any other answer.
     **The warning from before.** v1-e32-t07 and t66 asked a model which argument a card belongs
     to, among about 90. Its best first-sample score was 0.750 against a bar of 0.85, so that
     stage is off. This question is smaller, about eight answers with the argument already known,
     but that does not prove it will pass.
     **Two tests, both before any debater sees a role.** (1) Free truth: cards that teams did
     label, with the label words taken out of the tag and the headings, at most 300, balanced by
-    role. It shows which roles are confused. These are mostly DA cards, so it cannot stand
-    alone. (2) The coach's sample: 60 unlabelled cards, 30 from each event, drawn from those
-    that would print. The coach picks each role on a local page before seeing the model's. A
-    model passes when it answers at least 45 of the 60 and is right on at least 85% of those it
-    answers. No more than 2 framework cards may be called impacts. Claude Haiku 4.5 and Claude
-    Sonnet 4.6 on Amazon Bedrock are both recorded, and the cheaper one that passes is used. The
-    local classifier of v1-e32-t21, trained on the labelled cards, is scored beside them for
-    nothing; if it passes, no model is needed.
+    role. It shows which roles are confused. Cards under an "AT:" heading are left out, because
+    nobody knows their right answer. These are mostly DA cards, so it cannot stand alone. Its
+    command refuses to run until the policy allows it. (2) The coach's sample: 120 unlabelled
+    cards, half from each event, drawn at once and before any answer, from each position's ten
+    most-read, at most three a position in each page of 60. The coach picks each role on a
+    local page before seeing the model's. The first 60 are read first. Of those the model
+    answered, 93% or more right passes, under 78% fails, and anything between opens the second
+    60 and is settled at 85% of all. At least 45 of 60, or 90 of 120, must be answered. Answer
+    and reply count as one choice in every score. An event where under 75% of the answered
+    cards are right stays off, so the switch is per event. Of the 20 framework tags the coach's
+    count found by meaning, at most 2 may be called an impact; the 36 found by their words are
+    reported beside them. Claude Haiku 4.5 on Amazon Bedrock is read first, and Claude Sonnet
+    4.6 only if Haiku fails. No model is trained or fine-tuned for this, a small local one
+    included, because the policy's prohibited uses rule it out.
     **What prints.** A role from the model is marked "Sorted by AI" beside the card, in the
     chain and in the impact rows. Labelled and sorted cards are ranked together by teams. If
     none passes, nothing changes on the page. **Reuse and cost.** An answer is saved under the
     tag, its neighbours, the position, the prompt version and the model, and is asked again only
-    when one changes. The PM's ceiling, from what a longer prompt cost in October: for about
-    2,100 cards in both events, $3 on Haiku or $9 on Sonnet for the first run, and under $2 a
-    week after. A run stops at a cap of $12 and the report is still made. Saved answers follow
+    when one changes. A run stops at a cap of $4 and the report is still made. Both tests
+    together stop at $3. Saved answers follow
     the policy's clock, a removal and the yearly purge, as the saved summaries do, and its store
     and scan code is the model to follow. The name scan runs over every prompt and cassette, and
     a hit stops the stage.
@@ -75,7 +90,8 @@ spec:
       - docs/policies
     forbidden:
       - "Code or a model call before the PM's ruling on the proposal"
-      - "A model call before the policy's paragraph on card roles is on dev"
+      - "A model call before the policy's paragraph on card roles, with its sentence on the test, is on dev"
+      - "A model trained or fine-tuned on the corpus, a local one included"
       - "A provider other than Amazon Bedrock"
       - "A team's own label changed by a model"
       - "A model's role shown without its mark, or to a debater before the coach's sample passes"
@@ -95,8 +111,9 @@ spec:
         the prompt, both tests' draws and the measured cost of each model, and is ruled on.
     - id: ac2
       description: >-
-        A labelled card is never sent, an answer outside the allowed roles is refused,
-        answer and unclear fill nothing, and each printed model role carries its mark, by
+        A labelled card is never sent outside the free test, not even when copies' labels tie;
+        an answer outside the allowed roles is refused,
+        answer, reply and unclear fill nothing, and each printed model role carries its mark, by
         tests shown failing first.
     - id: ac3
       description: >-
@@ -108,8 +125,8 @@ spec:
         made, by tests.
     - id: ac5
       description: >-
-        Both tests are recorded as counts for each model and the local classifier, and one
-        passes or the task closes with the stage off (operator and coach).
+        Both tests are recorded as counts for each model read, and each event alone. The stage
+        is on only for an event that passed, or the task closes with it off (operator and coach).
     - id: ac6
       description: >-
         If one passed, a report made by hand on dev shows filled chains, with the share of

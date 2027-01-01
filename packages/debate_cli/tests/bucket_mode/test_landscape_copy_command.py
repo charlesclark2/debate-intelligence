@@ -28,6 +28,7 @@ from debate_core.application.caselist.run_lock import BucketWriteGuard, RunTermi
 from debate_core.application.landscape_page_sizes import measure_landscape_pages
 from debate_core.application.landscape_run import BUNDLE_FILES
 from debate_core.domain.landscape_pages import LandscapePageSizes
+from debate_core.integrations import cancelled_downloads
 from debate_core.integrations.s3 import S3EvidenceObjectStore
 from debate_core.testing.landscape_run import SOURCES, SYNTHETIC_RUN_TOPIC, plant_synthetic_run
 
@@ -276,24 +277,26 @@ def test_a_stop_while_a_download_thread_starts_waits_for_that_thread(
 
     The download then holds its file back until the local copy is deleted, and for 0.3 s at most: a step
     that does not wait for it deletes first, and the file is written again, every time. A second signal
-    lands once the step is waiting. asyncio's own five-minute limit on that wait is cut to nothing here.
+    lands once the step is waiting. asyncio's own five-minute limit on its threads is cut to nothing here.
     """
     copying = TwoBuckets(world)
     assert world.run(*copying.save("--execute"))["exit_code"] == ExitCode.OK
     get_file, download = S3EvidenceObjectStore.get_file, S3EvidenceObjectStore._get_file  # pyright: ignore[reportPrivateUsage]
     start, delete = threading.Thread.start, landscape_copy._delete  # pyright: ignore[reportPrivateUsage]
+    wait_for = cancelled_downloads._ended  # pyright: ignore[reportPrivateUsage]
     waited_for, deleted = threading.Event(), threading.Event()
     happened: list[str] = []
     downloading: list[threading.Thread] = []
 
-    class Downloads(ThreadPoolExecutor):
-        def shutdown(self, wait: bool = True, *, cancel_futures: bool = False) -> None:
-            waited_for.set()
-            super().shutdown(wait, cancel_futures=cancel_futures)
+    async def waiting(thread: Any, on_long_wait: Any) -> None:
+        waited_for.set()
+        await wait_for(thread, on_long_wait)
 
     async def on_a_new_thread(store: S3EvidenceObjectStore, key: str, destination: Path) -> Any:
         if key == f"{PREFIX}schools.md":
-            asyncio.get_running_loop().set_default_executor(Downloads(thread_name_prefix="schools.md"))
+            asyncio.get_running_loop().set_default_executor(
+                ThreadPoolExecutor(thread_name_prefix="schools.md")
+            )
         return await get_file(store, key, destination)
 
     def interrupted(thread: threading.Thread) -> None:
@@ -316,6 +319,7 @@ def test_a_stop_while_a_download_thread_starts_waits_for_that_thread(
             happened.append("deleted")
             deleted.set()
 
+    monkeypatch.setattr(cancelled_downloads, "_ended", waiting)
     monkeypatch.setattr(S3EvidenceObjectStore, "get_file", on_a_new_thread)
     monkeypatch.setattr(S3EvidenceObjectStore, "_get_file", held_back)
     monkeypatch.setattr(threading.Thread, "start", interrupted)

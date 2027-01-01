@@ -149,7 +149,9 @@ def test_the_last_page_is_read_for_a_credit_without_a_byline_when_the_pdf_is_lon
 
 # A name under the title ----------------------------------------------------------------------------
 
-COVER: Final = [TITLE, "Harbor Foundation", "May 2015"]
+COVER: Final = [TITLE, "Harbor Foundation", "Who We Are Today"]
+"""A cover with its title in large type, and under it the name of a part of the report."""
+EPIGRAPH: Final = [*BODY, "The clerks kept their books in the old customs house by the lower dock."]
 THESIS: Final = [
     "Submitted to the Department of Hydrology of Harbor University",
     "in partial fulfillment of the requirements for the degree of",
@@ -206,14 +208,10 @@ def test_a_name_under_the_title_that_the_page_explains_is_the_author_without_a_b
             )
         ],
         pytest.param(COVER, TITLE, [MARA], id="the cover's title"),
-        pytest.param(
-            [*BODY, "The clerks kept their books in the old customs house by the lower dock."],
-            TITLE,
-            [MARA],
-            id="after an epigraph",
-        ),
+        pytest.param(EPIGRAPH, TITLE, [MARA], id="after an epigraph"),
         pytest.param([], TITLE, [], id="after a cover that is a picture"),
         pytest.param(["Contents", TITLE, "Harbor Foundation"], TITLE, [], id="after a list of contents"),
+        pytest.param(["Harbor Foundation", "May 2015", TITLE], TITLE, [], id="low on a page in one type"),
     ],
 )
 def test_a_later_pages_heading_names_an_author_only_when_it_is_the_works_title_without_a_byline(
@@ -222,13 +220,17 @@ def test_a_later_pages_heading_names_an_author_only_when_it_is_the_works_title_w
     cover = [*down(front[:1], 740.0, 24.0), *down(front[1:], 600.0, 12.0)]
     first = cover if front is COVER else down(front, 740.0, 11.0)
     second = page([MARA, "President and CEO, Harbor Foundation"], title=heading)
-    assert authors(first, second) == guessed(*expected)
+    assert authors(first, second, down(BODY, 740.0, 11.0)) == guessed(*expected)
 
 
-def test_the_title_the_file_states_makes_a_later_pages_heading_the_works_without_a_byline() -> None:
+def test_the_files_title_and_the_largest_type_say_which_heading_is_the_works_without_a_byline() -> None:
     pages = (down(["Harbor Papers", "May 2015"], 740.0, 24.0), page([MARA, PROFESSOR]))
     assert authors(*pages) == {}
     assert authors(*pages, info={"/Title": TITLE}) == guessed(MARA)
+
+    after_an_epigraph = (down(EPIGRAPH, 740.0, 11.0), page([MARA, PROFESSOR]))
+    assert authors(*after_an_epigraph, info={"/Title": "Harbor Papers"}) == {}
+    assert authors(*after_an_epigraph, down(["The Count"], 740.0, 24.0)) == {}
 
 
 def test_a_page_in_one_type_needs_a_degree_or_a_legend_of_its_authors_without_a_byline() -> None:

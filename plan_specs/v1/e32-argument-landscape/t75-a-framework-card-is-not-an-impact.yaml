@@ -1,0 +1,113 @@
+# TASK v1-e32-t75-a-framework-card-is-not-an-impact - A framework card is not ranked as an impact, and the impact blocks stop repeating themselves
+# Epic: E32 Argument Landscape Reports | Release: v1.2 (Argument landscape & file building) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e32-t75-a-framework-card-is-not-an-impact
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.2
+    debate/epic: v1-e32-argument-landscape
+  annotations:
+    debate/title: "A framework card is not ranked as an impact, and the impact blocks stop repeating themselves"
+spec:
+  # Filed by the PM, 2027-01-01, from the coach's read of the military AI report on 2026-12-31. No
+  # model is used.
+  description: >-
+    **The fault.** A card whose tag opens "Extinction outweighs" was the top impact of an
+    advantage. The rule in impacts.py counts any tag that opens with an impact word, such as
+    extinction, outweighs, magnitude or probability. A card that says how to compare impacts, or
+    which ethics to judge by, is a framework card. It sits under the advantage because the team
+    filed it there, so it stays with the position but leaves the impact rows, the chain's Impact
+    and impact_cards.csv, and prints as its own row, "Framework".
+    **Count first; the PM rules on the words before the rule is built.** The session counts, on
+    the newest hsld26 and hspolicy26 snapshots, which distinct tags under a DA or advantage
+    speak of outweighing, moral uncertainty, future generations, util, or what comes first, and
+    how many teams read each. It proposes the words and lists what would move and what would
+    not. A tag such as "Warming outweighs" may be either, so the list shows those apart. The
+    framework words win over an Impact heading only if the counts support it. Tags may go to the
+    PM (policy 1.22); nothing else from a file may, and no real tag goes in the repository.
+    **The repeats.** "What each impact runs through" names a rank by the impact card's own tag
+    when nothing better is there, which repeats the table above it: 41 of the 42 ranks named on
+    policy's advantages in October. It now prints only ranks named by a scenario, an internal
+    link, a link or the card above, and the block is left out when none is. This replaces the
+    v1-e32-t25 rule that a tag may name a rank; the coach approves that with the proposal. In
+    the link chain, the roles with no card become one line under the table: "No labelled card:
+    uniqueness, link."
+  priority: 2
+  constraints:
+    packages:
+      - debate_core.arguments
+      - debate_core.domain
+      - debate_core.application
+      - packages/debate_core/tests
+      - packages/debate_api/tests
+      - tests/fixtures/landscape
+      - scripts
+      - docs/guides
+    forbidden:
+      - "A model call"
+      - "The rule built before the PM rules on the words"
+      - "A framework card dropped from the report or from the position's team count"
+      - "A real tag, school or team code in the repository"
+  context:
+    - kind: TaskRef
+      name: v1-e32-t14-scenarios-and-link-chains
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e32-t69-a-report-says-what-each-position-argues
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The counts and the proposed words are sent to the PM and ruled on.
+    - id: ac2
+      description: >-
+        A framework card under an advantage or a DA prints in the Framework row and fills no
+        impact row, chain role or impact_cards.csv row, and every other card keeps its
+        place, by tests shown failing first.
+    - id: ac3
+      description: >-
+        A rank that only its own tag would name is not printed again, and the empty roles
+        are one line, on hand-written goldens shown failing first.
+    - id: ac4
+      description: >-
+        The report gives, for both events, the impact rows that changed and the size of each
+        part before and after.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e32-t75-a-framework-card-is-not-an-impact-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.2
+    debate/epic: v1-e32-argument-landscape
+spec:
+  description: >-
+    Framework cards leave the impact rows, and repeated or empty lines leave the impact blocks.
+  goalRef:
+    name: v1-e32-t75-a-framework-card-is-not-an-impact
+  graph:
+    nodes:
+      - id: a-framework-card-is-not-an-impact
+        kind: Task
+        name: Framework cards
+        description: >-
+          Framework cards leave the impact rows, and repeated or empty lines leave the
+          impact blocks.
+        estimatedEffort: 4h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Framework cards checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, -k, landscape and (impact or chain or render)]
+status:
+  phase: Pending

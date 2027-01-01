@@ -1595,5 +1595,66 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e32-t73-a-stopped-landscape-copy-waits-for-its-downloads
+    - id: t74
+      kind: Task
+      name: 'A cancelled download never writes its file afterwards'
+      description: >-
+        When a command is stopped while it downloads a file from S3, the file isn't written
+        after the command has cleaned up.
+      inputs:
+        specRef: plan_specs/v1/e32-argument-landscape/t74-a-cancelled-download-never-writes-its-file-afterwards.yaml
+        goalRef: v1-e32-t74-a-cancelled-download-never-writes-its-file-afterwards
+      dependsOn:
+      - t73
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e32-t74-a-cancelled-download-never-writes-its-file-afterwards reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e32-t74-a-cancelled-download-never-writes-its-file-afterwards
+    - id: t75
+      kind: Task
+      name: 'A framework card is not ranked as an impact, and the impact blocks stop repeating themselves'
+      description: >-
+        Framework cards leave the impact rows, and repeated or empty lines leave the impact
+        blocks.
+      inputs:
+        specRef: plan_specs/v1/e32-argument-landscape/t75-a-framework-card-is-not-an-impact.yaml
+        goalRef: v1-e32-t75-a-framework-card-is-not-an-impact
+      dependsOn:
+      - t14
+      - t69
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e32-t75-a-framework-card-is-not-an-impact reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e32-t75-a-framework-card-is-not-an-impact
+    - id: t76
+      kind: Task
+      name: 'A model sorts the cards no team labelled into uniqueness, link, internal link, impact, inherency, solvency or framework'
+      description: >-
+        A checked model role, clearly marked, for the cards no team labelled.
+      inputs:
+        specRef: plan_specs/v1/e32-argument-landscape/t76-an-unlabelled-card-gets-its-role-from-a-model.yaml
+        goalRef: v1-e32-t76-an-unlabelled-card-gets-its-role-from-a-model
+      dependsOn:
+      - t75
+      - t21
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e32-t76-an-unlabelled-card-gets-its-role-from-a-model reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e32-t76-an-unlabelled-card-gets-its-role-from-a-model
 status:
   phase: Pending

@@ -6,8 +6,8 @@ could stay in the Mac's temporary folder. So every download from S3 to a file go
 :func:`download_in_a_thread`, which passes a cancel on only once its thread has ended.
 
 A signal raised while asyncio closes its loop (a second SIGTERM) ends the wait, and the command, at once. The
-thread therefore holds on to its caller: a `TemporaryDirectory` the caller is inside is then deleted after the
-thread has ended, and not before.
+thread's own future still holds on to the waiting caller, so a `TemporaryDirectory` the caller is inside is
+deleted after the thread has ended, and not before.
 
 The wait has no limit, because any limit would leave the file behind again. On a dead network it lasts as
 long as botocore keeps trying.
@@ -47,7 +47,6 @@ async def download_in_a_thread[T](
     """
     # Not the executor's own future: a signal raised while the thread starts means it is never returned.
     thread: Future[None] = Future()
-    caller = [asyncio.current_task()]
 
     def run() -> T:
         if not thread.set_running_or_notify_cancel():
@@ -56,7 +55,6 @@ async def download_in_a_thread[T](
             return download()
         finally:
             thread.set_result(None)
-            caller.clear()
 
     try:
         return await asyncio.get_running_loop().run_in_executor(threads, contextvars.copy_context().run, run)

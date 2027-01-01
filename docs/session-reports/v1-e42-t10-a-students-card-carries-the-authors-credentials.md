@@ -963,3 +963,30 @@ this report is ACCEPTED. A later review is appended after this one; this one is 
 - **The question:** yes, the command line's note gets a small task of its own, in the next PM batch. It never runs beside `v1-e09-t89`, `t102` or `t103`.
 - **Still open:** ac2, ac3 and ac4 are NOT RUN. Parts 3 and 4 come next, together; part 5 is the operator's.
 - **Left to CI, which must be green before the merge:** the rest of the suite, `tests/smoke` and `bucket_mode`.
+
+## PM review
+
+<!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
+this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
+
+**Verdict:** ACCEPTED
+<!-- ACCEPTED / CHANGES_REQUESTED -->
+
+**Reviewed by / date:** PM (Claude), 2026-12-31
+
+**Notes:** Accepted, as a partial: part 3, and part 4's replay with no release and no pin. Nobody's cards or pages change at this merge.
+
+- **Read:** the whole change at 8bfc82b against the ten rulings. The coach's two sentences are word for word, and the one on Cut a card shows only once a version is pinned. Stopping before the pin was right. No fault found.
+- **The coach** opened the three sample pages on 2026-12-31 and approved them.
+- **Tests:** joined with dev at 95344ced, 946 passed: the cut worker, the cut page and its words, the cite evaluation, the runbook's check, `tests/docs` and `tests/specs`.
+- **Planted faults:** 8, and the tests caught every one.
+- **Not repeated:** the replay on the 30 golden cards. Its answers are on the coach's Mac, so the figures stand on the session's own count.
+- **The question, ruled: option 1.** The 0.65 line is a recorded miss at 0.538, and it stays one in `docs/data/cite-accuracy.md`. It no longer decides the pin. This is decided after the figure was seen, and the document says so.
+  - **Why:** the level measures how many cards get credentials, not whether they are right. Six of the 26 cards are never asked about, by rulings that protect the author's name, so the web could reach 0.769 at most. A card left without credentials is no worse than today's, and its page says so. The counts of credentials the page doesn't state and of a model's words shown as verified are both 0, and the rise is clear of chance.
+  - **What takes its place, set before anyone has seen it:** the coach reads ten new cards with credentials that a model wrote, at least five of them web cuts. All ten must give the cite's own author a role the article states. One that gives somebody else's role, or a role the article doesn't state, takes the pin out before `dev` is promoted to `main`.
+  - **A later version of `cite.choose`** must score at least 0.538 the web's way.
+- **The release and the pin** are one small commit of their own, after this merge. Option 3 stays closed: both of its halves undo rulings that hold.
+- **The two other texts** the report lists, the data-use policy's and the Students and AI page's, go to the coach for approval. They are needed before prod has the pin, not before dev has it.
+- **v1-e05-t26** changes the prices that `test_cut_job_credentials.py` is worked out from. It merges after this, with that test's three figures corrected.
+- **Still open:** ac4's dev web cut is NOT RUN, and waits for the pin.
+- **Left to CI, which must be green before the merge:** the rest of the suite, `tests/smoke` and `bucket_mode`. The six browser tests that failed once on the busy Mac are in `test_cut_page_in_chromium.py` and `test_web_cut_dev_journey.py`.

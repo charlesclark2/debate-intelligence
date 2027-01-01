@@ -119,12 +119,15 @@ def test_a_lower_case_byline_under_a_title_with_a_verb_still_names_the_author(
 @pytest.mark.parametrize(
     ("last", "expected"),
     [
-        (["Text by Professor Mara Quell, v 1.2, April 2022"], [MARA]),
-        (
+        pytest.param(
+            ["Text by Professor Mara Quell, version 3, May 2015"], [MARA], id="with a title and a date"
+        ),
+        pytest.param(
             ["Words by Senior Fellow Mara Quell and Dr Tobin Asher", "harbor.example", "2"],
             [MARA, "Dr Tobin Asher"],
+            id="of two, above an address",
         ),
-        pytest.param(["Design by Professor Mara Quell, April 2022"], [], id="of the design"),
+        pytest.param(["Design by Professor Mara Quell, May 2015"], [], id="of the design"),
         pytest.param(["By Professor Mara Quell"], [], id="of nothing named"),
         pytest.param(["Text by Mara Quell", "Text by Tobin Asher"], [], id="two credits"),
         pytest.param(["Text by Mara Quell and the clerks of the board"], [], id="with somebody unnamed"),

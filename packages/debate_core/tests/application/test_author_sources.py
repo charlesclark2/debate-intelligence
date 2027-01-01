@@ -426,7 +426,7 @@ def test_a_credential_printed_in_a_pdf_is_shown_checked_and_dated_as_any_other(t
 @pytest.mark.parametrize(
     ("credit", "written"),
     [
-        pytest.param("Text by Professor Mara Quell, April 2022", "Professor", id="their own title"),
+        pytest.param("Text by Professor Mara Quell, May 2015", "Professor", id="their own title"),
         pytest.param("Text by Mara Quell. Design by Professor Dana Pike.", None, id="another's title"),
     ],
 )

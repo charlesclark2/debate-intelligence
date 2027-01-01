@@ -1,6 +1,6 @@
 """The line at a PDF's end that says who wrote its text (v1-e09-t105).
 
-A leaflet or a brief may name its author only there: "Text by Professor Mara Quell, v 1.2, April 2022".
+A leaflet or a brief may name its author only there: "Text by Professor Mara Quell, version 3, May 2015".
 :func:`read_closing_credit` reads it where it says that the **text** is theirs: a "Design by" or a bare "By"
 names nobody, since at a page's end that may be anybody.
 

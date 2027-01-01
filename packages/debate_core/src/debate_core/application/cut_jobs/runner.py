@@ -87,6 +87,7 @@ from debate_core.application.cite_gaps import gaps_of, without_gaps
 from debate_core.application.claim_reading import ClaimReading
 from debate_core.application.cut_jobs.limits import (
     JobFetches,
+    MoneyForACard,
     WatchedArticles,
     WatchedCitePages,
     WatchedModel,
@@ -182,6 +183,9 @@ class CutPipeline:
     """What part of `spend` Anthropic bills, or None when every route is Bedrock's (`v1-e42-t14`)."""
     short_text_characters: int = field(kw_only=True)
     """A page whose saved text is shorter is not a whole article, as `find` counts it (`v1-e43-t02`)."""
+    money: MoneyForACard | None = None
+    """What says whether the job may go on past an article its limit refused (`v1-e42-t34`). None when a
+    card's calls can't be priced: the first refused call then ends the job."""
     card_types: frozenset[CardType] = frozenset()
     """The types a cut may be made for: none unless a typed version is promoted (v1-e09-t34)."""
 

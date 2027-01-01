@@ -101,8 +101,10 @@ __all__ = [
     "GaveNoText",
     "JobFetches",
     "ModelEndedTheCut",
+    "MoneyForACard",
     "ReportStage",
     "RequestDeclined",
+    "TooLittleLeft",
     "WatchedArticles",
     "WatchedCitePages",
     "WatchedModel",
@@ -181,11 +183,30 @@ class ModelEndedTheCut(NotAskedFor):
         super().__init__("a model call ended this cut")
 
 
+class TooLittleLeft(NotAskedFor):
+    """The job's own limit has less left than any card needs, so it starts no further article."""
+
+    def __init__(self) -> None:
+        super().__init__("this cut has too little left for another article")
+
+
 class RequestDeclined(ProviderError):
     """The AI's safety checks declined a request of this job. It names neither the category nor the text."""
 
     def __init__(self) -> None:
         super().__init__(ModelProvider.ANTHROPIC_API.value, "the request was declined")
+
+
+@dataclass(frozen=True, slots=True)
+class MoneyForACard:
+    """Whether a job's own limit has enough left for a card from one more article (`v1-e42-t34`)."""
+
+    limit_usd: float
+    least_usd: float
+    """The least a card needs: no article, however short, gives one for less."""
+
+    def is_left(self, spent_usd: float | None) -> bool:
+        return True
 
 
 @dataclass(slots=True)

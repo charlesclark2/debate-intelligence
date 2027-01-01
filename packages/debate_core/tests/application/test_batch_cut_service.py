@@ -19,7 +19,8 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
-from typing import Final
+from datetime import date
+from typing import Any, Final, cast
 
 import pytest
 from pydantic import BaseModel
@@ -38,9 +39,19 @@ from debate_core.application.batch_cut_service import (
     SpendTally,
     batch_need,
 )
-from debate_core.application.budget import BudgetExceededError, UnpricedModelError
+from debate_core.application.budget import (
+    BudgetExceededError,
+    BudgetGuard,
+    BudgetLimits,
+    BudgetRun,
+    CalendarMonth,
+    CallCeiling,
+    Spend,
+    UnpricedModelError,
+)
 from debate_core.application.card_types import CutRequest, CutResult
 from debate_core.application.errors import ProviderUnavailable
+from debate_core.application.ports.model_router import ModelRouter
 from debate_core.application.query_expansion import ARGUMENT_TAXONOMY_PATH, load_argument_taxonomy
 from debate_core.domain import AccessStatus, ArticleIdentifiers, ProvenanceMode, VerificationStatus
 from debate_core.domain.model_contracts import ModelParams, ModelPrompt, ModelResponse, TaskClass
@@ -172,7 +183,12 @@ class Batch:
     service: BatchCutService
 
     async def cut(
-        self, names: Sequence[str | tuple[str, AccessStatus]], *, wanted: int, concurrency: int = 1
+        self,
+        names: Sequence[str | tuple[str, AccessStatus]],
+        *,
+        wanted: int,
+        concurrency: int = 1,
+        passes_over_too_dear: bool = False,
     ) -> BatchReport:
         candidates = [
             BatchCandidate(
@@ -185,14 +201,19 @@ class Batch:
         ]
         return await self.service.cut(
             BatchCutRequest(
-                candidates=candidates, wanted=wanted, need=NEED, owner_id=STUDENT, concurrency=concurrency
+                candidates=candidates,
+                wanted=wanted,
+                need=NEED,
+                owner_id=STUDENT,
+                concurrency=concurrency,
+                passes_over_too_dear=passes_over_too_dear,
             )
         )
 
 
 def batch(
     pages: Mapping[str, str | AccessStatus],
-    router: EveryPageRouter | None = None,
+    router: ModelRouter | None = None,
     spend: SpendTally | None = None,
     command_spend: CommandSpend | None = None,
 ) -> Batch:
@@ -525,6 +546,100 @@ async def test_a_call_the_guard_cannot_price_under_a_limit_ends_the_run_before_a
     assert report.stop_reason is BatchStopReason.BUDGET_EXCEEDED
     assert run.fetching.asked == [url("news")]
     assert report.verified == ()
+
+
+# ------------------------------------------------------------------------------------------------
+# An article too dear for what is left, when the caller asks to go on (v1-e42-t34)
+# ------------------------------------------------------------------------------------------------
+
+
+async def test_an_article_the_runs_own_limit_refuses_is_passed_over_when_the_caller_asks() -> None:
+    run = batch(PAGES, EveryPageRouter(refuse={1: budget_refusal()}))
+
+    report = await run.cut(["news", "think-tank", "journal"], wanted=1, passes_over_too_dear=True)
+
+    assert statuses(report) == [(1, "BUDGET_EXCEEDED"), (2, "VERIFIED")]
+    assert [entry.passed_over for entry in report.entries] == [True, False]
+    assert report.entries[0].reasons == ("BUDGET_EXCEEDED",)
+    assert report.stop_reason is BatchStopReason.COMPLETE
+    assert run.fetching.asked == [url("news"), url("think-tank")]
+
+
+@pytest.mark.parametrize(
+    "refusal",
+    [
+        *(
+            BudgetExceededError(
+                limit_name=name, limit_usd=3.0, spent_usd=2.9, ceiling_usd=0.3, model_id="model-under-test"
+            )
+            for name in ("per-day", "per-month", "month-to-date")
+        ),
+        UnpricedModelError("model-without-a-price", "input and output price per 1K tokens"),
+    ],
+    ids=["the-day", "the-month", "the-month-to-date", "no-price"],
+)
+async def test_any_other_refusal_ends_the_walk_whatever_the_caller_asks(refusal: Exception) -> None:
+    run = batch(PAGES, EveryPageRouter(refuse={1: refusal}))
+
+    report = await run.cut(["news", "think-tank"], wanted=1, passes_over_too_dear=True)
+
+    assert statuses(report) == [(1, "BUDGET_EXCEEDED")]
+    assert not report.entries[0].passed_over
+    assert report.stop_reason is BatchStopReason.BUDGET_EXCEEDED
+    assert run.fetching.asked == [url("news")]
+
+
+class TwoCentsACall(EveryPageRouter):
+    """Answers as `EveryPageRouter`. Each call may cost two cents and does, and the ledger has it at once."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.spent_usd = 0.0
+
+    async def generate_structured[OutputT: BaseModel](
+        self,
+        task_class: TaskClass,
+        prompt: ModelPrompt,
+        schema: type[OutputT],
+        params: ModelParams | None = None,
+    ) -> ModelResponse[OutputT]:
+        await asyncio.sleep(0.001)
+        answered = await super().generate_structured(task_class, prompt, schema, params)
+        self.spent_usd += 0.02
+        return answered
+
+    def structured_ceiling(self, *_: object) -> CallCeiling:
+        return CallCeiling(model_id="model-under-test", usd=0.02)
+
+    def spent(self, run_id: str, day: date, month: CalendarMonth) -> Spend:
+        return Spend(run_usd=self.spent_usd, day_usd=self.spent_usd, month_usd=self.spent_usd)
+
+
+async def test_two_cuts_at_once_that_go_on_never_take_the_same_money() -> None:
+    """Through the real guard, whose own refusal is the one passed over. Both articles' first calls fit in
+    $0.07 and then only one second call does, though each alone would."""
+    calls = TwoCentsACall()
+    guard = BudgetGuard(
+        calls,
+        limits=BudgetLimits(per_run_usd=0.07),
+        pricer=cast(Any, calls),
+        ledger=calls,
+        run=BudgetRun("run-under-test"),
+    )
+    run = batch(PAGES, guard)
+
+    report = await run.cut(
+        ["news", "think-tank", "journal"], wanted=2, concurrency=2, passes_over_too_dear=True
+    )
+
+    assert sorted(entry.verdict for entry in report.entries) == [
+        "BUDGET_EXCEEDED",
+        "BUDGET_EXCEEDED",
+        "VERIFIED",
+    ]
+    assert calls.prompts.count("card.select") == 2
+    assert calls.spent_usd == pytest.approx(0.06)
+    assert report.stop_reason is BatchStopReason.CANDIDATES_EXHAUSTED
 
 
 # ------------------------------------------------------------------------------------------------

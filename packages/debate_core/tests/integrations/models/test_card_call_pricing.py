@@ -39,6 +39,7 @@ from debate_core.domain.model_contracts import (
     TaskClass,
 )
 from debate_core.integrations.bedrock.router import converse_request
+from debate_core.integrations.models.least_for_a_card import least_for_a_card
 from debate_core.integrations.models.prompt_registry import PromptRegistry
 from debate_core.integrations.models.routing_policy import RoutingPolicy
 from debate_core.integrations.models.usage import ModelPricing
@@ -443,3 +444,41 @@ async def test_a_call_whose_pricing_bound_says_nothing_of_its_real_count_never_w
     await guarding(Answering(used)).generate_structured(CARD, prompt, ContractPassage)
 
     assert warnings(caplog) == []
+
+
+# ---------------------------------------------------------------------------------------------
+# The least a card needs (v1-e42-t34)
+# ---------------------------------------------------------------------------------------------
+
+WEBS_ROUTES = RoutingPolicy.load(CONFIG / "model_routing.prod.yaml")
+WEBS_PRICES = ModelPricing.load(CONFIG / "model_pricing.yaml")
+EMPTY_CALL = (6_000 + len("{}")) * INPUT_USD + ANSWER_USD
+"""What the guard holds for a card call with nothing in it: the wording's bound, and the longest answer."""
+
+
+@pytest.mark.parametrize("cite_version", [None, "1.1.0"], ids=["no-credentials-asked", "credentials-asked"])
+def test_the_least_a_card_needs_is_its_second_calls_hold_and_its_first_calls_least_cost(
+    cite_version: str | None,
+) -> None:
+    """$0.2901426 for card.markup, after the 2,172 tokens of wording that card.select really uses, $0.0071676.
+    The credentials' call comes third. It needs $0.0317 in all, so it never asks for more."""
+    least = least_for_a_card(WEBS_ROUTES, WEBS_PRICES, cite_version=cite_version)
+
+    assert least == pytest.approx(EMPTY_CALL + 2_172 * INPUT_USD)
+    assert least == pytest.approx(0.2973102)
+
+
+def test_the_least_a_card_needs_counts_the_credentials_call_where_it_is_the_dearest() -> None:
+    """With Haiku's route on Sonnet and 20,000 tokens out, the third call's hold is $0.3498066, after both
+    card calls' own wording, 2,172 and 2,018 tokens."""
+    high = WEBS_ROUTES.routes[CARD].model_copy(update={"max_tokens": 20_000})
+    dear = WEBS_ROUTES.model_copy(update={"routes": {**WEBS_ROUTES.routes, TaskClass.HIGH_VOLUME: high}})
+
+    asked = least_for_a_card(dear, WEBS_PRICES, cite_version="1.1.0")
+
+    assert asked == pytest.approx(6_002 * INPUT_USD + 0.33 + (2_172 + 2_018) * INPUT_USD)
+    assert least_for_a_card(dear, WEBS_PRICES, cite_version=None) == pytest.approx(0.2973102)
+
+
+def test_the_least_a_card_needs_is_unknown_without_a_price() -> None:
+    assert least_for_a_card(WEBS_ROUTES, ModelPricing({}), cite_version=None) is None

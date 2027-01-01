@@ -352,6 +352,9 @@ class BatchCutRequest:
     limits: ReadingLimits | None = None
     """`find`'s and `search --auto-cut`'s limits. None, for `daily` and the web's cut, tries `candidates`
     and nothing else ends the walk but N cards and the budget."""
+    passes_over_too_dear: bool = False
+    """Whether an article whose call the run's own limit refuses is passed over for the next one
+    (v1-e42-t34). Only the web's cut from a sentence asks: every command ends at its first refused call."""
 
     def __post_init__(self) -> None:
         if self.wanted < 1:
@@ -396,6 +399,9 @@ class BatchEntry:
     asked: bool = True
     """False when the article was refused before anyone was asked for it: a web cut's limits, its clock and
     the coach's switch still give each result that is left an entry (:class:`NotAskedFor`)."""
+    passed_over: bool = False
+    """True on a BUDGET_EXCEEDED entry that did not end the walk
+    (:attr:`BatchCutRequest.passes_over_too_dear`)."""
 
     @property
     def took_a_place(self) -> bool:

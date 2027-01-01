@@ -265,13 +265,22 @@ def test_logs_that_are_not_one_journeys_give_no_table(
     assert record(tmp_path, audit_log, WORKER, *more) == (status, [said])
 
 
-def test_the_first_line_of_a_journey_says_the_most_it_can_cost_by_devs_limits() -> None:
+def test_the_first_line_of_a_journey_says_what_it_is_held_to_by_devs_limits() -> None:
     """The figures the runbook and the coach were given. One that moves with the code is changed there too."""
     assert journey.what_it_can_cost() == (
-        "These are real cuts. Together they can cost at most $1.50: a cut starts only while its whole $0.75 "
-        "still fits in the account's $1.50 a day. 3 cuts cost about $0.21 to $0.30."
+        "These are real cuts. Together they are held to $1.50: a cut starts only while its whole $0.75 still "
+        "fits in the account's $1.50 a day. One call could pass that, once, by using more than its measured "
+        "bound. 3 cuts cost about $0.21 to $0.30."
     )
     assert journey.MOST_CUTS == 5
+
+
+def test_a_form_still_open_after_every_cut_names_each_kind_of_cut_that_is_given_back() -> None:
+    """The third has been given back since v1-e42-t25."""
+    assert journey.still_open(5) == (
+        "5 cuts were asked for and the form is still open. A joined card, a cut that failed at no cost, and a "
+        "cut with no card that reached its own spending limit, are given back"
+    )
 
 
 def test_an_error_of_the_browsers_is_named_and_its_text_is_not_said(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -78,7 +78,7 @@ spec:
         The report gives, for both events, the impact rows that changed and the size of each
         part before and after.
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

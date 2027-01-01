@@ -6,22 +6,22 @@
 | Spec | [`plan_specs/v1/e32-argument-landscape/t75-a-framework-card-is-not-an-impact.yaml`](../../plan_specs/v1/e32-argument-landscape/t75-a-framework-card-is-not-an-impact.yaml) |
 | Epic / release | `v1-e32-argument-landscape` / `v1.2` |
 | Branch | `task/v1-e32-t75-a-framework-card-is-not-an-impact` |
-| Session status | PARTIAL <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | COMPLETE <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
-**First half only: the counts and a proposal. No rule is built, and the Goal stays `InProgress`** until the PM
-rules on the words (ac1) and the second half is done.
+A framework card, such as the made-up "Extinction outweighs: future people count too", is no longer ranked as an
+impact. It prints in its own row, `Framework`, last in the impact table, and stays in the position, its team count
+and `top_cards.csv`. A rank is no longer named by its own tag, and the roles with no card are one line.
 
-* **Policy is counted in full** on hspolicy26 through 2026-10-27, the newest parsed week in the Mac's store:
-  31,677 cards counted under 17 advantages and 20 DAs.
-* **LD can't be counted from that store.** Its newest parsed hsld26 week is 2026-10-20, before military AI, and
-  neither LD topic it holds has a DA or an advantage in a taxonomy. The published report of 2026-12-22 gives a
-  floor, and [one operator block](#operator-follow-ups) gives the full count. It has not run.
-* **The proposed words find 164 framework cards on Policy, and every tag I could show is a framework tag.** 38 of
-  them are impact cards today. They fill 2 of 92 impact rows, one of them the top impact of an advantage.
-* **A consequence to rule on:** with the tag gone, "What each impact runs through" is named mostly by the card
-  above, where one was there but hidden behind the tag.
+* **The PM ruled on 2027-01-01**, and the coach approved the example on 2026-12-31. [The rulings](#the-rulings-2027-01-01)
+  are below the counts.
+* **Policy through 2026-10-27:** 92 impact rows before and after, and 4 changed, in two advantages. That is what the
+  proposal predicted.
+* **LD through 2026-12-29:** 14 rows, then 13, with 3 changed, all in one advantage (the PM's count).
+* **The report gets a little shorter, not a lot.** Policy's `report.md` is 862 bytes smaller (57,453 to 56,591). Its
+  DA part shrinks by 1,274, but its advantage part grows by 140, because 9 Framework rows are new there.
+* Reports already published stay as they are.
 
 The real tags are in a private file outside the repository, for the PM. Examples here are made up.
 
@@ -70,7 +70,71 @@ impact card.
 Empty link-chain rows: 65 on LD's 15 positions, and 61 on Policy's 37 (both published reports). They take 2,512
 and 2,383 bytes of `report.md`; the lines naming a rank by its tag take 865 and 4,223.
 
+## The rulings, 2027-01-01
+
+**The LD count, run by the coach** with this task's script on hsld26 through 2026-12-29 (military AI, taxonomy 1.0.0):
+
+| What | Count |
+|---|---|
+| Tags the words find | 3, on 17 cards, read by 6 teams. The PM read all three: each is a framework tag |
+| Of those cards, impact cards today | 9 |
+| Of those cards, under an Impact heading | 0 |
+| Tags that could be either | 3, on 10 cards, none an impact card today |
+
+The PM's answers to [the seven questions](#questions-for-the-pm):
+
+1. **The words:** yes, as proposed, anywhere in the tag, for both events.
+2. **"Warming outweighs" and the others:** they stay impact cards.
+3. **A team's own Impact heading wins** over the words.
+4. **One Framework row,** last in the impact table, with the card the most teams read.
+5. **The card above still names a rank,** with its mark. The coach approved the example in section 7 on 2026-12-31,
+   this included.
+6. **When every role is empty,** the one line stands alone with no table.
+7. **The LD block** is not needed: the PM ran the count on a copy that was already on the Mac.
+
+## What changed in the reports
+
+### The impact rows
+
+| | Policy, 2026-10-27 | LD, 2026-12-29 |
+|---|---|---|
+| Rows, before and after | 92, 92 | 14, 13 |
+| Rows changed | 4: 3 in one advantage and 1 in another | 3, all in one advantage |
+| Advantage documents with no labelled impact | 765, then 795 of 1,219 | 63, then 72 |
+| DA documents with no labelled impact | 384 of 683, no change | 31, no change |
+| Ranks named by their own tag | 63, then 0 | 14, then 0 |
+| Ranks named by the card above | 2, then 41 | 0, then 13 |
+| Ranks named by nothing, so left out | 1, then 25 | 0, then 0 |
+| "What each impact runs through" blocks | 33, then 31 | 8, then 8 |
+| Empty rows in the link-chain tables | 83, then 0 | 65, then 0 |
+| Positions with every role empty | 3 | 6 |
+| Framework rows | 12: 9 advantages and 3 DAs | not counted |
+
+LD's figures are the PM's. Policy's are from the new code and the code at `e4cd033`, run side by side, read-only, over
+the same inputs. The position counts and `top_cards.csv` are identical in both runs, so no framework card left a
+position or its team count. None of the 12 rows has a withheld tag. `debate.sqlite3` has the same SHA-256 as before,
+and no file in the data directory changed.
+
+### The size of each part, in bytes of `report.md`
+
+| Part | Policy advantages | Policy DAs | LD, both kinds (after is estimated) |
+|---|---|---|---|
+| The counts at the top | 700, then 672 | 647, then 618 | 1,320, then about 1,260 |
+| Position names and impact tables | 6,896, then 8,403 | 8,293, then 8,550 | 2,202, then about 2,500 |
+| What each impact runs through | 3,645, then 3,572 | 4,209, then 3,341 | 1,129, then about 1,400 |
+| Link chains | 7,185, then 5,919 | 7,878, then 7,244 | 4,247, then about 2,340 |
+| The whole part | 18,426, then 18,566 | 21,027, then 19,753 | 8,898, then about 7,500 |
+
+* **LD's "before" is measured** on the published report of 2026-12-22. **Its "after" is estimated.** The link chains
+  are that report's own, with the empty rows made one line. The runs-through figure takes 13 ranks at Policy's 88
+  bytes a line, and the tables assume 3 Framework rows.
+* **LD's runs-through part grows a little,** because a card above has a longer tag than the impact it replaces.
+* Policy's `report.md` also gains 272 bytes in "How to read the numbers", for the new sentences.
+
 ## The proposal
+
+As sent on 2026-12-31, and built as written here except where a ruling or a note says otherwise.
+
 
 ### 1. The words
 
@@ -91,6 +155,7 @@ A card is a framework card when its tag holds either of these, **anywhere in the
 | Made-up tag | Result |
 |---|---|
 | Extinction outweighs: future people count too | Framework |
+| [2] Extinction outweighs---future people count too | Framework (added by the PM) |
 | 2. Default to util in policy rounds | Framework |
 | Even so, extinction comes first under any framework | Framework |
 | Warming outweighs | Stays an impact card if it is one today |
@@ -109,8 +174,8 @@ A card is a framework card when its tag holds either of these, **anywhere in the
 
 * On Policy 2026-10-27, all 92 rows are still filled, and no DA row changes.
 * "At least 2" because four other rows of that report have an empty tag, which I can't read there.
-* **Policy's rank 1 has a withheld tag.** Its Framework row would show the teams and the cite with an empty tag,
-  as its impact row does today.
+* **Policy's rank 1 has a withheld tag.** Its Framework row was expected to have an empty tag too. Built, it shows a
+  tag: the row counts every framework copy, and their commonest tag is another one.
 * The "either" tags do not move. They mostly weigh the position's own impact against the other side's.
 * The 20 missed tags do not move. Two are impact cards today, neither in a row. Words that caught them
   (`moral`, `ethical`, `consequences`) would also catch claims about costs and duties.
@@ -262,39 +327,64 @@ The changed goldens cover the repeats. The tests that pin the tag as a source ar
    from the prod publish of 2026-12-29 is also on the Mac. I did not read it, and the block makes and deletes its own,
    because the other copy belongs to that runbook.
 
+All seven were ruled on 2027-01-01: [the rulings](#the-rulings-2027-01-01).
+
 ## Plan nodes
 
 | Node | Status | Notes |
 |---|---|---|
-| `a-framework-card-is-not-an-impact` | Not started | Waits for the PM's ruling on the words |
+| `a-framework-card-is-not-an-impact` | Done | The criterion's command passes; see below |
 
 ## Acceptance criteria
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| ac1: the counts and the proposed words are sent to the PM and ruled on | NOT RUN | Policy counted and the proposal written. The LD count is the operator's, and the ruling is the PM's |
-| ac2: the Framework row | NOT RUN | The rule is not built before the ruling |
-| ac3: no repeated rank, and the empty roles on one line | NOT RUN | As ac2; the coach approves the example first |
-| ac4: the rows changed and each part's size, for both events | NOT RUN | After the build |
-| Node: `pytest packages/debate_core/tests -k "landscape and (impact or chain or render)"` | NOT RUN | No code changed |
+| ac1: the counts and the proposed words are sent to the PM and ruled on | PASS | Both events counted; ruled on 2027-01-01 |
+| ac2: the Framework row | PASS | `pytest .../test_framework_cards.py` → 24 passed. 13 of them failed first |
+| ac3: no repeated rank, and the empty roles on one line | PASS | The six changed goldens and the new one, written before the code, failed first and now pass |
+| ac4: the rows changed and each part's size, for both events | PASS | [What changed in the reports](#what-changed-in-the-reports). LD's "after" sizes are estimated, as the PM asked |
+| Node: `pytest packages/debate_core/tests -k "landscape and (impact or chain or render)"` | PASS | 386 passed in 49 s, with `-n 4` |
+
+**The red run.** The goldens were committed first (`2206086`), then the tests with a rule that finds nothing
+(`4e5bb2f`): 49 failed and 442 passed, 46 at an assertion and 3 on the old five-source order. The seventh new test,
+that a framework card stays in the position, passed from the start, because nothing had moved it. It fails when the
+code drops framework cards from the position.
+
+**Planted breaks.** Eight, each in a scratch copy, and each caught by the new file: the heading not winning, a
+framework card as the card above, a framework tag as an impact, framework cards dropped from the position, the
+leading number not skipped, two Framework rows, the one line missing from the scan's fixed lines, and a withheld
+framework tag not counted.
 
 ## Files changed
 
-- This report only.
+- `packages/debate_core/src/debate_core/arguments/landscape/`: `impacts.py` (the words), `link_chains.py` (no role, and
+  a tag names no rank), `render.py` (the row, the shorter block, the one line, "How to read").
+- `packages/debate_core/src/debate_core/domain/landscape_report.py`: the report's framework cards, and no `TAG` source.
+- `packages/debate_core/src/debate_core/application/landscape_report.py`: picks each position's framework card.
+- `docs/guides/landscape-taxonomy.md`: "Scenarios and link chains".
+- `tests/fixtures/landscape/`: the new `framework_cards/`, the golden report, five variants and their READMEs.
+- `packages/debate_api/tests/fixtures/landscape_pages_golden/`: three pages. The site's code did not change.
+- Tests: the new `test_framework_cards.py`, and the files that pinned the tag as a source.
 
 ## Tests added and removed
 
 | Tests added | Tests removed | Seconds added |
 |---|---|---|
-| 0 | 0 | 0 |
+| 7 functions, 24 cases | 5 functions and 2 cases, all pinning the tag as a source | about 6 on one process, and 23 when the Mac was busiest |
 
-**Checks.** Only this report changed, so no test suite ran, as the PM asked.
+**Checks**
 
 | Check | Result |
 |---|---|
-| `scripts/check_links.py` | OK |
-| `scripts/check_command_blocks.py --base origin/dev` | OK, this report included |
-| `uv run scripts/validate_specs.py` | OK, 933 files |
+| Changed files' tests | 597 passed |
+| Affected set, once: `hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` | 8,691 passed in 351 s, then 97 slow tests passed in 113 s |
+| Left to the pull request's CI | 40 files, 510 tests: `tests/smoke/` and the CLI's `bucket_mode/`. I changed none of them |
+| `uv run pyright` | 0 errors |
+| `ruff check` and `ruff format --check` | OK |
+| `lint-imports` | 24 kept, 0 broken |
+| `scripts/check_thin_handlers.py` | OK |
+| `scripts/check_links.py` and `scripts/check_command_blocks.py --base origin/dev` | OK |
+| `uv run scripts/validate_specs.py` | OK |
 
 ## Deviations from the spec
 
@@ -303,53 +393,22 @@ the PM's brief allows.
 
 ## Decisions and assumptions
 
+- **"Come first" and "go first" count too.** The proposal lists `comes first` and `goes first`. The script both counts
+  used also took the plural, so the rule does.
+- **A harms heading over an advantage's card wins as an Impact heading does.** Since `v1-e32-t29` it labels the
+  advantage's impact.
+- **"Link chain:" goes with the table.** Where the one line stands alone, no heading line is left above nothing.
+- **A framework card just above an impact names nothing.** The rule does not look further up for another card.
+- **A framework card fills no role,** so a document with only framework cards counts as one with no role label: 688
+  to 715 of Policy's advantage documents.
 - **The script stays outside the repository.** It applies the proposed words, and no code of the rule may land before
   the ruling. It is used once.
 - **The script leaves out more tags than the report does:** also any that looks like it names an author.
 
 ## Operator follow-ups
 
-**1. The LD count on military AI. Only after the PM has read this block.** It restores a copy of hsld26's state
-without raw sources, counts, prints tags and counts only, and deletes the copy. The copy is deleted after a stop or
-Ctrl-C too. It never deletes a copy it did not make, and it writes nothing to the bucket except the run lock that the
-restore takes and gives back. It refuses a Wednesday.
-
-I ran the block against stand-ins for the sign-in and the restore: a full run, a failed restore, a copy already
-there, and Ctrl-C during the restore. Each ended as described.
-
-**Operator command** (expected runtime 2 to 10 minutes for the restore, going by `v1-e32-t51`, then about a minute)
-Where: your Mac, in a new terminal window
-```bash
-(
-WT=/Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e32-t75-a-framework-card-is-not-an-impact
-COUNT=/Users/charlesclark/Documents/debate/pm-inbox/v1-e32-t75/count_framework_tags.py
-SUM=68d9d27280ac4fb9675df77a38e9f49e1ddb0fd2296e6e5a745e6e06b89e7b6e
-COPY="$HOME/.debate-research/landscape-copy-hsld26-t75"
-OUT=/tmp/t75-restore.json
-if [ "$(date +%u)" = 3 ]; then echo "STOP: it is Wednesday, the cloud run's day"; exit 1; fi
-if env | grep -q '^DEBATE_'; then echo "STOP: DEBATE_ overrides are set in this shell"; exit 1; fi
-if pgrep -fl 'debate-research( --json)? caselist pull'; then echo "STOP: a caselist pull is running (above)"; exit 1; fi
-if [ ! -x "$WT/.venv/bin/python" ]; then echo "STOP: no python in the worktree"; exit 1; fi
-if [ "$(shasum -a 256 "$COUNT" | cut -d' ' -f1)" != "$SUM" ]; then echo "STOP: the count script is not the one the PM read"; exit 1; fi
-if [ -e "$COPY" ]; then echo "STOP: ${COPY} exists already; nothing was deleted"; exit 1; fi
-trap 'rm -rf "$COPY" "$OUT"; if [ -e "$COPY" ]; then echo "STOP: the copy is still at ${COPY}"; else echo "copy deleted"; fi' EXIT
-trap 'exit 130' INT TERM HUP
-aws sso login --profile debate-dev-evidence || { echo "STOP: the sign-in failed"; exit 1; }
-cd "$HOME" || exit 1
-caffeinate -i env DEBATE_ENV=dev debate-research --json caselist restore-run-state --into "$COPY" --caselist hsld26 > "$OUT"
-CODE=$?
-echo "restore exit $CODE"
-grep -oE '"(manifests|parsed_version|parsed_objects|suppressed)": ("[^"]*"|[0-9]+)|"code": "[A-Z_]+"' "$OUT"
-if [ "$CODE" != 0 ]; then echo "STOP: the restore failed"; exit 1; fi
-"$WT/.venv/bin/python" -B "$COUNT" "$COPY" hsld26 "$WT/config/landscape"
-echo "count exit $?"
-)
-```
-Success looks like `restore exit 0`, a line naming hsld26 through 2026-12-29 and the topic
-`ld-2027-jan-feb-military-ai`, the lists, `count exit 0` and `copy deleted`. Before you paste the output to the PM,
-delete any line whose tag names a person or a school. On a `STOP`, paste that line. If the window or the Mac dies
-before `copy deleted`, delete `landscape-copy-hsld26-t75` with
-[the landscape runbook's step 5](../runbooks/landscape-report-from-the-cloud-run.md#5-delete-the-copy).
+None. The LD block that stood here was removed: the PM ran the count on a copy that was already on the Mac, so no copy
+needs restoring.
 
 ## Follow-up work
 

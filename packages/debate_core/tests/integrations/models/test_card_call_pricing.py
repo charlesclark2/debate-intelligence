@@ -26,12 +26,14 @@ from debate_core.application.budget import (
     Spend,
 )
 from debate_core.application.cite_choice import CiteChoice
+from debate_core.application.claim_reading import ClaimAnswer
 from debate_core.application.errors import InvalidModelOutput, OutputProblem
 from debate_core.application.structured_output import repair_prompt, validate_model_output
 from debate_core.domain.model_contracts import (
     EmbeddingResponse,
     ModelParams,
     ModelPrompt,
+    ModelProvider,
     ModelResponse,
     ModelUsage,
     RenderedPrompt,
@@ -39,6 +41,7 @@ from debate_core.domain.model_contracts import (
     TaskClass,
 )
 from debate_core.integrations.bedrock.router import converse_request
+from debate_core.integrations.claude_platform.router import messages_request
 from debate_core.integrations.models.least_for_a_card import least_for_a_card
 from debate_core.integrations.models.prompt_registry import PromptRegistry
 from debate_core.integrations.models.routing_policy import RoutingPolicy
@@ -171,41 +174,74 @@ def test_the_same_card_call_on_another_model_keeps_the_pricing_of_one_token_a_by
 
 
 # ---------------------------------------------------------------------------------------------
-# cite.choose: a bound no request can pass (v1-e42-t10)
+# cite.choose and search.claim: a bound no request can pass (v1-e42-t10 and t41)
 # ---------------------------------------------------------------------------------------------
 
 PROMPTS = PromptRegistry.load(CONFIG.parent / "prompts")
-CITE_VERSIONS = [prompt.spec.version for prompt in PROMPTS.prompts if prompt.spec.prompt_id == "cite.choose"]
+SHORT_CALLS: dict[str, type[BaseModel]] = {"cite.choose": CiteChoice, "search.claim": ClaimAnswer}
+SHORT_VERSIONS = [
+    (prompt.spec.prompt_id, prompt.spec.version)
+    for prompt in PROMPTS.prompts
+    if prompt.spec.prompt_id in SHORT_CALLS
+]
+SHORT = TaskClass.HIGH_VOLUME
+SHORT_ROUTES = {
+    policy.resolve(SHORT).model_id: policy
+    for policy in (RoutingPolicy.load(path) for path in sorted(CONFIG.glob("*_routing*.yaml")))
+} | {
+    policy.resolve(SHORT).model_id: policy
+    for policy in (RoutingPolicy.load(path) for path in sorted(CONFIG.glob("model_routing.*.yaml")))
+}
+"""Each model a committed routing file gives the two calls, and a file that gives it."""
 TOOL_TOKENS = 700
 """More than Anthropic's own wording of a tool call adds to a request, which no byte of ours shows."""
 
 
-def cite_call(version: str) -> ModelPrompt:
-    shown = {name: english(3_000) for name in ("url", "authors", "dates", "regions")}
-    return call(("cite.choose", version), **shown, max_quals_words=30, max_authors_with_quals=3)
+def short_call(of: tuple[str, str], *, repaired: bool = False, size: int = 3_000) -> ModelPrompt:
+    """A made-up request of `cite.choose` or `search.claim`, or the one repair of it with 20 problems."""
+    if of[0] == "cite.choose":
+        shown = {name: english(size) for name in ("url", "authors", "dates", "regions")}
+        prompt = call(of, **shown, max_quals_words=30, max_authors_with_quals=3)
+    else:
+        shown = {"sentence": SENTENCE, "topic": "A made-up topic.", "arguments": english(size)}
+        prompt = call(of, **shown, min_queries=2, max_queries=4)
+    if not repaired:
+        return prompt
+    return repair_prompt(prompt, PROMPTS.render(prompt), SHORT_CALLS[of[0]], [PROBLEM] * 20)
+
+
+def request_bytes(prompt: ModelPrompt, schema: type[BaseModel], policy: RoutingPolicy) -> int:
+    """Every byte of text a provider's router sends for `prompt`: both messages, and the schema as it goes."""
+    rendered, route = PROMPTS.render(prompt), policy.resolve(SHORT)
+    if route.provider is ModelProvider.BEDROCK:
+        answer_format = converse_request(route, rendered.user, rendered.system, schema)["toolConfig"]
+    else:
+        answer_format = messages_request(route, rendered.user, rendered.system, schema)["output_config"]
+    sent = (rendered.system or "", rendered.user, json.dumps(answer_format, ensure_ascii=False))
+    return sum(len(text.encode("utf-8")) for text in sent)
 
 
 @pytest.mark.parametrize("repaired", [False, True], ids=["first-call", "its-repair"])
-@pytest.mark.parametrize("version", CITE_VERSIONS)
-def test_a_cite_calls_bound_covers_every_byte_of_its_request(version: str, repaired: bool) -> None:
+@pytest.mark.parametrize("model_id", SHORT_ROUTES)
+@pytest.mark.parametrize("of", SHORT_VERSIONS, ids="@".join)
+def test_a_short_calls_pricing_bound_covers_every_byte_of_its_request(
+    of: tuple[str, str], model_id: str, repaired: bool
+) -> None:
     """One token a byte, which no tokenizer passes, for the variables, and 6,000 for all the rest. A longer
     wording or schema that no longer fits in those fails here, before any call."""
-    prompt = cite_call(version)
-    if repaired:
-        prompt = repair_prompt(prompt, PROMPTS.render(prompt), CiteChoice, [PROBLEM] * 20)
-    rendered = PROMPTS.render(prompt)
-    route = RoutingPolicy.load(CONFIG / "model_routing.prod.yaml").resolve(TaskClass.HIGH_VOLUME)
-    sent = converse_request(route, rendered.user, rendered.system, CiteChoice)
-    request = sum(
-        len(text.encode("utf-8"))
-        for text in (rendered.system or "", rendered.user, json.dumps(sent["toolConfig"], ensure_ascii=False))
-    )
+    policy, pricing = SHORT_ROUTES[model_id], ModelPricing.load(CONFIG / "model_pricing.yaml")
+    prompt = short_call(of, repaired=repaired)
 
-    ceiling = pricer().structured_ceiling(TaskClass.HIGH_VOLUME, prompt, None)
+    ceiling = RoutePricing(policy, pricing).structured_ceiling(SHORT, prompt, None)
 
-    assert ceiling.input_bound is not None
+    assert ceiling.input_bound is not None, "the wording, the system prompt and the schema are left out"
     assert ceiling.input_bound.tokens == bytes_of(prompt) + 6_000
-    assert request + TOOL_TOKENS <= ceiling.input_bound.tokens
+    assert request_bytes(prompt, SHORT_CALLS[of[0]], policy) + TOOL_TOKENS <= ceiling.input_bound.tokens
+    price = pricing.price_for(model_id)
+    rates = price.token_rates(None) if price is not None else None
+    assert ceiling.model_id == model_id and rates is not None
+    expected = ((bytes_of(prompt) + 6_000) * rates[0] + 2_048 * rates[1]) / 1000
+    assert ceiling.usd == pytest.approx(expected, abs=1e-12)
 
 
 # ---------------------------------------------------------------------------------------------
@@ -391,6 +427,41 @@ async def test_a_card_call_whose_measured_bound_does_not_fit_is_still_refused() 
         )
 
     assert router.calls == 0
+
+
+# ---------------------------------------------------------------------------------------------
+# The sentence's reading is held with its wording (v1-e42-t41)
+# ---------------------------------------------------------------------------------------------
+
+READING = ("search.claim", "1.0.0")
+WORDING_USD = 6_000 * 0.0011 / 1000
+"""The wording's 6,000 tokens at Haiku 4.5's $0.0011 per 1,000: $0.0066."""
+
+
+@pytest.mark.parametrize("repaired", [False, True], ids=["first-call", "its-repair"])
+@pytest.mark.parametrize(
+    ("left_over", "calls"),
+    [(0.000001, 1), (-0.000001, 0), (0.000001 - WORDING_USD, 0)],
+    ids=["the-new-figure-fits", "just-short-of-it", "only-the-old-figure-fits"],
+)
+async def test_a_cut_is_refused_the_reading_its_budget_has_no_room_for_with_its_wording(
+    left_over: float, calls: int, repaired: bool
+) -> None:
+    """The old figure is the variables' bytes and the longest answer, $0.011264. With it all three went out."""
+    prompt = short_call(READING, repaired=repaired)
+    old_figure = bytes_of(prompt) * 0.0011 / 1000 + 2_048 * 0.0055 / 1000
+    spent = A_CUTS_LIMIT - (old_figure + WORDING_USD) - left_over
+    assert spent + old_figure <= A_CUTS_LIMIT
+    router = Answering(answer={"queries": ["one made-up query", "another made-up query"]})
+    guard = guarding(router, spent=spent)
+
+    if calls:
+        await guard.generate_structured(SHORT, prompt, ClaimAnswer)
+    else:
+        with pytest.raises(BudgetExceededError):
+            await guard.generate_structured(SHORT, prompt, ClaimAnswer)
+
+    assert router.calls == calls
 
 
 # ---------------------------------------------------------------------------------------------

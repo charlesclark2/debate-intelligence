@@ -15,7 +15,7 @@ metadata:
     debate/title: "The weekly cloud run sorts the cards no team labelled"
 spec:
   # Filed by the PM, 2027-01-01, from the coach's read of the military AI report on 2026-12-31.
-  # Starts only if v1-e32-t76 closes with a model or the local classifier passing.
+  # Starts only if v1-e32-t76 closes with a model passing.
   description: >-
     v1-e32-t76 sorts cards for a report made by hand. The weekly run replaces that report with
     one made without the sorting, so the chains would empty again. This task gives the weekly
@@ -25,6 +25,9 @@ spec:
     The report never waits on the stage. A refused call, the cap or a scan hit leaves team
     labels alone on the page and a reason in the run's record. A Terraform change is planned by
     the operator, read by the PM and never applied on a Wednesday.
+    (PM amendment, 2027-01-01.) v1-e40-t57 already keeps the saved roles with the run and
+    prints them, if v1-e32-t76 had passed by then. This task then adds only the asking. If not,
+    it does both.
   priority: 3
   constraints:
     packages:

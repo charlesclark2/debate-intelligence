@@ -99,6 +99,7 @@ from debate_core.retrieval.author_names import is_one_full_name, natural_order, 
 from debate_core.retrieval.author_notes import (
     SourcePage,
     author_notes,
+    names_in_full,
     says_author_at,
     unstated_words,
 )
@@ -110,6 +111,7 @@ from debate_core.retrieval.credential_dates import (
     roles_as_the_page_dates_them,
 )
 from debate_core.retrieval.person_names import same_person
+from debate_core.retrieval.printed_credentials import PrintedNames, only_their_own
 
 __all__ = [
     "CITE_CHOOSE_POLICY",
@@ -232,6 +234,9 @@ class CiteOffer:
     signers: tuple[str, ...] = ()
     """People who only sign the source, in a list of signers: none of them may be named as its author
     (`v1-e09-t59`)."""
+    printed_names: PrintedNames | None = None
+    """What a PDF's first pages print with each name on them (`v1-e09-t102`). Not shown: an answer about an
+    author whom no rule found is checked against it, where the region shows the same words."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -322,6 +327,7 @@ def cite_offer(
             for name in signers
             if not any(same_person(name, written) for offer in authors for written in offer.names)
         ),
+        printed_names=candidates.printed_names,
     )
 
 
@@ -465,16 +471,26 @@ def _quals_problems(answer: CiteChoice, offer: CiteOffer) -> list[OutputProblem]
 
 def _said_of(name: str, regions: Sequence[int], names: Sequence[str], offer: CiteOffer) -> str:
     """What the cited `regions` say about the author `name`, one of the cite's `names`."""
-    return "\n".join(text for number in regions for text in _of(offer.regions[number - 1], name, names))
+    return "\n".join(
+        text
+        for number in regions
+        for text in _of(offer.regions[number - 1], name, names, offer.printed_names)
+    )
 
 
-def _of(region: CiteRegion, name: str, names: Sequence[str]) -> list[str]:
+def _of(
+    region: CiteRegion, name: str, names: Sequence[str], printed: PrintedNames | None = None
+) -> list[str]:
     """What `region` says about the author `name`, one of the cite's `names`."""
     if region.about is not None:
         return [region.text] if same_person(region.about, name) else []
     lines = SourcePage(tuple(region.text.split(LINE_BREAK)), headings=region.headings)
     closing = (region.text,) if region.kind is RegionKind.CLOSING else ()
-    return [note.text for note in author_notes(lines, name, names, closing=closing)]
+    said = [note.text for note in author_notes(lines, name, names, closing=closing)]
+    if printed is None or region.linked is not None or not names_in_full(name, region.text):
+        return said
+    shown = [text for text in printed.about(name, names) if not unstated_words(text, region.text)]
+    return [*filter(None, map(only_their_own, said)), *shown]
 
 
 def _said_by_page(name: str, names: Sequence[str], offer: CiteOffer) -> tuple[Said, Said, Said]:
@@ -484,7 +500,10 @@ def _said_by_page(name: str, names: Sequence[str], offer: CiteOffer) -> tuple[Sa
         of_the_page = [region for region in offer.regions if region.linked is page]
         seen, unseen = (
             "\n".join(
-                text for region in of_the_page if region.hidden is hidden for text in _of(region, name, names)
+                text
+                for region in of_the_page
+                if region.hidden is hidden
+                for text in _of(region, name, names, offer.printed_names)
             )
             for hidden in (False, True)
         )

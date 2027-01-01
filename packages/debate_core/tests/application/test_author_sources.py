@@ -396,6 +396,73 @@ def test_an_authors_note_a_pdfs_text_leaves_out_is_read_and_an_older_text_is_rea
     assert shown.count("Ada Quillfeather is a professor of") == 1  # as the text's last paragraph
 
 
+# What a PDF prints with an author's name (v1-e09-t102) ------------------------------------------------------
+
+FROM_2018: Final = ("Counting the Silt", "March 4, 2018")
+
+
+def pdf(*lines: str) -> bytes:
+    """A page of `lines` from its top, the first its title, and a note at its foot."""
+    tops = [740.0, *(700.0 - 15 * at for at in range(len(lines)))]
+    sizes = [18.0, *[11.0] * len(lines)]
+    note = DrawnLine("* Hydrologist, Harbor Institute, mara@tide-college.example.", LEFT_MARGIN, 90.0, 8.0)
+    drawn = [
+        DrawnLine(line, LEFT_MARGIN, top, size) for line, top, size in zip(lines, tops, sizes, strict=False)
+    ]
+    return pdf_bytes([[*drawn, note]])
+
+
+def test_a_credential_printed_in_a_pdf_is_shown_checked_and_dated_as_any_other(tmp_path: Path) -> None:
+    said = {"quals": [{"author": 1, "quals": "Hydrologist, Harbor Institute", "regions": [1]}]}
+    raw = pdf(*FROM_2018, "By Mara Quell*", "", "", "Silt rose.")
+
+    resolution, shown = cite(tmp_path, None, raw, said, pdf_text="Counting the Silt\n\nSilt rose.")
+
+    assert "about Mara Quell: Mara Quell, Hydrologist, Harbor Institute" in shown.splitlines()[0]
+    assert "tide-college" not in shown
+    assert "Mara Quell, Hydrologist, Harbor Institute (as of 2018)" in printed(resolution)
+
+
+@pytest.mark.parametrize(
+    ("region", "written"),
+    [
+        pytest.param("Mara Quell Tide Institute", "Tide Institute", id="in the region it cites"),
+        pytest.param("Mara Quell", None, id="in no region"),
+    ],
+)
+def test_a_line_under_a_name_that_only_the_model_found_is_that_authors_where_the_region_shows_it(
+    tmp_path: Path, region: str, written: str | None
+) -> None:
+    answer = {
+        "author_names": [{"region": 2, "name": "Mara Quell"}],
+        "quals": [{"author": 1, "quals": "Tide Institute", "regions": [2]}],
+    }
+    raw = pdf("Counting the Silt", "Mara Quell", "Tide Institute")
+
+    resolution, _ = cite(tmp_path, None, raw, answer, pdf_text=f"Counting the Silt\n\n{region}")
+
+    assert resolution.citation.author_credentials.value == written
+
+
+@pytest.mark.parametrize(
+    ("line", "theirs"),
+    [
+        pytest.param(
+            "Mara Quell, Tide Institute Dana Pike, Marsh Institute",
+            ["Mara Quell, Tide Institute"],
+            id="the next one's place",
+        ),
+        pytest.param('Mara Quell, "Harbor Institute Silt" (2015).', [], id="a work in a reference list"),
+    ],
+)
+def test_a_line_of_a_pdfs_text_gives_its_author_only_what_is_about_them(
+    tmp_path: Path, line: str, theirs: list[str]
+) -> None:
+    raw = pdf("Counting the Silt", "By Mara Quell", "", "", line)
+    _, shown = cite(tmp_path, None, raw, pdf_text=f"Counting the Silt\n\nBy Mara Quell\n\n{line}")
+    assert [said.partition(": ")[2] for said in shown.splitlines() if " about " in said] == theirs
+
+
 # The year an old role is as of, and a bio cut off by its page (v1-e09-t52) -----------------------------
 
 
@@ -538,6 +605,18 @@ def test_a_present_job_in_the_hidden_data_gives_way_only_to_the_same_authors_for
     assert ("hydrologist" in credentials.replace("former hydrologist", "")) is not former
     assert ("former" in credentials) is former
     assert not chooser or ("about Mara Quell: Mara Quell: Hydrologist" in regions) is not former
+
+
+def test_a_job_that_the_authors_own_page_calls_former_is_not_read_from_its_hidden_data(
+    tmp_path: Path,
+) -> None:
+    """The fourth rule of v1-e09-t101 that no test held (v1-e09-t102)."""
+    page = f"<html><head>{JOB}</head><body><p>Mara Quell is a former {HYDROLOGIST}.</p></body></html>"
+
+    _, regions = cite(tmp_path, Fetcher({HERS: page.encode()}), article())
+
+    about = [line for line in regions.splitlines() if " about " in line]
+    assert about == [f"[1] about Mara Quell, from {HERS}: Mara Quell is a former {HYDROLOGIST}."]
 
 
 @pytest.mark.parametrize("chooser", [True, False])

@@ -165,6 +165,7 @@ from debate_core.retrieval.person_names import (
     same_person,
     states_an_office,
 )
+from debate_core.retrieval.printed_credentials import PrintedNames
 from debate_core.retrieval.printed_date import DatesForMachines, PrintedDay, read_printed_day
 from debate_core.retrieval.stated_dates import (
     StatedDate,
@@ -281,6 +282,8 @@ class CitationCandidates:
     footnotes: tuple[str, ...] = ()
     """What a PDF's first pages say at their feet (`v1-e09-t53`). No candidate: a text an author's credentials
     may be in, which the article's own text leaves out."""
+    printed_names: PrintedNames | None = None
+    """The names a PDF's first pages print, and what stands with each (`v1-e09-t102`). No candidate either."""
     unprinted_days: tuple[datetime, ...] = ()
     """The days a PDF's address gives when its first page does not state their year, or gives a date of its
     own (`v1-e09-t88`). As with `unprinted_months`, which holds such months, none is the cite's date."""
@@ -320,6 +323,7 @@ def combine_candidates(first: CitationCandidates, more: CitationCandidates) -> C
         marked_behind_a_comma=first.marked_behind_a_comma or more.marked_behind_a_comma,
         may_be_marked=first.may_be_marked or more.may_be_marked,
         footnotes=first.footnotes or more.footnotes,
+        printed_names=first.printed_names or more.printed_names,
         unprinted_days=tuple(dict.fromkeys((*first.unprinted_days, *more.unprinted_days))),
         cover=first.cover or more.cover,
         page_doi=first.page_doi or more.page_doi,

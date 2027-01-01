@@ -152,9 +152,17 @@ None.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-31
 
-**Notes:**
+**Notes:** Accepted, complete.
+
+- **Read:** the whole change at 1c26486 against the spec. A signal is only noted, the first one cancels the work on the loop, and the copy is deleted once every download thread has ended. What the copy checks and uploads is unchanged. No fault found.
+- **Tests:** joined with dev at 08b0474b, 394 passed and none failed: all of `bucket_mode`, which the affected run leaves out, and `test_landscape_copy.py`.
+- **Planted faults:** 6. The tests caught 5. The sixth took out the stop raised as the loop ends. No behavior changes without it, because the block around it raises the same stop.
+- **Not repeated:** the 40 failures on the old code. They stand on the session's own count.
+- **Question 1:** yes, a small P3 task makes a cancelled download wait for its thread in the S3 store, for every command at once. It doesn't delay the first real copy.
+- **Question 2:** yes, a second control-C keeps waiting. The same new task prints one line when the wait lasts more than a few seconds.
+- **Left to CI, which must be green before the merge:** the rest of the suite and `tests/smoke`.

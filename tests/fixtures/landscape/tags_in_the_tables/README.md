@@ -49,19 +49,17 @@ classifications under no heading.
 ### Costs advantage
 
 * **Rank 1 (cluster 2, `a1` paragraph 6).** Its tag holds `cedarvale`. The impact table keeps the row,
-  `| 1 | 1 |  | Okafor 25 |  |`, its tag cell empty. The line under it is t25's: the tag is withheld
-  and counted, and the card above names it, `Single payer cuts administrative costs (card above)`.
+  `| 1 | 1 |  | Okafor 25 |  |`, its tag cell empty. The line under it is t25's: the card
+  above names it, `Single payer cuts administrative costs (card above)`.
   It is the link chain's Impact row too: `| Impact | 1 |  | Okafor 25 |`. In impact_cards.csv its `tag`
   is empty.
 * **Rank 2 (cluster 3, `a4` paragraph 3).** Its tag holds `later`, a tournament's word, and nothing
-  withheld. It shows in the table, in impact_cards.csv and in its line, `Bulk purchasing lowers drug
-  prices later (tag)`. Under t25's words its line would have been withheld and the row left out, since
-  `a4`'s paragraph 0 above it is in another block (`innovation advantage`).
+  withheld. It shows in the table and in impact_cards.csv. Nothing names the rank (`v1-e32-t75`): `a4`'s
+  paragraph 0 above it is in another block (`innovation advantage`).
 * **Rank 3 (cluster 37, `a3` paragraph 15).** No tag, as t25 has it: an empty cell, left out of the
   lines, counted.
 
-Per kind, as t25's: named by a tag 1, the card above 1; left out 1; tags withheld 1; scenario names
-withheld 0.
+Per kind, as t25's: named by the card above 1; left out 2; tags withheld 0; scenario names withheld 0.
 
 ### Spending DA
 

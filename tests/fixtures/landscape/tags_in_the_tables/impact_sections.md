@@ -5,9 +5,9 @@ Advantage documents with no labelled impact: 3 of 6 (50.0%).
 Advantage documents with no scenario heading and no role label: 2 of 6 (33.3%).
 
 * Impact rows: 3; with a scenario two or more teams name: 0.
-* Ranks named by a scenario: 0; by an internal link: 0; by a link: 0; by the impact card's tag: 1; by the card above it: 1; left out: 1.
+* Ranks named by a scenario: 0; by an internal link: 0; by a link: 0; by the card above it: 1; left out: 2.
 * Scenario names withheld for holding a word of a caselist school or team code: 0.
-* Tags withheld for holding a word of a caselist school or team code: 1.
+* Tags withheld for holding a word of a caselist school or team code: 0.
 * Positions with no labelled card, by role: uniqueness 2 of 2, link 2 of 2, internal link 1 of 2, impact 1 of 2, inherency 2 of 2, solvency 1 of 2.
 
 **Costs advantage** (`costs-advantage`)
@@ -21,19 +21,15 @@ Advantage documents with no scenario heading and no role label: 2 of 6 (33.3%).
 What each impact runs through:
 
 * Rank 1: Single payer cuts administrative costs (card above)
-* Rank 2: Bulk purchasing lowers drug prices later (tag)
-* Ranks left out, with no scenario, internal link, link, tag or card above to name them: 1.
 
 Link chain:
 
 | Role | Teams | Tag | Cite |
 |---|---|---|---|
-| Uniqueness |  | no labelled card |  |
-| Link |  | no labelled card |  |
-| Internal link |  | no labelled card |  |
 | Impact | 1 |  | Okafor 25 |
-| Inherency |  | no labelled card |  |
 | Solvency | 1 | Single payer solves within a year | Reyes 25 |
+
+No labelled card: uniqueness, link, internal link, inherency.
 
 **Innovation advantage** (`innovation-advantage`): no labelled impact card.
 
@@ -41,12 +37,9 @@ Link chain:
 
 | Role | Teams | Tag | Cite |
 |---|---|---|---|
-| Uniqueness |  | no labelled card |  |
-| Link |  | no labelled card |  |
 | Internal link | 1 | Single payer frees capital for research | Moreau 25 |
-| Impact |  | no labelled card |  |
-| Inherency |  | no labelled card |  |
-| Solvency |  | no labelled card |  |
+
+No labelled card: uniqueness, link, impact, inherency, solvency.
 
 #### Disadvantages: impact cards
 
@@ -55,7 +48,7 @@ DA documents with no labelled impact: 2 of 6 (33.3%).
 DA documents with no scenario heading and no role label: 2 of 6 (33.3%).
 
 * Impact rows: 4; with a scenario two or more teams name: 1.
-* Ranks named by a scenario: 1; by an internal link: 1; by a link: 0; by the impact card's tag: 2; by the card above it: 0; left out: 0.
+* Ranks named by a scenario: 1; by an internal link: 1; by a link: 0; by the card above it: 0; left out: 2.
 * Scenario names withheld for holding a word of a caselist school or team code: 0.
 * Tags withheld for holding a word of a caselist school or team code: 0.
 * Positions with no labelled card, by role: uniqueness 3 of 4, link 2 of 4, internal link 3 of 4, impact 2 of 4.
@@ -71,7 +64,6 @@ DA documents with no scenario heading and no role label: 2 of 6 (33.3%).
 What each impact runs through:
 
 * Rank 1: Market crash (scenario)
-* Rank 2: Spending triggers a debt spiral (tag)
 * Rank 3: Deficits spike interest rates (internal link)
 
 Link chain:
@@ -89,10 +81,9 @@ Link chain:
 
 | Role | Teams | Tag | Cite |
 |---|---|---|---|
-| Uniqueness |  | no labelled card |  |
 | Link | 1 | The link: reform polls badly | Ward 26 |
-| Internal link |  | no labelled card |  |
-| Impact |  | no labelled card |  |
+
+No labelled card: uniqueness, internal link, impact.
 
 **Hospital closures DA** (`hospital-closures-da`)
 
@@ -100,27 +91,15 @@ Link chain:
 |---|---|---|---|---|
 | 1 | 1 | Rural hospitals close under single payer | Duarte 26 |  |
 
-What each impact runs through:
-
-* Rank 1: Rural hospitals close under single payer (tag)
-
 Link chain:
 
 | Role | Teams | Tag | Cite |
 |---|---|---|---|
-| Uniqueness |  | no labelled card |  |
-| Link |  | no labelled card |  |
-| Internal link |  | no labelled card |  |
 | Impact | 1 | Rural hospitals close under single payer | Duarte 26 |
+
+No labelled card: uniqueness, link, internal link.
 
 **Provider strikes DA** (`provider-strikes-da`): no labelled impact card.
 
-Link chain:
-
-| Role | Teams | Tag | Cite |
-|---|---|---|---|
-| Uniqueness |  | no labelled card |  |
-| Link |  | no labelled card |  |
-| Internal link |  | no labelled card |  |
-| Impact |  | no labelled card |  |
+No labelled card: uniqueness, link, internal link, impact.
 

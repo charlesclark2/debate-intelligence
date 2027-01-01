@@ -320,7 +320,7 @@ STUDENT='debater.2027'
 uv run debate-research tub users remove "$STUDENT" --env prod
 ```
 
-Success looks like `Removed debater.2027. Its cuts, counts and requests are deleted. Any open session ends within five minutes.`
+Success looks like `Removed debater.2027. Its cuts, counts, requests and reviews are deleted. Any open session ends within five minutes.`
 
 **If `remove` says the removal is not finished**, the account still exists, and it can neither sign in nor
 start a cut. The message says why, and ends with the exact command to run again:

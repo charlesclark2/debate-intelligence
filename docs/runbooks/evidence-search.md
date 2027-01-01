@@ -1672,7 +1672,7 @@ Where: the first terminal, not on a Wednesday
 cd "$WT"
 if [ "$(TZ=America/Chicago date +%u)" = 3 ]; then echo "STOP: it is Wednesday, the weekly run's day"; elif [ -z "$JOURNEY_STUDENT" ]; then echo "STOP: no account name is set in this terminal"; else uv run debate-research tub users remove "$JOURNEY_STUDENT" --env dev && rm -f "$HOME/web-cut-journey-start-seconds"; fi
 ```
-Success looks like `Removed <the name>. Its cuts, counts and requests are deleted. Any open session ends within five minutes.` If it says that
+Success looks like `Removed <the name>. Its cuts, counts, requests and reviews are deleted. Any open session ends within five minutes.` If it says that
 a cut may still be running, run the command it prints, when it says. Then remove the entry from your authenticator app.
 
 If the terminal was closed, set `JOURNEY_STUDENT` again from your paper, and paste step 1's first two lines again.

@@ -197,8 +197,6 @@ def _credited(
 
 def _title_over(rows: Sequence[PrintedRow], name: PrintedRow) -> _Title | None:
     """The title directly above the row of a `name`, and how it is known; None when there is none."""
-    if name.text.lstrip()[0] in "-–—“\"'":
-        return None
     higher = sorted(
         (row for row in rows if row.y > name.y and _LETTER.search(row.text)), key=lambda row: row.y
     )

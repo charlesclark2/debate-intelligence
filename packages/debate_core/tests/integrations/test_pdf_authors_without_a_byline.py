@@ -100,17 +100,17 @@ def test_a_line_that_carries_on_the_sentence_above_it_is_no_byline(text: list[st
 
 
 @pytest.mark.parametrize(
-    ("title", "size"),
+    ("size", "byline"),
     [
-        pytest.param("How the Silt Was Counted", 18.0, id="in larger type"),
-        pytest.param("How the Silt Was Counted", 11.0, id="in the text's own type"),
+        pytest.param(18.0, ["by Mara Quell,", "who studied the harbor for the board"], id="in larger type"),
+        pytest.param(11.0, ["by Mara Quell"], id="in the text's own type"),
     ],
 )
 def test_a_lower_case_byline_under_a_title_with_a_verb_still_names_the_author(
-    title: str, size: float
+    size: float, byline: list[str]
 ) -> None:
-    drawn = [*down([title], 740.0, size), *down(["by Mara Quell"], 740.0 - size - 3, 11.0)]
-    assert authors([*drawn, *down(BODY, 420.0, 11.0)]) == guessed(MARA)
+    title = down(["Why the silt was counted again"], 740.0, size)
+    assert authors([*title, *down(byline, 740.0 - size - 3, 11.0), *down(BODY, 420.0, 11.0)]) == guessed(MARA)
 
 
 # The credit at the end -----------------------------------------------------------------------------
@@ -135,6 +135,11 @@ def test_the_credit_at_a_pdfs_end_names_its_author_without_a_byline(
     last: list[str], expected: list[str]
 ) -> None:
     assert authors(page([]), [*down(BODY, 740.0, 11.0), *down(last, 90.0, 8.0)]) == guessed(*expected)
+
+
+def test_the_last_page_is_read_for_a_credit_without_a_byline_when_the_pdf_is_long() -> None:
+    between = [down(BODY, 740.0, 11.0)] * 13
+    assert authors(page([]), *between, down(["Text by Mara Quell"], 90.0, 8.0)) == guessed(MARA)
 
 
 # A name under the title ----------------------------------------------------------------------------
@@ -201,7 +206,7 @@ def test_a_page_in_one_type_needs_a_degree_or_a_legend_of_its_authors_without_a_
         pytest.param([DANA, "Thesis Adviser, Harbor University"], id="an adviser"),
         pytest.param([DANA, PROFESSOR, "Committee Member"], id="a committee member"),
         pytest.param([DANA, "Director, Harbor Foundation", "Sponsor"], id="a funder"),
-        pytest.param(["Prepared for", DANA, "Director, Harbor Foundation"], id="whom it is for"),
+        pytest.param(["FOR DANA L. PIKE", "Harbor Foundation"], id="whom it is for"),
         pytest.param([DANA, "Director, Harbor Foundation", "Dear Dana,"], id="a letter's recipient"),
         pytest.param([DANA, PROFESSOR, "Recipient of the 2015 Harbor Prize"], id="a prize's recipient"),
         pytest.param(["by", DANA, "Harbor Institute", "Reviewed by Mara Quell"], id="of a reviewed work"),
@@ -223,7 +228,7 @@ def test_a_name_under_the_title_that_may_be_anothers_names_nobody_without_a_byli
 @pytest.mark.parametrize(
     "title",
     [
-        "A Long Conversation with",
+        "Some Notes from",
         "A Tribute to the Harbor",
         "Harbor Institute for Tides",
         "“Silt Is the Memory of Water”",

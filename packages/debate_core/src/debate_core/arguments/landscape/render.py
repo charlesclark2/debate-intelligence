@@ -817,8 +817,8 @@ def _sorted_bullets(counts: SortedCards | None) -> list[str]:
         return []
     return [
         _ReportLines.SORTED_BULLET,
-        f"* The model (`{counts.model_id}`, prompt {counts.prompt_version}) gave a role to {counts.given:,} of "
-        f"{_count(counts.asked, 'card')} asked about. On {counts.unlike_tags:,} of those asked, some team's "
+        f"* The model (`{counts.model_id}`, prompt {counts.prompt_version}) gave a role to "
+        f"{counts.given:,} of {_count(counts.asked, 'card')} asked about. On {counts.unlike_tags:,} of those asked, some team's "
         "tag shares under half its words with the one the model was given. "
         f"{_count(counts.labelled_cards, 'card')} took the role most teams gave. "
         f"{_count(counts.tied_cards, 'card')} had two roles tied and were left as their teams filed them.",
@@ -898,13 +898,13 @@ def _impact_block(
         if cards or framework:
             lines += [_ReportLines.IMPACT_TABLE_HEADER, "|---|---|---|---|---|"]
             lines += [
-                f"| {_marked(str(card.rank), card.sorted_by_ai)} | {card.teams_reading:,} | {_cell(card.tag or '')} | "
-                f"{_cell(card.short_cite or '')} | {_cell(card.scenario or '')} |"
+                f"| {_marked(str(card.rank), card.sorted_by_ai)} | {card.teams_reading:,} | "
+                f"{_cell(card.tag or '')} | {_cell(card.short_cite or '')} | {_cell(card.scenario or '')} |"
                 for card in cards
             ]
             lines += [
-                f"| {_marked(FRAMEWORK_ROW, card.sorted_by_ai)} | {card.teams_reading:,} | {_cell(card.tag or '')} | "
-                f"{_cell(card.short_cite or '')} |  |"
+                f"| {_marked(FRAMEWORK_ROW, card.sorted_by_ai)} | {card.teams_reading:,} | "
+                f"{_cell(card.tag or '')} | {_cell(card.short_cite or '')} |  |"
                 for card in framework
             ]
             lines.append("")
@@ -1082,8 +1082,8 @@ def _chain_table(report: LandscapeReport, kind: PositionKind, position_id: str) 
     if found:
         lines += [_ReportLines.LINK_CHAIN_LEAD, "", _ReportLines.CHAIN_TABLE_HEADER, "|---|---|---|---|"]
         lines += [
-            f"| {_marked(_ROLE_LABELS[role], found[role].sorted_by_ai)} | {found[role].teams_reading:,} | {_cell(found[role].tag or '')} | "
-            f"{_cell(found[role].short_cite or '')} |"
+            f"| {_marked(_ROLE_LABELS[role], found[role].sorted_by_ai)} | "
+            f"{found[role].teams_reading:,} | {_cell(found[role].tag or '')} | {_cell(found[role].short_cite or '')} |"
             for role in CHAIN_ROLES[kind]
             if role in found
         ]

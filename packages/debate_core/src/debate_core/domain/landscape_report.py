@@ -741,12 +741,14 @@ class SortedCards(DomainModel):
     given: int = Field(ge=0, description="Of those, the cards it gave a role or the Framework row.")
     unlike_tags: int = Field(
         ge=0,
-        description="Of those asked, the cards where a copy's tag shares under half its words with the one asked.",
+        description="Of those asked, the cards where some copy's tag shares under half its words with it.",
     )
     labelled_cards: int = Field(
         ge=0, description="Cards where the role most teams gave is now every team's, a copy's changed."
     )
-    tied_cards: int = Field(ge=0, description="Cards whose teams gave two roles equally often: left as they are.")
+    tied_cards: int = Field(
+        ge=0, description="Cards whose teams gave two roles equally often: left as they are."
+    )
 
 
 class LandscapeReport(DomainModel):

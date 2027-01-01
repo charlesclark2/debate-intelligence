@@ -19,8 +19,8 @@ that event, and an answer of theirs stands. Until then the report is byte for by
 ## When an answer stands
 
 While the card's asked tag, one copy's headings and neighbours for it, the position's name, kind and
-description, the prompt version and the model are all unchanged. An answer refused twice is kept as refused, and
-is asked about again under the same rule.
+description, the prompt version and the model are all unchanged. An answer refused twice is kept as refused,
+and is asked about again under the same rule.
 
 ## Names
 
@@ -227,6 +227,12 @@ class RoleNames:
         listed = json.dumps([{"text": text} for text in texts])
         return name_scan([listed], self.schools, self.tournaments).named
 
+    def naming(self, cards: Sequence[AskedCard]) -> int:
+        """How many of `cards` hold a name in anything that would be sent of them."""
+        if not self.in_texts(text for card in cards for text in card.texts):
+            return 0
+        return sum(self.in_texts(card.texts) for card in cards)
+
     def in_cassette(self, text: str) -> bool:
         """Whether the cards a cassette holds name someone, or anything in its answer but the fixed words."""
         recorded = cast("dict[str, dict[str, object]]", json.loads(text))
@@ -236,7 +242,10 @@ class RoleNames:
         if not isinstance(cards, str):
             # A retry carries the whole first prompt: the cards are what follows their line.
             cards = str(sent.get("failed_user") or "").partition(_CARDS_LEAD)[2]
-        held = [json.loads(cards) if cards.strip() else [], recorded["response"].get("output")]
+        held: list[object] = [
+            json.loads(cards) if cards.strip() else None,
+            recorded["response"].get("output"),
+        ]
         return self.in_texts(one for one in _strings(held) if not _is_fixed(one.strip()))
 
 
@@ -458,7 +467,7 @@ class CardRoleStage:
     def _sorted(
         self, material: RoleMaterial, basis: AcceptedRoles, saved: Sequence[SavedRole]
     ) -> SortedRoles | None:
-        """The report's roles by the answers that stand; None when none does, and the report stays as it was."""
+        """The report's roles by the answers that stand; None when none does, and the report stays as is."""
         given: dict[CardKey, GivenRole] = {}
         asked = filled = unlike = 0
         for position in material.positions:
@@ -498,7 +507,7 @@ class CardRoleStage:
             waiting = [question.asked for question in one.questions if standing.answer(question) is None]
             wanted += batches(one.position, waiting)
         cards = [card for batch in wanted for card in batch.cards]
-        naming = sum(material.names.in_texts(card.texts) for card in cards)
+        naming = material.names.naming(cards)
         counts = replace(counts, to_ask=len(cards), cards_naming_someone=naming)
         if naming:
             return replace(counts, stopped_by=StopReason.PROMPT_NAMES_SOMEONE)

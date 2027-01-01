@@ -294,22 +294,20 @@ LINKS, IMPACTS, NO_ROLE = frozenset({ChainRole.LINK}), frozenset({ChainRole.IMPA
 
 
 def _copy(cluster: str, team: str, tag: str, **given: Any) -> CardCopy:
-    return CardCopy(
-        **{
-            "key": (f"{team}-{tag}", 0),
-            "cluster_id": cluster,
-            "teams": frozenset({("Invented School", team)}),
-            "kind": PositionKind.DA,
-            "roles": NO_ROLE,
-            "framework": False,
-            "tag": tag,
-            "headings": ("harbor da",),
-            "sub_headings": (),
-            "before": None,
-            "after": None,
-        }
-        | given
-    )
+    filed: dict[str, Any] = {
+        "key": (f"{team}-{tag}", 0),
+        "cluster_id": cluster,
+        "teams": frozenset({("Invented School", team)}),
+        "kind": PositionKind.DA,
+        "roles": NO_ROLE,
+        "framework": False,
+        "tag": tag,
+        "headings": ("harbor da",),
+        "sub_headings": (),
+        "before": None,
+        "after": None,
+    }
+    return CardCopy(**(filed | given))
 
 
 def _position(kind: PositionKind = PositionKind.DA) -> Position:

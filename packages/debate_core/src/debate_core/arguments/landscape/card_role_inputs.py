@@ -388,4 +388,3 @@ def given_roles(
                 tag=question.shown_tag,
             )
     return given
-

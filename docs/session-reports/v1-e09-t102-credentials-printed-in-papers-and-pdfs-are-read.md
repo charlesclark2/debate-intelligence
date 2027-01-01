@@ -21,6 +21,33 @@ eval cards changes, and neither does any of their `cite.choose` requests. No pas
 **Look first at "The credential is read, but the author is not known".** In 12 more PDFs the credential is now read, but no rule finds the
 author, so the cite does not show it yet. That is v1-e09-t105's work.
 
+## The PM's rulings of 2027-01-01, from the review of c1ee76f
+
+Three shapes were wrong under a name, in a marked note and in a memo. Each was shown failing first on made-up pages: 22 of the 26 new test
+rows failed on c1ee76f's code, and the other four hold something that must still be read.
+
+| Ruling | What is built |
+|---|---|
+| Whom the paper is for, or where it was given, is not the author's place | An institution counts only when no "for", "at", "before" or "behalf" stands before its own first institution word, and a post only when none of these and no "of" stands before the role. I added "on" and "in" for an institution ("Notes on the Harbor Institute"), the same fault |
+| "Of" before an institution | **Narrower than ruled.** Any "of" would lose one true stored credential, in `7GK855`, where the institute's own name has an "of" before its institution word. So an "of" counts only when "the" follows it |
+| "Student of" somebody | Gives nothing. "Student of Marine Biology, Tide College" is still read |
+| "Adviser to President Dana Pike, Tide College" | Stops after the name, as "Adviser to Dana Pike" does |
+| Under several names, a line that names two institutions | Gives nobody anything. A part and its whole is one place |
+| A line that says what the paper is | Refused: brief, thesis, dissertation, memorandum, lecture, remarks, statement and testimony; and commons, scholarship and grant after the institution's word. "Library" and "archive" alone are left alone |
+| v1-e09-t105 comes before v1-e09-t103's recording | Nothing to build here. One recording then does for all of them |
+
+**No stored source and no eval card differs from c1ee76f**, so there was none to read by hand. I ran the 262 sources and the 43 cards again on
+the final code, and the passages' hashes are the same as in step 1. `origin/dev` was merged first.
+
+What these rules cost, none of it in a stored source:
+
+* "Master of Arts Candidate, Harbor University" and "Faculty of the Harbor Law School" are no longer read, because of the "of" before.
+* Under two names, a center or a department beside a place that isn't a school or a university gives nobody anything ("Center for Tides,
+  Harbor Foundation"): the two may be separate.
+
+And what they still let through, under two names: a second place with no institution word of its own, after a comma ("Harbor Institute, Tide
+Bank"), because it reads like a town. A note whose mark both names carry still gives both its two places, because the mark says so.
+
 ## The credential is read, but the author is not known
 
 `34NWV8`, `T581RX`, `JJTYTN`, `GDE5EW`, `PR8MN7`, `BSHXMQ`, `0WQK0T`, `5ZJR30`, `EC61D9`, `JZ2PWD` (stored twice) and `8JQHYR`.
@@ -73,18 +100,18 @@ In a PDF, a name, a comma and then a citation is now refused. The same text on a
 
 | Node | Status | Notes |
 |---|---|---|
-| `credentials-in-papers-and-pdfs` | PASS | The node's command on the final code → 808 passed |
+| `credentials-in-papers-and-pdfs` | PASS | The node's command on the final code → 837 passed |
 
 ## Acceptance criteria
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| ac1: the four shapes | PASS | `test_what_a_pdf_prints_about_its_author_is_read`, 10 made-up PDFs. Against a reader that finds nothing, 17 of the file's first 29 cases failed, each at its assertion, the four shapes among them. Through the whole cite, 4 of the 6 new cases failed on the code before this task; the other two check a refusal and a v1-e09-t101 rule that already held |
-| ac2: the marks' edge cases | PASS | `test_a_printed_credential_goes_to_the_name_it_stands_with_or_to_nobody`: two marks, a shared mark, a mark without a note, a note without a mark, a note with two marks, two notes with one mark, and a neighbor's lines |
+| ac1: the four shapes | PASS | `test_what_a_pdf_prints_about_its_author_is_read`, 14 made-up PDFs. Against a reader that finds nothing, 17 of the file's first 29 cases failed, each at its assertion, the four shapes among them. Through the whole cite, 4 of the 6 new cases failed on the code before this task; the other two check a refusal and a v1-e09-t101 rule that already held |
+| ac2: the marks' edge cases | PASS | `test_a_printed_credential_goes_to_the_name_it_stands_with_or_to_nobody`: two marks, a shared mark, a mark without a note, a note without a mark, a note with two marks, two notes with one mark, and a neighbor's lines. Since the review, also two institutions under two names |
 | ac3: no passage of a stored PDF changes | PASS | The passages of all 43 stored and golden PDFs extracted again: same hashes. The passages of the 262 stored sources: same hashes |
 | ac4: cards and sources compared | PASS | 43 cards: none changes. 262 sources: the 14 above change, each read by hand. The request of one more, `D7RFWT`, a web source, differs from the one saved in step 1, but the code from before this task gives the same new request today |
 | ac5: cards whose request changes | PASS | None of the 43. Until v1-e09-t103's recording, each is scored from the recording it has, with the score it had |
-| Node: `uv run pytest packages/debate_core/tests -k "author_notes or cite_regions or credential or pdf"` | PASS | The node's command on the final code → 808 passed |
+| Node: `uv run pytest packages/debate_core/tests -k "author_notes or cite_regions or credential or pdf"` | PASS | The node's command on the final code → 837 passed |
 
 14 held-out snapshots were left out of the dev comparison by their ids and not opened. Held-out eval cards were compared by hash, and nothing
 of them was printed.
@@ -113,12 +140,12 @@ All four hold on dev, so nothing was fixed. Each new test fails when its rule is
 
 | Tests added | Tests removed | Seconds added |
 |---|---|---|
-| 44 | 0 | about 3 |
+| 70 (26 of them since the review) | 0 | about 3 |
 
 More than 25, because most are one-line rows of three tables: who gets a printed text, and what is no credential. Giving somebody another
 person's post is the fault this task must not make, and each row names one way to make it.
 
-I took out 30 rules one at a time. Every one now fails a test. Five passed unnoticed at first, and one of those was a real fault: "Tobin Asher
+I took out 47 rules one at a time, 17 of them since the review. Every one now fails a test. Eight passed unnoticed at first, and one of those was a real fault: "Tobin Asher
 Professor of Law" under "Mara Quell" gave Mara the post. It gives her nothing now, whether or not Tobin Asher is a known author.
 
 ## Closing checks
@@ -129,25 +156,25 @@ Professor of Law" under "Mara Quell" gave Mara the post. It gives her nothing no
 | `pyright` (whole project) | 0 errors |
 | `lint-imports` | 24 kept, 0 broken |
 | thin handlers, schemas, links, command blocks, `validate_specs.py` | pass |
-| `hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` | NOT FINISHED: stopped at its 600-second limit at 99%, with no failure. Its slow tests, which run last, were run by name: 108 passed, 1 skipped (needs LibreOffice) |
+| `hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` | pass: 17,467 passed, then its slow tests, 117 passed |
 | Left to the pull request's CI | `tests/smoke` and `packages/debate_cli/tests/bucket_mode` |
 
-The affected set was run twice, both times on a machine busy with other sessions' work. The first run stopped at its limit at about 94% with one failure,
-which was this task's: a PDF that prints nothing about anybody gave an empty record where the reader's test expects none. That is fixed.
-The second run, on the final code, got to 99%. **The last 1% of its tests are unknown here, so the pull request's CI must be green before the merge.**
+The affected set ran to its end on the final code after the review's changes, with `origin/dev` merged. The two runs before the review were cut off
+by their 600-second limit on a busy machine. The first of them found a fault of this task's, which is fixed: a PDF that prints nothing about
+anybody gave an empty record where the reader's test expects none.
 
 `test_no_page_stalls_the_reading[10,000 bios]`, which allows 5 seconds, failed in two earlier runs of the node's tests while the machine was busy.
 Alone, it takes about 1.0 second with this task's code and with the code before it.
 
 ## Deviations from the spec
 
-None.
+None from the spec. One ruling is built narrower, as it allows: an "of" before an institution counts only before "the" (`7GK855`).
 
 ## Decisions and assumptions
 
 * **A mark that also stands in the article's text is nobody's**, because its note may be a footnote's. A paper that numbers both its
   institutions and its references from 1 gives no credential by its marks.
-* **Under several names, only one institution is everybody's.** One post under two names goes to neither.
+* **Under several names, only one institution is everybody's.** One post under two names goes to neither, and nor do two institutions.
 * **Degrees and a thesis statement count as credentials**, as the spec's shapes need. A degree is text the model may use; nothing prefers it
   to a post.
 * **A post with its last year is refused**, like a former job: "Director, Harbor Institute, 1998-2004".
@@ -175,8 +202,7 @@ None.
 * **v1-e09-t103:** a name and a post on one line with no mark between, on web pages (`VEJ7KW`, `QYQXKD`, `80ADXY`), and the six web sources in
   the table of seven.
 
-**Question for the PM:** should v1-e09-t105 come before v1-e09-t103's recording? I recommend it. It will change the requests of PDFs whose
-author is found for the first time, and recording after it would make one recording do for both.
+The order is ruled: v1-e09-t105 comes before v1-e09-t103's recording.
 
 ## PM review
 

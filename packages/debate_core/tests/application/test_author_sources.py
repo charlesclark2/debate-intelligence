@@ -424,6 +424,25 @@ def test_a_credential_printed_in_a_pdf_is_shown_checked_and_dated_as_any_other(t
 
 
 @pytest.mark.parametrize(
+    ("credit", "written"),
+    [
+        pytest.param("Text by Professor Mara Quell, April 2022", "Professor", id="their own title"),
+        pytest.param("Text by Mara Quell. Design by Professor Dana Pike.", None, id="another's title"),
+    ],
+)
+def test_the_title_before_the_author_in_a_pdfs_closing_credit_is_their_post_without_a_byline(
+    tmp_path: Path, credit: str, written: str | None
+) -> None:
+    answer = {"quals": [{"author": 1, "quals": "Professor", "regions": [1, 2]}]}
+    raw = pdf("Counting the Silt", "", "Silt rose.", "", credit)
+
+    resolution, _ = cite(tmp_path, None, raw, answer, pdf_text=f"Counting the Silt\n\nSilt rose.\n\n{credit}")
+
+    assert resolution.citation.authors.value == ("Mara Quell",)
+    assert resolution.citation.author_credentials.value == written
+
+
+@pytest.mark.parametrize(
     ("region", "written"),
     [
         pytest.param("Mara Quell Tide Institute", "Tide Institute", id="in the region it cites"),

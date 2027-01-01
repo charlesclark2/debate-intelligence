@@ -67,7 +67,7 @@ v2.3's extension work.
 | [v1.4](plan_specs/releases/v1.4.yaml) | Federated research from the CLI | 2 | 69 | 57 | 203 |
 | [v1.5](plan_specs/releases/v1.5.yaml) | V1 quality gate & team pilot | 1 | 106 | 76 | 535 |
 | [v1.6](plan_specs/releases/v1.6.yaml) | Public team website | 3 | 37 | 31 | 183 |
-| [v1.7](plan_specs/releases/v1.7.yaml) | Team evidence search pilot | 1 | 43 | 33 | 149 |
+| [v1.7](plan_specs/releases/v1.7.yaml) | Team evidence search pilot | 1 | 44 | 34 | 159 |
 | [v1.8](plan_specs/releases/v1.8.yaml) | Weekly caselist run in the cloud | 2 | 107 | 69 | 232 |
 | [v1.9](plan_specs/releases/v1.9.yaml) | Students cut a card on the tub | 1 | 43 | 20 | 250 |
 | [v1.10](plan_specs/releases/v1.10.yaml) | Finds measured from sentence to card | 1 | 15 | 0 | 90 |
@@ -774,7 +774,7 @@ Debaters search the team's evidence store from a school Chromebook or at home: a
 | [Removal, access audit and exposure: the pilot meets the policy's E39 gate](plan_specs/v1/e39-evidence-search-pilot/t07-removal-audit-and-exposure.yaml) `v1-e39-t07-removal-audit-and-exposure` | Succeeded | 1 | 5.0 |
 | [Download a card or a small file as Verbatim .docx through the E33 writer](plan_specs/v1/e39-evidence-search-pilot/t08-card-download.yaml) `v1-e39-t08-card-download` | Succeeded | 3 | 4.0 |
 | [The weekly agent run rebuilds and publishes the search index when the parsed store changed](plan_specs/v1/e39-evidence-search-pilot/t09-weekly-index-refresh.yaml) `v1-e39-t09-weekly-index-refresh` | Succeeded | 1 | 3.0 |
-| [Dev smoke checks, the coach's beta and the student pilot](plan_specs/v1/e39-evidence-search-pilot/t10-pilot-smoke-and-review.yaml) `v1-e39-t10-pilot-smoke-and-review` | InProgress | 7 | 3.0 |
+| [Dev smoke checks, the coach's beta and the student pilot](plan_specs/v1/e39-evidence-search-pilot/t10-pilot-smoke-and-review.yaml) `v1-e39-t10-pilot-smoke-and-review` | InProgress | 6 | 3.0 |
 | [Search pages: a result count, a way back to the results, a link to the disclosed file, and Copy card without the provenance line](plan_specs/v1/e39-evidence-search-pilot/t11-search-pages-follow-ups.yaml) `v1-e39-t11-search-pages-follow-ups` | Succeeded | 2 | 4.0 |
 | [Only real cards come back: entries with no cite or a few words of text, counted before any rule](plan_specs/v1/e39-evidence-search-pilot/t12-card-only-results.yaml) `v1-e39-t12-card-only-results` | Succeeded | 1 | 3.0 |
 | [Find a card that says something: passage search, word stems and prefixes](plan_specs/v1/e39-evidence-search-pilot/t13-passage-search.yaml) `v1-e39-t13-passage-search` | Succeeded | 2 | 5.0 |
@@ -799,7 +799,7 @@ Debaters search the team's evidence store from a school Chromebook or at home: a
 | [The first search's wait after a cold start is measured on the function itself](plan_specs/v1/e39-evidence-search-pilot/t32-the-first-searchs-wait-measured-on-the-function.yaml) `v1-e39-t32-the-first-searchs-wait-measured-on-the-function` | Succeeded | 1 | 1.0 |
 | [The first search after a cold start waits under ADR-0019's 8 seconds again](plan_specs/v1/e39-evidence-search-pilot/t33-the-first-searchs-wait-brought-under-8-seconds.yaml) `v1-e39-t33-the-first-searchs-wait-brought-under-8-seconds` | Succeeded | 1 | 4.0 |
 | [The dev journey checks that the card page's provenance line names its season](plan_specs/v1/e39-evidence-search-pilot/t34-dev-journey-checks-the-provenance-lines-season.yaml) `v1-e39-t34-dev-journey-checks-the-provenance-lines-season` | Pending | 1 | 1.0 |
-| [The first search after a cold start stays under 8 seconds as the index grows](plan_specs/v1/e39-evidence-search-pilot/t35-the-first-searchs-wait-stays-under-8-seconds-as-the-index-grows.yaml) `v1-e39-t35-the-first-searchs-wait-stays-under-8-seconds-as-the-index-grows` | InProgress | 1 | 6.0 |
+| [The first search after a cold start stays under 8 seconds as the index grows](plan_specs/v1/e39-evidence-search-pilot/t35-the-first-searchs-wait-stays-under-8-seconds-as-the-index-grows.yaml) `v1-e39-t35-the-first-searchs-wait-stays-under-8-seconds-as-the-index-grows` | Succeeded | 1 | 6.0 |
 | [The weekly run warns of the compressed index at ADR-0019's 800 MB trigger](plan_specs/v1/e39-evidence-search-pilot/t36-the-compressed-index-warning-moves-to-800-mb.yaml) `v1-e39-t36-the-compressed-index-warning-moves-to-800-mb` | Succeeded | 1 | 1.0 |
 | [The tub function has 10,240 MB of temporary storage, so a weekly swap fits with a season index held](plan_specs/v1/e39-evidence-search-pilot/t37-function-temporary-storage-raised-to-10240-mb.yaml) `v1-e39-t37-function-temporary-storage-raised-to-10240-mb` | Succeeded | 3 | 2.0 |
 | [The tub's cookie keys stay out of Terraform state, and both keys are replaced in dev and prod](plan_specs/v1/e39-evidence-search-pilot/t38-the-tubs-cookie-keys-stay-out-of-terraform-state.yaml) `v1-e39-t38-the-tubs-cookie-keys-stay-out-of-terraform-state` | Succeeded | 2 | 3.0 |
@@ -807,7 +807,8 @@ Debaters search the team's evidence store from a school Chromebook or at home: a
 | [The tub's pages look like the team's website](plan_specs/v1/e39-evidence-search-pilot/t40-the-tubs-pages-look-like-the-teams-website.yaml) `v1-e39-t40-the-tubs-pages-look-like-the-teams-website` | InProgress | 1 | 8.0 |
 | [A first sign-in to the tub is not cut off at five minutes, and a stopped one says how to go on](plan_specs/v1/e39-evidence-search-pilot/t41-a-first-sign-in-is-not-cut-off-at-five-minutes.yaml) `v1-e39-t41-a-first-sign-in-is-not-cut-off-at-five-minutes` | Succeeded | 1 | 6.0 |
 | [A search finds earlier seasons' cards without picking a season, and lists them lower](plan_specs/v1/e39-evidence-search-pilot/t42-earlier-seasons-are-searched-without-picking-one.yaml) `v1-e39-t42-earlier-seasons-are-searched-without-picking-one` | Pending | 2 | 6.0 |
-| [A landscape report opens as a short list, and each argument has its own page](plan_specs/v1/e39-evidence-search-pilot/t43-each-argument-has-its-own-landscape-page.yaml) `v1-e39-t43-each-argument-has-its-own-landscape-page` | Pending | 1 | 6.0 |
+| [A landscape report opens as a short list, and each argument has its own page](plan_specs/v1/e39-evidence-search-pilot/t43-each-argument-has-its-own-landscape-page.yaml) `v1-e39-t43-each-argument-has-its-own-landscape-page` | InProgress | 1 | 6.0 |
+| [The first search after a cold start stays under 8 seconds through the season](plan_specs/v1/e39-evidence-search-pilot/t44-the-first-search-stays-under-8-seconds-through-the-season.yaml) `v1-e39-t44-the-first-search-stays-under-8-seconds-through-the-season` | Pending | 1 | 10.0 |
 
 
 ### v1.8 — Weekly caselist run in the cloud

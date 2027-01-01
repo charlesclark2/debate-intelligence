@@ -318,6 +318,31 @@ def _core_world(make_world: Any, landscape_store: Any) -> Any:
     return world
 
 
+def test_no_page_of_the_report_names_a_school_or_a_team_code_of_its_view(
+    make_world: Any, landscape_store: Any
+) -> None:
+    """`v1-e39-t43`: every list and every argument's page, where the teams' own words are quoted."""
+    world = _core_world(make_world, landscape_store)
+    view = world.browser.get(SCHOOL_VIEW).text
+    schools = re.findall(r'/schools/[^"/]+">([^<]+)</a>', view)
+    paths = [path for path in re.findall(r'/schools/[^"/]+(?=">)', view)]
+    teams = {
+        team
+        for path in paths
+        for team in re.findall(r'/schools/[^"/]+/([^"/]+)"', page(world, f"{REPORT}{path}"))
+    }
+    arguments = [
+        href for part in PARTS for href, _ in links_in(main_of(page(world, part))) if f"{part}/" in href
+    ]
+    names = re.compile("|".join(rf"\b{re.escape(name)}\b" for name in [*schools, *teams]), re.IGNORECASE)
+
+    assert (len(schools), len(teams), len(arguments)) == (4, 8, 13)
+    for path in (*PARTS, *arguments):
+        words = re.sub(r"<[^>]+>", " ", main_of(page(world, path)))
+        assert names.findall(words) == [], path
+    world.services.search_index.close()
+
+
 def test_a_school_page_lists_its_teams_each_linking_its_openCaselist_page_and_its_own_page(
     make_world: Any, landscape_store: Any
 ) -> None:

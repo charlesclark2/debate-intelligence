@@ -45,6 +45,7 @@ from debate_core.arguments.landscape.role_test_draw import (
     Verdict,
     coach_draw,
     free_cards,
+    free_draw,
     scored,
     verdict,
 )
@@ -286,6 +287,50 @@ def test_the_free_test_takes_the_label_out_and_leaves_out_what_teams_disagree_on
         ("uniqueness", "harbor jobs are rising now", ("2nc",)),
         ("link", "the ferries stop running today", ()),
     ]
+
+
+def test_the_free_test_sends_no_more_labelled_cards_than_the_policy_leaves_and_none_of_the_coachs() -> None:
+    numbers = ("one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten")
+    cards = [
+        card
+        for role, what in ((ChainRole.LINK, "ferries"), (ChainRole.UNIQUENESS, "wages"))
+        for card in free_cards(
+            Event.POLICY,
+            "harbor-da",
+            [_copy(f"harbor {what} claim number {n}", PositionKind.DA, role) for n in numbers],
+            tag_words,
+        )
+    ]
+    coachs = cards[0].asked.tag
+
+    drawn = free_draw(cards, apart_from=[coachs], most=7)
+
+    # As many of each role, so six and not seven.
+    assert Counter(one.label for one in drawn) == {ChainRole.LINK: 3, ChainRole.UNIQUENESS: 3}
+    assert len(free_draw(cards, apart_from=[coachs], most=300)) == 19
+    assert coachs not in {one.asked.tag for one in free_draw(cards, apart_from=[coachs], most=300)}
+
+
+async def test_a_framework_card_its_team_labelled_counts_toward_the_policys_limit(
+    tmp_path: Path, prompts: PromptRegistry
+) -> None:
+    reports = Reports()
+    held = reports.materials[POLICY]
+    before = await _draw(_test(tmp_path / "before", prompts, reports, Model()))
+    of = held.positions[0].position.id
+    labelled = _copy("harbor lives matter before any wage", PositionKind.ADVANTAGE, ChainRole.SOLVENCY)
+    # Two roles, so the free test leaves it out and only the framework list draws it.
+    labelled = dataclasses.replace(labelled, roles=frozenset({ChainRole.SOLVENCY, ChainRole.LINK}))
+    copies = dict(held.copies) | {of: (*held.copies[of], labelled)}
+    reports.materials[POLICY] = dataclasses.replace(held, copies=copies)
+    tags = FrameworkTags(
+        by_words=(("harbor lives matter before any wage", frozenset({PositionKind.ADVANTAGE})),),
+        by_meaning=TAGS.by_meaning,
+    )
+
+    drawn = await _test(tmp_path / "after", prompts, reports, Model()).draw([POLICY, LD], tags)
+
+    assert drawn.labelled_cards == before.labelled_cards + 1
 
 
 def test_the_pms_framework_file_is_read_by_its_policy_tables_of_sections_one_and_three() -> None:

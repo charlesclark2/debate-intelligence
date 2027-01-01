@@ -9,14 +9,19 @@ Every value is synthetic: invented tags, cites, words and the caselist slug `hsl
 
 from __future__ import annotations
 
+import errno
 import hashlib
 import json
+import queue
+import random
 import stat
+import threading
+from collections import Counter
 from collections.abc import Callable, Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Final
+from typing import IO, Any, Final
 
 import pytest
 from backports import zstd
@@ -24,7 +29,11 @@ from backports import zstd
 import debate_core.application.search_index_holder as holder_module
 from debate_core.application.errors import NotFound, StoreUnavailable
 from debate_core.application.ports.search_index import IndexedOccurrence, SearchDocument
-from debate_core.application.ports.search_index_object import ObjectDecoderFactory, SearchIndexObjectDecoder
+from debate_core.application.ports.search_index_object import (
+    ObjectDecoderFactory,
+    SearchIndexObjectDecoder,
+    UnreadableIndexObject,
+)
 from debate_core.application.search_index_holder import (
     POINTER_RECHECK_INTERVAL,
     SearchIndexHolder,
@@ -247,6 +256,187 @@ def test_the_checked_file_is_read_only_and_opened_read_only_and_immutable(
         assert hashlib.sha256(path.read_bytes()).hexdigest() == first_index.manifest.sqlite_file.sha256
     finally:
         holder.close()
+
+
+# The download's threads (`v1-e39-t44`) -------------------------------------------------------------
+
+
+@pytest.fixture(scope="module")
+def long_index(tmp_path_factory: pytest.TempPathFactory) -> PublishedIndex:
+    """An index whose object and file are both many chunks long: words that compress poorly."""
+    pick = random.Random(44)
+    words = " ".join(f"{pick.getrandbits(40):x}" for _ in range(20_000))
+    sqlite, cards = built(tmp_path_factory.mktemp("long"), document(1, f"zephyr {words}"))
+    return published_index(sqlite, cards=cards, documents_by_store={"hsld26": 1})
+
+
+def download_threads() -> list[str]:
+    prefix = holder_module.DOWNLOAD_THREAD_NAME
+    return [thread.name for thread in threading.enumerate() if thread.name.startswith(prefix)]
+
+
+class PartialFile:
+    """The `.part` file being written, with something to do before each write."""
+
+    def __init__(self, handle: IO[bytes], before_write: Callable[[], None]) -> None:
+        self._handle = handle
+        self._before_write = before_write
+
+    def write(self, data: bytes) -> int:
+        self._before_write()
+        return self._handle.write(data)
+
+    def __enter__(self) -> PartialFile:
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        self._handle.close()
+
+
+def write_through(monkeypatch: pytest.MonkeyPatch, before_write: Callable[[], None]) -> None:
+    real_open = Path.open
+
+    def open_path(path: Path, mode: str = "r", *args: Any, **kwargs: Any) -> Any:
+        handle = real_open(path, mode, *args, **kwargs)
+        return PartialFile(handle, before_write) if path.suffix == ".part" else handle
+
+    monkeypatch.setattr(Path, "open", open_path)
+
+
+@pytest.mark.parametrize(
+    ("fails", "raised"),
+    [
+        ("a piece", SearchIndexUnavailable),
+        ("the hash", MemoryError),
+        ("the decoder", SearchIndexUnavailable),
+        ("a write", OSError),
+    ],
+)
+def test_whatever_fails_in_a_download_leaves_no_file_no_thread_and_no_connection(
+    make_holder: Callable[..., SearchIndexHolder],
+    bucket: InMemorySearchIndexSource,
+    long_index: PublishedIndex,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    fails: str,
+    raised: type[BaseException],
+) -> None:
+    """Each fails on its second chunk, with more on the way. Lambda freezes the environment once the
+    request is answered, so nothing may still be working when the error leaves the holder."""
+    bucket.publish(long_index)
+    stream_object, closed = bucket.stream_object, threading.Event()
+    counts: Counter[str] = Counter()
+
+    def step(name: str, error: BaseException) -> None:
+        counts[name] += 1
+        if fails == name and counts[name] == 2:
+            raise error
+
+    def stream(key: str) -> Iterator[bytes]:
+        try:
+            for chunk in stream_object(key):
+                step("a piece", StoreUnavailable("GetObject", "synthetic", "a connection was lost"))
+                yield chunk
+        finally:
+            closed.set()
+
+    class Hash:
+        def __init__(self, data: bytes = b"") -> None:
+            self._hash = hashlib.sha256(data)
+
+        def update(self, data: bytes) -> None:
+            step("the hash", MemoryError())
+            self._hash.update(data)
+
+        def hexdigest(self) -> str:
+            return self._hash.hexdigest()
+
+    class Decoder:
+        def __init__(self, inner: SearchIndexObjectDecoder) -> None:
+            self._inner = inner
+
+        @property
+        def finished(self) -> bool:
+            return self._inner.finished
+
+        def decode(self, chunk: bytes) -> Iterator[bytes]:
+            step("the decoder", UnreadableIndexObject("synthetic"))
+            yield from self._inner.decode(chunk)
+
+    def decoding(format_version: int) -> SearchIndexObjectDecoder:
+        return Decoder(object_decoder(format_version))
+
+    monkeypatch.setattr(bucket, "stream_object", stream)
+    monkeypatch.setattr(holder_module, "hashlib", SimpleNamespace(sha256=Hash))
+    write_through(monkeypatch, lambda: step("a write", OSError(errno.ENOSPC, "no space left")))
+    holder = make_holder(decoding)
+
+    with pytest.raises(raised), holder.lease():
+        pass
+
+    assert counts[fails] == 2, "the step that failed was given nothing more"
+    assert download_threads() == []
+    assert closed.is_set()
+    assert files_in(tmp_path / "tub-index") == []
+
+
+def test_a_slow_disk_holds_the_download_back_and_the_file_is_the_published_one(
+    make_holder: Callable[..., SearchIndexHolder],
+    bucket: InMemorySearchIndexSource,
+    long_index: PublishedIndex,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Memory's bound in the holder: nothing is written until the download has to wait for the disk, and
+    by then it has decompressed what the queue holds and no more."""
+    held_back = threading.Event()
+    given: list[int] = []
+    given_when_held_back: list[int] = []
+
+    class Waiting(queue.Queue[Any]):
+        def put(self, item: Any, block: bool = True, timeout: float | None = None) -> None:
+            if (
+                self.full()
+                and threading.current_thread() is threading.main_thread()
+                and not held_back.is_set()
+            ):
+                given_when_held_back.append(len(given))
+                held_back.set()
+            super().put(item, block, timeout)
+
+    class Decoder:
+        """The real decoder's file in pieces of 1,000 bytes, so that there are more than a queue holds."""
+
+        def __init__(self, inner: SearchIndexObjectDecoder) -> None:
+            self._inner = inner
+
+        @property
+        def finished(self) -> bool:
+            return self._inner.finished
+
+        def decode(self, chunk: bytes) -> Iterator[bytes]:
+            for piece in self._inner.decode(chunk):
+                for start in range(0, len(piece), 1000):
+                    given.append(1)
+                    yield piece[start : start + 1000]
+
+    def decoding(format_version: int) -> SearchIndexObjectDecoder:
+        return Decoder(object_decoder(format_version))
+
+    def wait_for_the_download() -> None:
+        assert held_back.wait(30), "the download never waited for the disk, so its memory has no bound"
+
+    monkeypatch.setattr(holder_module, "queue", SimpleNamespace(Queue=Waiting))
+    write_through(monkeypatch, wait_for_the_download)
+    bucket.publish(long_index)
+    holder = make_holder(decoding)
+
+    assert found(holder) == [1]
+
+    assert given_when_held_back[0] <= holder_module.CHUNKS_WAITING + 2
+    [file] = files_in(tmp_path / "tub-index")
+    assert file.read_bytes() == long_index.sqlite
+    assert download_threads() == []
 
 
 def test_loaded_caselists_never_fetches_so_the_empty_search_page_never_waits(

@@ -17,6 +17,7 @@ from __future__ import annotations
 import hashlib
 import logging
 import random
+import threading
 from collections.abc import Callable, Iterator
 from datetime import UTC, datetime
 from pathlib import Path
@@ -62,8 +63,10 @@ class Clock:
         return self.now
 
 
-class AdvancingTimer:
-    """`time.perf_counter` as a test moves it: it reads the same until a fake advances it."""
+class AdvancingTimer(threading.local):
+    """`time.perf_counter` as a test moves it: it reads the same until a fake advances it. Each thread
+    reads a clock of its own, so a step on a thread beside the request's moves only its own part
+    (`v1-e39-t44`), whichever of them runs first."""
 
     def __init__(self) -> None:
         self.now = 1000.0
@@ -87,18 +90,21 @@ class TimedBucket(InMemorySearchIndexSource):
         self.first_byte_seconds = 0.0
         self.seconds_per_byte = 0.0
         self.end_seconds = 0.0
+        self.last_chunk_after = 0.0
+        """The time from the last object's asking to its last chunk."""
 
     def read_object(self, key: str, *, max_bytes: int) -> bytes:
         self.timer.advance(self.manifest_seconds)
         return super().read_object(key, max_bytes=max_bytes)
 
     def stream_object(self, key: str) -> Iterator[bytes]:
-        first = True
+        first, asked_at = True, self.timer.now
         for chunk in super().stream_object(key):
             if first:
                 self.timer.advance(self.first_byte_seconds)
                 first = False
             self.timer.advance(len(chunk) * self.seconds_per_byte)
+            self.last_chunk_after = self.timer.now - asked_at
             yield chunk
         self.timer.advance(self.end_seconds)
 
@@ -292,7 +298,8 @@ def test_a_cold_load_logs_its_time_its_file_and_object_bytes_and_the_directory_t
         (
             logging.INFO,
             f"search index {index.index_id} load parts: manifest 500 ms, reading the object 500 ms, "
-            "unzstd 0 ms, object sha256 0 ms, file writes 0 ms, open 250 ms",
+            "unzstd 0 ms, object sha256 0 ms, file writes 0 ms, open 250 ms; "
+            f"the object arrived at {object_bytes / 0.5 / 1_000_000:.1f} MB/s",
         ),
         (logging.INFO, "search answered in 42 ms"),
     ]
@@ -333,7 +340,8 @@ def test_at_a_replacement_the_directory_total_is_the_peak_both_files_before_the_
         (
             logging.INFO,
             f"search index {second.index_id} load parts: manifest 500 ms, reading the object 1250 ms, "
-            "unzstd 0 ms, object sha256 0 ms, file writes 0 ms, open 250 ms",
+            "unzstd 0 ms, object sha256 0 ms, file writes 0 ms, open 250 ms; "
+            f"the object arrived at {second_object_bytes / 1.25 / 1_000_000:.1f} MB/s",
         ),
         (logging.INFO, f"search index {first.index_id} closed and deleted"),
         (logging.INFO, "search answered in 10 ms"),
@@ -521,22 +529,26 @@ def test_first_search_load_parts_give_each_steps_time_on_a_line_after_the_load_l
         sqlite_bytes * WRITE_PER_BYTE,
         OPEN_SECONDS,
     )
+    # The hash and the writes are on threads of their own, so the load does not wait for their sum.
+    waited = MANIFEST_SECONDS + reading + sqlite_bytes * INFLATE_PER_BYTE + OPEN_SECONDS
     holder = make_holder()
 
     with caplog.at_level(logging.INFO, logger=HOLDER_LOGGER), holder.lease() as search:
         search.search(QUERY_WORD)
 
+    megabytes_a_second = object_bytes / bucket.last_chunk_after / 1_000_000
     assert holder_lines(caplog) == [
         (
             logging.INFO,
-            f"search index {index.index_id} loaded in {sum(parts):.2f} s: {sqlite_bytes} bytes from a "
+            f"search index {index.index_id} loaded in {waited:.2f} s: {sqlite_bytes} bytes from a "
             f"{object_bytes}-byte object; {sqlite_bytes} bytes in its directory",
         ),
         (
             logging.INFO,
             f"search index {index.index_id} load parts: manifest {ms(parts[0])} ms, "
             f"reading the object {ms(parts[1])} ms, {step} {ms(parts[2])} ms, "
-            f"object sha256 {ms(parts[3])} ms, file writes {ms(parts[4])} ms, open {ms(parts[5])} ms",
+            f"object sha256 {ms(parts[3])} ms, file writes {ms(parts[4])} ms, open {ms(parts[5])} ms; "
+            f"the object arrived at {megabytes_a_second:.1f} MB/s",
         ),
         (logging.INFO, "search answered in 15 ms"),
     ]

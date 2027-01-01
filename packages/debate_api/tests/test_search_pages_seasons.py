@@ -313,7 +313,7 @@ def test_the_functions_container_gives_each_season_its_pointer_its_own_directory
         "build_cognito_self_service_client",
     ):
         monkeypatch.setattr(container, builder, lambda **_named: object())
-    monkeypatch.setattr(container, "build_ssm_client", lambda region: object())
+    monkeypatch.setattr(container, "build_ssm_client", lambda **_named: object())
     monkeypatch.setattr(
         container,
         "read_secure_parameter",

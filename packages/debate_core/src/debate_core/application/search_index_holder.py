@@ -25,6 +25,12 @@ the image; the function fetches it the first time a request needs one, and
    (:class:`~debate_core.integrations.local.search_index_reader.SqliteSearchIndexReader`, which
    refuses a file whose application id or format version it does not know).
 
+The object arrives over several connections (:class:`~debate_core.integrations.s3.search_index_source.
+S3SearchIndexSource`), and hashing it and writing the file are each on a thread of their own
+(`v1-e39-t44`), so that the load waits for the slowest step and not for their sum. A download that fails
+in any step ends all of them before it raises: Lambda freezes the environment once a request is answered,
+so nothing may be left working. See :meth:`SearchIndexHolder._download`.
+
 A refusal is a :class:`SearchIndexRefused`, and the file is deleted. Nothing is ever written to the
 bucket, and a file once checked is never written again: it is made read-only.
 
@@ -98,12 +104,14 @@ what:
   the fetch a cold start or a new pointer waits for. The directory's total is taken before the old
   index is deleted, so at a replacement it is the peak the holder puts on `/tmp`: both SQLite files.
 * `search index <id> load parts: manifest <n> ms, reading the object <n> ms, unzstd <n> ms, object
-  sha256 <n> ms, file writes <n> ms, open <n> ms`, right after each load line (`v1-e39-t32`), with
-  `gunzip` in place of `unzstd` for an index of format 3 or earlier (`v1-e39-t33`): where the
-  load's time went. *Reading the object* is the time spent waiting for the bucket's next chunk, the
-  first one's request included; the other parts are this process's own work on each chunk, one after
-  another in this one thread, so the parts add up to the load. They say whether a first search's wait
-  is the network or the CPU.
+  sha256 <n> ms, file writes <n> ms, open <n> ms; the object arrived at <r> MB/s`, right after each load
+  line (`v1-e39-t32`), with `gunzip` in place of `unzstd` for an index of format 3 or earlier
+  (`v1-e39-t33`): where the load's time went. *Reading the object* is the time spent waiting for the
+  bucket's next chunk, the first one's request included; the other parts are this process's own work. Since
+  `v1-e39-t44` the hash and the writes run beside the rest, each part is its own step's time, and **the
+  parts no longer add up to the load**. The speed is the object's bytes over the time from asking for it to
+  its last chunk, in millions of bytes a second: what the network gave, or less when the steps after it were
+  the slower ones and *reading the object* is then short. No time passing gives no speed.
 * `search index <id> card half loaded in <s> s: <n> bytes from a <m>-byte object; <t> bytes in its
   directory`, once per format 5 index whose card half an environment fetches (`v1-e39-t35`). Its words
   after the id are not `loaded in`, so `scripts/first_search_wait.py`, which measures the first search,
@@ -124,6 +132,7 @@ from __future__ import annotations
 import hashlib
 import logging
 import os
+import queue
 import threading
 import time
 import uuid
@@ -178,6 +187,11 @@ POINTER_RECHECK_INTERVAL: Final = timedelta(minutes=5)
 
 MANIFEST_MAX_BYTES: Final = 1024 * 1024
 """A manifest is a few kilobytes; a pointer naming anything this large names no manifest."""
+
+DOWNLOAD_THREAD_NAME: Final = "search-index-download"
+
+CHUNKS_WAITING: Final = 8
+"""How many chunks, a megabyte each at most, may wait for the download's hash, and as many for its writes."""
 
 _INDEX_FILE_SUFFIX: Final = ".sqlite"
 _CARD_HALF_FILE_SUFFIX: Final = "-cards.sqlite"
@@ -358,7 +372,8 @@ ReaderOpener = Callable[[Path, str], ClosableSearchIndexReader]
 
 @dataclass(slots=True)
 class _LoadParts:
-    """The seconds each step of one load took, for its `load parts` line (`v1-e39-t32`)."""
+    """The seconds each step of one load took, for its `load parts` line (`v1-e39-t32`). The hash and the
+    writes run beside the others, so the parts do not add up to the load (`v1-e39-t44`)."""
 
     manifest: float = 0.0
     reading: float = 0.0
@@ -366,6 +381,8 @@ class _LoadParts:
     object_sha256: float = 0.0
     writes: float = 0.0
     open: float = 0.0
+    arrival: float = 0.0
+    """From asking for the object to its last chunk: what its speed is reckoned over, and no part."""
 
     def milliseconds(self) -> tuple[float, ...]:
         return tuple(
@@ -398,6 +415,63 @@ class _Stopwatch:
     def since_start(self) -> float:
         """The time from the start to the last lap."""
         return self._mark - self._start
+
+
+class _DownloadStep:
+    """One step of a download, done to each chunk in the order given, on a thread of its own.
+
+    :meth:`put` waits while :data:`CHUNKS_WAITING` chunks wait already. A step that fails does nothing more;
+    it goes on emptying its queue, so that `put` never waits for a step that has ended, and the next `put`,
+    or :meth:`finish`, raises its error.
+    """
+
+    def __init__(self, work: Callable[[bytes], object], timer: Callable[[], float]) -> None:
+        self._work = work
+        self._timer = timer
+        self._chunks: queue.Queue[bytes | None] = queue.Queue(maxsize=CHUNKS_WAITING)
+        self._failure: BaseException | None = None
+        self._dropping = False
+        self._thread = threading.Thread(target=self._run, name=DOWNLOAD_THREAD_NAME, daemon=True)
+        self.seconds = 0.0
+        """The time its work took, without its waits. Read once it has ended."""
+
+    def start(self) -> None:
+        self._thread.start()
+
+    def put(self, chunk: bytes) -> None:
+        self._raise_failure()
+        self._chunks.put(chunk)
+
+    def finish(self) -> None:
+        """Wait until every chunk given has been worked on and the thread has ended."""
+        self._end()
+        self._raise_failure()
+
+    def stop(self) -> None:
+        """Drop what waits, and wait until the thread has ended. Nothing to do after :meth:`finish`."""
+        self._dropping = True
+        self._end()
+
+    def _end(self) -> None:
+        if self._thread.is_alive():
+            self._chunks.put(None)
+            self._thread.join()
+
+    def _raise_failure(self) -> None:
+        if self._failure is not None:
+            raise self._failure
+
+    def _run(self) -> None:
+        watch = _Stopwatch(self._timer)
+        while (chunk := self._chunks.get()) is not None:
+            if self._failure is not None or self._dropping:
+                continue
+            watch.lap()
+            try:
+                self._work(chunk)
+            except BaseException as problem:  # the download's own thread raises it
+                self._failure = problem
+            self.seconds += watch.lap()
 
 
 @dataclass(eq=False, slots=True)
@@ -442,7 +516,8 @@ class SearchIndexHolder:
         suppression_list: SuppressionListSource | None = None,
         timer: Callable[[], float] = time.perf_counter,
     ) -> None:
-        """`timer` measures the two `INFO` lines' times, in seconds; a test passes its own."""
+        """`timer` measures the `INFO` lines' times, in seconds, and is read from the download's threads
+        too; a test passes its own."""
         self._source = source
         self._suppression_source = suppression_list
         self._suppressed: SuppressionPredicate | None = None
@@ -617,12 +692,17 @@ class SearchIndexHolder:
             self._directory_bytes(),
         )
         zstd = manifest.format_version >= ZSTD_OBJECT_FORMAT_VERSION
+        arrived = ""
+        if parts.arrival > 0:
+            megabytes_a_second = manifest.published_object.bytes / parts.arrival / 1_000_000
+            arrived = f"; the object arrived at {megabytes_a_second:.1f} MB/s"
         logger.info(
             "search index %s load parts: manifest %.0f ms, reading the object %.0f ms, "
             f"{'unzstd' if zstd else 'gunzip'} %.0f ms, "
-            "object sha256 %.0f ms, file writes %.0f ms, open %.0f ms",
+            "object sha256 %.0f ms, file writes %.0f ms, open %.0f ms%s",
             index_id,
             *parts.milliseconds(),
+            arrived,
         )
         card: _PublishedHalf | None = None
         if pointer.card_object_key is not None and pointer.card_object_sha256 is not None:
@@ -720,55 +800,88 @@ class SearchIndexHolder:
     ) -> None:
         """One half's object through sha256 and its decoder into `path`, or nothing at `path` and an error.
 
-        Each step's time is added to its part in `parts`: waiting for a chunk to `reading`, the
-        file's opening, writes, closing and rename to `writes`.
+        This thread takes the object's chunks in order, counts them and decompresses them. The hash and the
+        writes are each a :class:`_DownloadStep` beside it, and the object's connections are the source's.
+
+        **Nothing is left working.** Whatever fails, a chunk, the hash, the decoder, a write or a check, the
+        two steps and the source's threads have ended, and the unfinished file is deleted, before the error
+        leaves here. A failure on another thread is raised at this thread's next chunk for it.
+
+        **Memory is bounded, about 80 MiB**, however slow the disk or the decoder is: the source holds 56 MiB
+        of the object at most, each step's queue holds :data:`CHUNKS_WAITING` chunks of a megabyte, and each
+        of the three threads has one or two in hand. A full queue makes this thread wait, and then the source.
+
+        Each step's time is added to its part in `parts`, without the time it waited for another: waiting
+        for the bucket's next chunk is `reading`, and the file's opening, closing and rename are `writes`.
         """
-        object_limit = published.half.published_object.bytes
-        file_limit = published.half.sqlite_file.bytes
-        compressed = hashlib.sha256()
-        decoder = self._object_decoder(format_version)
-        received = written = 0
         partial = path.with_suffix(_PARTIAL_FILE_SUFFIX)
-        watch = _Stopwatch(self._timer)
-        chunks = self._source.stream_object(published.object_key)
         try:
-            with partial.open("xb") as out:
-                parts.writes += watch.lap()
-                for chunk in chunks:
-                    parts.reading += watch.lap()
-                    received += len(chunk)
-                    if received > object_limit:
-                        raise SearchIndexRefused(SearchIndexRefusal.OBJECT_DIGEST_MISMATCH, index_id)
-                    compressed.update(chunk)
-                    parts.object_sha256 += watch.lap()
-                    for data in decoder.decode(chunk):
-                        parts.decompressing += watch.lap()
-                        written += len(data)
-                        if written > file_limit:
-                            raise SearchIndexRefused(SearchIndexRefusal.INDEX_SIZE_MISMATCH, index_id)
-                        out.write(data)
-                        parts.writes += watch.lap()
-                    parts.decompressing += watch.lap()
-                parts.reading += watch.lap()
-            if not decoder.finished:
-                raise SearchIndexRefused(SearchIndexRefusal.UNREADABLE_OBJECT, index_id)
-            if received != object_limit or compressed.hexdigest() != published.object_sha256:
-                raise SearchIndexRefused(SearchIndexRefusal.OBJECT_DIGEST_MISMATCH, index_id)
-            if written != file_limit:
-                raise SearchIndexRefused(SearchIndexRefusal.INDEX_SIZE_MISMATCH, index_id)
+            self._fetch(index_id, published, format_version, partial, parts)
             os.chmod(partial, 0o444)
             partial.rename(path)
-            parts.writes += watch.lap()
         except UnreadableIndexObject:
             partial.unlink(missing_ok=True)
             raise SearchIndexRefused(SearchIndexRefusal.UNREADABLE_OBJECT, index_id) from None
         except BaseException:
             partial.unlink(missing_ok=True)
             raise
+
+    def _fetch(
+        self, index_id: str, published: _PublishedHalf, format_version: int, partial: Path, parts: _LoadParts
+    ) -> None:
+        """Write the object's file to `partial` and check it. Every thread has ended when this returns or
+        raises (:meth:`_download`)."""
+        object_limit = published.half.published_object.bytes
+        file_limit = published.half.sqlite_file.bytes
+        compressed = hashlib.sha256()
+        decoder = self._object_decoder(format_version)
+        received = written = 0
+        watch = _Stopwatch(self._timer)
+        chunks = self._source.stream_object(published.object_key)
+        try:
+            with partial.open("xb") as out:
+                hashing = _DownloadStep(compressed.update, self._timer)
+                writing = _DownloadStep(out.write, self._timer)
+                try:
+                    hashing.start()
+                    writing.start()
+                    parts.writes += watch.lap()
+                    for chunk in chunks:
+                        parts.reading += watch.lap()
+                        parts.arrival = watch.since_start()
+                        received += len(chunk)
+                        if received > object_limit:
+                            raise SearchIndexRefused(SearchIndexRefusal.OBJECT_DIGEST_MISMATCH, index_id)
+                        hashing.put(chunk)
+                        watch.lap()
+                        for data in decoder.decode(chunk):
+                            parts.decompressing += watch.lap()
+                            written += len(data)
+                            if written > file_limit:
+                                raise SearchIndexRefused(SearchIndexRefusal.INDEX_SIZE_MISMATCH, index_id)
+                            writing.put(data)
+                            watch.lap()
+                        parts.decompressing += watch.lap()
+                    parts.reading += watch.lap()
+                    hashing.finish()
+                    writing.finish()
+                finally:
+                    hashing.stop()
+                    writing.stop()
+                parts.object_sha256 += hashing.seconds
+                parts.writes += writing.seconds
+                watch.lap()
+            parts.writes += watch.lap()
         finally:
             close = getattr(chunks, "close", None)
             if callable(close):
                 close()
+        if not decoder.finished:
+            raise SearchIndexRefused(SearchIndexRefusal.UNREADABLE_OBJECT, index_id)
+        if received != object_limit or compressed.hexdigest() != published.object_sha256:
+            raise SearchIndexRefused(SearchIndexRefusal.OBJECT_DIGEST_MISMATCH, index_id)
+        if written != file_limit:
+            raise SearchIndexRefused(SearchIndexRefusal.INDEX_SIZE_MISMATCH, index_id)
 
     # Swapping -------------------------------------------------------------------------------
 

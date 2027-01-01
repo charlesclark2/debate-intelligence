@@ -34,6 +34,9 @@ make it arrive sooner.
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Callable
+from concurrent.futures import Executor
+from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -44,6 +47,7 @@ from debate_core.application.ports.evidence_store import (
     validate_object_key,
 )
 from debate_core.domain import Sha256Hex
+from debate_core.integrations.cancelled_downloads import download_in_a_thread
 from debate_core.integrations.file_streaming import atomic_replacement, sha256_of_file
 from debate_core.integrations.s3.client import (
     DEFAULT_MULTIPART_PART_SIZE_BYTES,
@@ -95,6 +99,8 @@ class S3EvidenceObjectStore:
             of inheriting the bucket's default encryption.
         multipart_threshold_bytes: Size above which a transfer is split into parts.
         multipart_part_size_bytes: Size of each part. Must be at least S3's 5 MiB minimum.
+        on_long_wait: Called once a cancelled download has been waited for a few seconds
+            (:mod:`debate_core.integrations.cancelled_downloads`, `v1-e32-t74`). The CLI prints a line.
     """
 
     def __init__(
@@ -109,12 +115,15 @@ class S3EvidenceObjectStore:
         kms_key_id: str | None = None,
         multipart_threshold_bytes: int = DEFAULT_MULTIPART_THRESHOLD_BYTES,
         multipart_part_size_bytes: int = DEFAULT_MULTIPART_PART_SIZE_BYTES,
+        on_long_wait: Callable[[], None] | None = None,
     ) -> None:
         self._bucket = bucket
         self._profile = profile
         self._profile_setting = profile_setting
         self._login_hint = login_hint
         self._kms_key_id = kms_key_id
+        self._on_long_wait = on_long_wait
+        self._download_threads: Executor | None = None
         self._transfer_config = build_transfer_config(
             multipart_threshold_bytes=multipart_threshold_bytes,
             multipart_part_size_bytes=multipart_part_size_bytes,
@@ -148,8 +157,15 @@ class S3EvidenceObjectStore:
         return await asyncio.to_thread(self._put_file, validate_object_key(key), source)
 
     async def get_file(self, key: ObjectKey, destination: Path) -> ObjectInfo:
-        """Download `key` to `destination` atomically, verifying any digest the store recorded."""
-        return await asyncio.to_thread(self._get_file, validate_object_key(key), destination)
+        """Download `key` to `destination` atomically, verifying any digest the store recorded.
+
+        A cancelled download waits for its thread, so nothing is written once this has returned.
+        """
+        return await download_in_a_thread(
+            partial(self._get_file, validate_object_key(key), destination),
+            threads=self._download_threads,
+            on_long_wait=self._on_long_wait,
+        )
 
     # ------------------------------------------------------------------------------------------
     # The blocking implementations, each run in a worker thread by the methods above

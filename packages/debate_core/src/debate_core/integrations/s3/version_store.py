@@ -23,12 +23,14 @@ versions, not thousands, so one request each keeps every failure attributable to
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
+from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 from debate_core.application.ports.evidence_store import validate_object_key
 from debate_core.application.ports.evidence_versions import ObjectVersion
+from debate_core.integrations.cancelled_downloads import download_in_a_thread
 from debate_core.integrations.s3.client import build_s3_client
 from debate_core.integrations.s3.errors import S3Call, mapped_s3_errors
 
@@ -52,6 +54,8 @@ class S3EvidenceVersionStore:
             that command (`v1-e40-t28`). The composition root gives the cloud run's.
         client: An already-built client. The tests pass moto's.
         region: Used only when `client` is not given.
+        on_long_wait: Called once a cancelled download has been waited for a few seconds
+            (:mod:`debate_core.integrations.cancelled_downloads`, `v1-e32-t74`). The CLI prints a line.
     """
 
     def __init__(
@@ -63,11 +67,13 @@ class S3EvidenceVersionStore:
         login_hint: str | None = None,
         client: S3Client | None = None,
         region: str | None = None,
+        on_long_wait: Callable[[], None] | None = None,
     ) -> None:
         self._bucket = bucket
         self._profile = profile
         self._profile_setting = profile_setting
         self._login_hint = login_hint
+        self._on_long_wait = on_long_wait
         self._client = (
             client
             if client is not None
@@ -86,7 +92,10 @@ class S3EvidenceVersionStore:
         return await asyncio.to_thread(self._list_versions, prefix)
 
     async def get_version_file(self, version: ObjectVersion, destination: Path) -> None:
-        await asyncio.to_thread(self._get_version_file, version, destination)
+        """Download one version to `destination`. A cancelled download waits for its thread."""
+        await download_in_a_thread(
+            partial(self._get_version_file, version, destination), on_long_wait=self._on_long_wait
+        )
 
     async def delete_versions(self, versions: Sequence[ObjectVersion]) -> int:
         return await asyncio.to_thread(self._delete_versions, tuple(versions))

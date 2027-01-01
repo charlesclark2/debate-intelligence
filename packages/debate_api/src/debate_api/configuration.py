@@ -20,6 +20,7 @@ v1-e39-t04's Terraform sets these on the function (`infrastructure/modules/evide
 | `TUB_CUT_DEV_TABLE` | optional, on prod: dev's table, read for dev's month alone (`v1-e42-t29`) |
 | `TUB_ACTIVITY_TABLE` | optional: where the counts of how the site is used are kept (`v1-e42-t30`) |
 | `TUB_FEATURE_REQUESTS` | optional: `on` once debaters' requests may be kept in that table (`v1-e42-t31`) |
+| `TUB_REVIEWS` | optional: `on` once debaters' reviews may be kept there too (`v1-e42-t32`) |
 | `TUB_CUT_FILES` | optional: where the image keeps the files the cut form follows, `/opt/tub` unset |
 
 **Web cutting** (`v1-e42-t03`) exists only on a function told its table, its result bucket and its worker,
@@ -91,6 +92,7 @@ _CUT_FILES_VARIABLE: Final = "TUB_CUT_FILES"
 _CUT_DEV_TABLE_VARIABLE: Final = "TUB_CUT_DEV_TABLE"
 _ACTIVITY_TABLE_VARIABLE: Final = "TUB_ACTIVITY_TABLE"
 _FEATURE_REQUESTS_VARIABLE: Final = "TUB_FEATURE_REQUESTS"
+_REVIEWS_VARIABLE: Final = "TUB_REVIEWS"
 _DEFAULT_CUT_FILES: Final = Path("/opt/tub")
 """Where `packages/debate_api/Dockerfile` puts what `scripts/tub_deploy.sh` stages."""
 _CUT_VARIABLES: Final = ("TUB_CUT_TABLE", "TUB_CUT_RESULT_BUCKET", "TUB_CUT_WORKER_FUNCTION")
@@ -193,6 +195,9 @@ class PilotConfiguration:
     feature_requests: bool = False
     """Whether debaters' feature requests may be kept in :attr:`activity_table`, which has a permission of its
     own for them. False without either: then no page says they can send one."""
+    reviews: bool = False
+    """Whether debaters' reviews of the site may be kept there too. False without :attr:`feature_requests`,
+    whose page the coach reads them on: then nobody is asked for one."""
     cut_files: Path = _DEFAULT_CUT_FILES
     """The directory holding `prompts/` and `config/`, read when a cut page first asks."""
 
@@ -205,6 +210,9 @@ class PilotConfiguration:
             return value
 
         activity_table = environ.get(_ACTIVITY_TABLE_VARIABLE, "").strip() or None
+        feature_requests = (
+            activity_table is not None and environ.get(_FEATURE_REQUESTS_VARIABLE, "").strip() == "on"
+        )
         configuration = cls(
             environment=required("TUB_ENVIRONMENT"),
             public_origin=_origin(required("TUB_PUBLIC_ORIGIN"), "TUB_PUBLIC_ORIGIN"),
@@ -233,8 +241,8 @@ class PilotConfiguration:
             cut_jobs=_cut_jobs(environ),
             cut_dev_table=environ.get(_CUT_DEV_TABLE_VARIABLE, "").strip() or None,
             activity_table=activity_table,
-            feature_requests=activity_table is not None
-            and environ.get(_FEATURE_REQUESTS_VARIABLE, "").strip() == "on",
+            feature_requests=feature_requests,
+            reviews=feature_requests and environ.get(_REVIEWS_VARIABLE, "").strip() == "on",
             cut_files=Path(environ.get(_CUT_FILES_VARIABLE, "").strip() or _DEFAULT_CUT_FILES),
         )
         return configuration

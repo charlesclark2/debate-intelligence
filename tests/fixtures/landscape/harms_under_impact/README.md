@@ -37,8 +37,8 @@ two teams. The row shows the commonest tag and cite, then the lowest text: `Inde
 funding prevents extinction` (`a6`) sorts before `Single payer frees capital for research` (`a4`), both
 `Moreau 25`. Neither copy has a scenario: a bare `harms` or `harm` heading names none, as a bare `impact`
 heading names none. Neither has a card above it under the position heading (`a4`'s is its file's first
-card, `a6`'s card above is under no heading), so no internal link, link or card above: the rank is named
-by its tag. Its chain: internal link cluster 6 (`a2`'s `i l`, as before), Impact cluster 6 with two teams.
+card, `a6`'s card above is under no heading), so no internal link, link or card above: nothing names
+the rank, and the advantage has no such block (`v1-e32-t75`). Its chain: internal link cluster 6 (`a2`'s `i l`, as before), Impact cluster 6 with two teams.
 
 **Costs advantage.** Cluster 2's labelled copies are `a1`'s copy `d` (`XX`, its tag) and now `a3`'s (`VV`,
 `harm`): two teams, so rank 1 stays cluster 2, with 2 teams. The shown copy is still `a1`'s: `2.
@@ -52,7 +52,7 @@ cluster 2 with 2 teams.
 scenario heading or a role label: 0 of 6, down from 1.
 
 **Advantage lines.** Impact rows 4 (Costs 3, Innovation 1), 1 with a scenario. Ranks named by a scenario
-1, by the tag 3. Positions with no labelled card: uniqueness 2 of 2, link 2 of 2, internal link 1 of 2,
+1, left out 3. Positions with no labelled card: uniqueness 2 of 2, link 2 of 2, internal link 1 of 2,
 impact 0 of 2, inherency 2 of 2, solvency 1 of 2. No harms entry: the role is gone.
 
 **Spending DA, untouched.** `b5`'s `harms` heading labels no role for a DA, so its copy of cluster 14 is

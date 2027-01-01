@@ -73,6 +73,10 @@ class InMemoryUsageCounts:
             DayOfUse(account, day, counts) for (account, day), counts in self.by_day.items() if day >= since
         )
 
+    def days_used(self, account: str, *, since: date) -> int:
+        self._called("days_used")
+        return sum(whose == account and day >= since for whose, day in self.by_day)
+
     def months(self) -> tuple[MonthOfUse, ...]:
         self._called("months")
         return tuple(self.by_month[month] for month in sorted(self.by_month))

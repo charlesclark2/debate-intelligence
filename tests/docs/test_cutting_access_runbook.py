@@ -1,6 +1,6 @@
 """The runbook's blocks that apply the coach's cutting permissions and the cut worker's third key, and check
 them (`v1-e42-t09`, ac8; `v1-e42-t14`, ac5; prod's one plan with `v1-e42-t23`'s in it, ac6, and
-`v1-e42-t30`'s and `v1-e42-t31`'s).
+`v1-e42-t30`'s, `v1-e42-t31`'s and `v1-e42-t32`'s).
 
 The functions are read out of `docs/runbooks/cut-worker.md` and run as the operator pastes them, with
 `terraform`, `aws` and `date` stubbed and `/tmp` a folder of the test's own. A saved plan holds secrets in
@@ -85,8 +85,8 @@ THE_NINETY_DAYS = {
 THE_TABLE_OF_USE = {
     _MODULE + "aws_dynamodb_table.activity": {"actions": ["create"], "before": None, "after": {"name": "x"}}
 }
-"""All that `v1-e42-t30` adds to the nine: its other four changes, `v1-e42-t29`'s two and `v1-e42-t31`'s four
-are to resources that are among them."""
+"""All that `v1-e42-t30` adds to the nine: its other four changes, `v1-e42-t29`'s two and the four of each
+of `v1-e42-t31` and `v1-e42-t32` are to resources that are among them."""
 _THE_TUBS = ("ReadDevsTeamTotalsOnly", "CountHowTheSiteIsUsedAndReadTheCounts")
 _THE_TUBS_REQUESTS = (
     "KeepListMarkAndDeleteFeatureRequests",
@@ -97,6 +97,16 @@ _THE_COACHS_REQUESTS = (
     "FindARemovedAccountsFeatureRequests",
     "EraseARemovedAccountsFeatureRequests",
     "RefuseARemovedAccountsFeatureRequests",
+)
+_THE_TUBS_REVIEWS = (
+    "KeepListAndDeleteReviews",
+    "KeepWhatFindsAnAccountsReviews",
+    "AskADebaterForAReviewOnlyOnceInThirtyDays",
+)
+_THE_COACHS_REVIEWS = (
+    "FindARemovedAccountsReviews",
+    "EraseARemovedAccountsReviews",
+    "RefuseARemovedAccountsReviews",
 )
 
 
@@ -124,9 +134,19 @@ def all_of_prods(
 _THE_COACHS = ("EraseARemovedAccountsCountsOfUse",)
 _THE_SETTINGS = ("TUB_CUT_DEV_TABLE", "TUB_ACTIVITY_TABLE")
 ALL_OF_PRODS = all_of_prods(
+    (*_THE_TUBS, *_THE_TUBS_REQUESTS, *_THE_TUBS_REVIEWS),
+    (*_THE_COACHS, *_THE_COACHS_REQUESTS, *_THE_COACHS_REVIEWS),
+    (*_THE_SETTINGS, "TUB_FEATURE_REQUESTS", "TUB_REVIEWS"),
+)
+WITHOUT_REVIEWS = all_of_prods(
     (*_THE_TUBS, *_THE_TUBS_REQUESTS),
     (*_THE_COACHS, *_THE_COACHS_REQUESTS),
     (*_THE_SETTINGS, "TUB_FEATURE_REQUESTS"),
+)
+HALF_OF_REVIEWS = all_of_prods(
+    (*_THE_TUBS, *_THE_TUBS_REQUESTS, *_THE_TUBS_REVIEWS),
+    (*_THE_COACHS, *_THE_COACHS_REQUESTS),
+    (*_THE_SETTINGS, "TUB_FEATURE_REQUESTS", "TUB_REVIEWS"),
 )
 WITHOUT_REQUESTS = all_of_prods(_THE_TUBS, _THE_COACHS, _THE_SETTINGS)
 HALF_OF_REQUESTS = all_of_prods((*_THE_TUBS, *_THE_TUBS_REQUESTS), _THE_COACHS, _THE_SETTINGS)
@@ -255,10 +275,11 @@ def without(changes: dict[str, dict[str, object]], address: str) -> dict[str, di
 @pytest.mark.parametrize(
     ("changes", "whose"),
     [
-        (ALL_OF_PRODS, "It holds v1-e42-t29, v1-e42-t30 and v1-e42-t31."),
-        (WITHOUT_REQUESTS, "It holds v1-e42-t29 and v1-e42-t30, and not v1-e42-t31."),
+        (ALL_OF_PRODS, "It holds v1-e42-t29, v1-e42-t30, v1-e42-t31 and v1-e42-t32."),
+        (WITHOUT_REVIEWS, "It holds v1-e42-t29, v1-e42-t30 and v1-e42-t31, and not v1-e42-t32."),
+        (WITHOUT_REQUESTS, "It holds v1-e42-t29 and v1-e42-t30, and not v1-e42-t31 or v1-e42-t32."),
     ],
-    ids=["with-feature-requests", "without"],
+    ids=["with-reviews", "with-feature-requests", "without"],
 )
 def test_prods_one_plan_is_kept_and_named_for_the_tasks_whose_changes_it_holds(
     world: World, changes: dict[str, dict[str, object]], whose: str
@@ -315,6 +336,7 @@ THE_TUB_REDEPLOYED = {
         ("prod", ALL_OF_PRODS | {_MODULE + "aws_ssm_parameter.cookie_keys": COOKIE_KEYS}),
         ("prod", ALL_OF_PRODS | THE_TUB_REDEPLOYED),
         ("prod", HALF_OF_REQUESTS),
+        ("prod", HALF_OF_REVIEWS),
         ("prod", THE_COACHS_PERMISSIONS | THE_KEY),
         ("prod", THE_COACHS_PERMISSIONS | THE_KEY | THE_NINETY_DAYS),
         ("prod", THE_KEY),
@@ -331,6 +353,7 @@ THE_TUB_REDEPLOYED = {
         "prod-one-extra",
         "prod-the-tubs-image-too",
         "prod-half-of-feature-requests",
+        "prod-half-of-reviews",
         "prod-without-the-ninety-days",
         "prod-the-nine-before-the-table-of-use",
         "prod-the-key-alone",

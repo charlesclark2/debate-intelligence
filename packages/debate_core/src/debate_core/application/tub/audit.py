@@ -85,6 +85,13 @@ anyone but a coach.
 Each is written before the page goes out or anything is changed, and one that cannot be written stops that.
 None can be built for anyone but a coach. A debater's sending is not recorded.
 
+## Debaters' reviews of the site (`v1-e42-t32`)
+
+* `reviews-viewed`: a coach opened the list. It holds the coach's subject, and nothing of the list.
+* `review-deleted`: a coach deleted one, which is named by its random id, and not whose it is or what it says.
+
+The same rules hold for both. That a debater was asked, answered or said "Not now" is not recorded.
+
 `docs/data/tub-audit-record.schema.json` is this shape as a JSON Schema; a test holds the two
 together.
 """
@@ -111,6 +118,7 @@ __all__ = [
     "CUT_OUTCOME_PATTERN",
     "FEATURE_REQUEST_ID_PATTERN",
     "MAX_DOWNLOAD_CARDS",
+    "REVIEW_ID_PATTERN",
     "AuditAction",
     "AuditRecord",
     "card_reference",
@@ -133,6 +141,9 @@ CUT_OUTCOME_PATTERN: Final = "^[A-Z][A-Z_]{1,39}$"
 
 FEATURE_REQUEST_ID_PATTERN: Final = "^[0-9a-f]{32}$"
 """A feature request's random id (`v1-e42-t31`), without the moment it was sent."""
+
+REVIEW_ID_PATTERN: Final = "^[0-9a-f]{32}$"
+"""A review's random id (`v1-e42-t32`), in the same way."""
 
 ACCOUNT_SUBJECT_PATTERN: Final = "^[0-9A-Za-z-]{1,128}$"
 """A pool subject: the opaque id Cognito gives an account."""
@@ -190,6 +201,8 @@ class AuditAction(StrEnum):
     FEATURE_REQUESTS_VIEWED = "feature-requests-viewed"
     FEATURE_REQUEST_MARKED_DONE = "feature-request-marked-done"
     FEATURE_REQUEST_DELETED = "feature-request-deleted"
+    REVIEWS_VIEWED = "reviews-viewed"
+    REVIEW_DELETED = "review-deleted"
 
 
 _ONE_CARD: Final = frozenset({AuditAction.CARD_VIEWED, AuditAction.CARD_COPIED})
@@ -218,6 +231,7 @@ _JOB_ID: Final = re.compile(CUT_JOB_ID_PATTERN)
 _OUTCOME: Final = re.compile(CUT_OUTCOME_PATTERN)
 _SUBJECT: Final = re.compile(ACCOUNT_SUBJECT_PATTERN)
 _REQUEST_ID: Final = re.compile(FEATURE_REQUEST_ID_PATTERN)
+_REVIEW_ID: Final = re.compile(REVIEW_ID_PATTERN)
 
 
 @dataclass(frozen=True, slots=True)
@@ -256,6 +270,8 @@ class AuditRecord:
     """Whether a coach chose the cut past their own daily or hourly limit (`v1-e42-t18`)."""
     feature_request: str | None = None
     """The random id of the feature request a coach marked or deleted."""
+    review: str | None = None
+    """The random id of the review a coach deleted."""
 
     def __post_init__(self) -> None:
         if self.count is not None and self.count < 0:
@@ -274,6 +290,7 @@ class AuditRecord:
         if self.action in _STOPS:
             self._check_stop()
         self._check_feature_request()
+        self._check_review()
         self._check_landscape_fields()
         self._check_cut_fields()
 
@@ -298,6 +315,18 @@ class AuditRecord:
             raise ValueError("a feature request is named by its random id")
         if self.count is not None or self.account_subject is not None:
             raise ValueError("a feature request's record holds no count and no other account")
+
+    def _check_review(self) -> None:
+        if (self.review is not None) is not (self.action is AuditAction.REVIEW_DELETED):
+            raise ValueError("a deleted review is named, and no other record names one")
+        if self.action not in {AuditAction.REVIEWS_VIEWED, AuditAction.REVIEW_DELETED}:
+            return
+        if self.actor_role is not Role.COACH or self.actor_subject is None:
+            raise ValueError(f"a {self.action.value} record names the coach")
+        if self.review is not None and _REVIEW_ID.fullmatch(self.review) is None:
+            raise ValueError("a review is named by its random id")
+        if self.count is not None or self.account_subject is not None:
+            raise ValueError("a review's record holds no count and no other account")
 
     def _check_cut_fields(self) -> None:
         if self.cut_past_limit and (
@@ -391,4 +420,6 @@ class AuditRecord:
             fields["cut_past_limit"] = True
         if self.feature_request is not None:
             fields["feature_request"] = self.feature_request
+        if self.review is not None:
+            fields["review"] = self.review
         return json.dumps(fields, sort_keys=True, separators=(",", ":"))

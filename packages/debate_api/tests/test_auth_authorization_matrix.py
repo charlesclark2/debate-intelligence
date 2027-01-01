@@ -61,7 +61,7 @@ EARLIER_TOPIC: Final = "/landscape/madeupld26/topics/ld-2026-nov-dec-comets"
 """An earlier topic's last report (`v1-e39-t39`), made up in `conftest.py`."""
 
 A_REQUEST: Final = "20261230T180503250000Z-0123456789abcdef0123456789abcdef"
-"""A feature request's key (`v1-e42-t31`)."""
+"""A feature request's key (`v1-e42-t31`), and a review's has the same form (`v1-e42-t32`)."""
 
 ROUTE_REQUESTS: list[RouteRequest] = [
     RouteRequest("GET", "/healthz", "/healthz"),
@@ -80,6 +80,11 @@ ROUTE_REQUESTS: list[RouteRequest] = [
     RouteRequest("GET", "/feature-request", "/feature-request"),
     RouteRequest("POST", "/feature-request", "/feature-request", {"request": "synthetic"}),
     RouteRequest("GET", "/feature-request/sent", "/feature-request/sent"),
+    RouteRequest("POST", "/review", "/review", {"helped": "some"}),
+    RouteRequest("GET", "/review", "/review"),
+    RouteRequest("POST", "/review/not-now", "/review/not-now", {}),
+    RouteRequest("GET", "/review/not-now", "/review/not-now"),
+    RouteRequest("GET", "/review/sent", "/review/sent"),
     RouteRequest("GET", "/account", "/account"),
     RouteRequest("POST", "/account/email", "/account/email", {"email": "debater.one@example.test"}),
     RouteRequest("POST", "/account/email/verify", "/account/email/verify", {"code": "135790"}),
@@ -129,6 +134,7 @@ ROUTE_REQUESTS: list[RouteRequest] = [
     RouteRequest("GET", "/coach/requests", "/coach/requests"),
     RouteRequest("POST", "/coach/requests/{key}/done", f"/coach/requests/{A_REQUEST}/done", {}),
     RouteRequest("POST", "/coach/requests/{key}/delete", f"/coach/requests/{A_REQUEST}/delete", {}),
+    RouteRequest("POST", "/coach/reviews/{key}/delete", f"/coach/reviews/{A_REQUEST}/delete", {}),
     RouteRequest("GET", "/coach/debaters/{account}", "/coach/debaters/0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0"),
     RouteRequest("POST", "/cut", "/cut", {"sentence": "synthetic"}),
     RouteRequest("GET", "/cut", "/cut"),
@@ -153,6 +159,7 @@ COACH_ONLY = {
     "/coach/requests",
     "/coach/requests/{key}/done",
     "/coach/requests/{key}/delete",
+    "/coach/reviews/{key}/delete",
 }
 CLOSED = {path for path, access in ROUTE_ACCESS.items() if access is Access.CUTTING}
 """Not there for anyone on a function without web cutting's settings, which this file's world is. The last

@@ -397,6 +397,22 @@ def test_the_function_keeps_feature_requests_only_once_its_own_apply_says_so(
     assert (deployed(**given).requests is not None) is keeps
 
 
+def test_the_function_asks_for_reviews_only_once_their_own_apply_says_so(
+    deployed: Callable[..., PilotServices], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`v1-e42-t32`. The coach reads them on the requests' page, so they need that one too."""
+    monkeypatch.setattr(UsageCounting, "connect", lambda _counting: None)
+    table, requests = {"TUB_ACTIVITY_TABLE": "debate-dev-tub-activity"}, {"TUB_FEATURE_REQUESTS": "on"}
+    reviews = {"TUB_REVIEWS": "on"}
+
+    asks = [
+        deployed(**given).reviews is not None
+        for given in (table | requests, table | reviews, requests | reviews, table | requests | reviews)
+    ]
+
+    assert asks == [False, False, False, True]
+
+
 def test_the_cut_form_follows_the_files_the_image_was_built_with(
     deployed: Callable[..., PilotServices],
 ) -> None:

@@ -1,0 +1,11 @@
+# What this directory changes of ../synthetic_caselist, by file and paragraph: two cards' headings.
+cards:
+  - {file: b5, element_index: 9, headings: [spending da]}
+  - {file: b5, element_index: 12, headings: [spending da, impact]}
+# What the scripted model answers for each card it is asked about, by the card's tag as it is sent.
+answers:
+  - {tag: u premiums are rising now, role: uniqueness, sure: sure}
+  - {tag: recession spreads worldwide, role: impact, sure: likely}
+  - {tag: deficits spike interest rates, role: internal_link, sure: sure}
+  - {tag: health reform costs the incumbents the midterms, role: internal_link, sure: sure}
+  - {tag: nurses strike over reimbursement cuts, role: framework, sure: likely}

@@ -101,6 +101,7 @@ __all__ = [
     "PositionStats",
     "ReportHeader",
     "RoleGap",
+    "SortedCards",
     "TableTagsWithheld",
     "TopCard",
     "TransitionPlans",
@@ -277,6 +278,13 @@ class TopCard(DomainModel):
     element_index: int = Field(ge=0, description="The card's first paragraph in that file.")
     source_snapshot: date = Field(description="The snapshot that file was first disclosed in.")
     provenance_mode: Literal[ProvenanceMode.FILE_IMPORT] = ProvenanceMode.FILE_IMPORT
+    sorted_by_ai: bool = Field(
+        default=False,
+        description=(
+            "No team labelled the card: a model chose the role it has in this table from its tag, the one "
+            "shown (`v1-e32-t76`). Always marked where it is printed."
+        ),
+    )
 
 
 class ImpactCard(TopCard):
@@ -310,6 +318,12 @@ class ImpactCard(TopCard):
             "link; report.md only."
         ),
     )
+    internal_link_sorted_by_ai: bool = Field(
+        default=False, description="A model chose that the card of `internal_link_tag` is one (`v1-e32-t76`)."
+    )
+    link_sorted_by_ai: bool = Field(
+        default=False, description="A model chose that the card of `link_tag` is one (`v1-e32-t76`)."
+    )
     named_by: LeadInSource | None = Field(
         default=None,
         description=(
@@ -337,6 +351,13 @@ class ImpactCard(TopCard):
             LeadInSource.CARD_ABOVE: self.card_above_tag,
         }[self.named_by]
         return text if text is not None and text.strip() else None
+
+    @property
+    def runs_through_sorted_by_ai(self) -> bool:
+        """Whether :attr:`runs_through` is the tag of a card whose role a model chose."""
+        if self.named_by is LeadInSource.INTERNAL_LINK:
+            return self.internal_link_sorted_by_ai
+        return self.named_by is LeadInSource.LINK and self.link_sorted_by_ai
 
 
 class ChainCard(TopCard):
@@ -711,6 +732,23 @@ class ReportHeader(DomainModel):
         return self
 
 
+class SortedCards(DomainModel):
+    """The model and the counts behind the rows marked as sorted by AI (`v1-e32-t76`)."""
+
+    prompt_version: NonEmptyText
+    model_id: NonEmptyText
+    asked: int = Field(ge=0, description="Cards with an answer that stands: each position's most-read.")
+    given: int = Field(ge=0, description="Of those, the cards it gave a role or the Framework row.")
+    unlike_tags: int = Field(
+        ge=0,
+        description="Of those asked, the cards where a copy's tag shares under half its words with the one asked.",
+    )
+    labelled_cards: int = Field(
+        ge=0, description="Cards where the role most teams gave is now every team's, a copy's changed."
+    )
+    tied_cards: int = Field(ge=0, description="Cards whose teams gave two roles equally often: left as they are.")
+
+
 class LandscapeReport(DomainModel):
     """One caselist's landscape through one snapshot."""
 
@@ -763,4 +801,8 @@ class LandscapeReport(DomainModel):
         default=None,
         description="`v1-e32-t24`'s method-table rows for plan texts under a transition label; None when the "
         "run read none.",
+    )
+    sorted_cards: SortedCards | None = Field(
+        default=None,
+        description="`v1-e32-t76`'s model and counts; None when no model sorted a card for this report.",
     )

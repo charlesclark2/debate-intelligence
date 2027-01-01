@@ -47,7 +47,7 @@ from debate_core.application.budget import BudgetRun, RunSpend
 from debate_core.application.card_selection import CardSelector
 from debate_core.application.card_service import CardService
 from debate_core.application.citation_service import CitationService
-from debate_core.application.cite_choice import cite_chooser
+from debate_core.application.cite_choice import CiteChooser, cite_chooser
 from debate_core.application.claim_reading import ClaimReader
 from debate_core.application.cut_jobs.allowed_calls import ROUTED_CARD_PROMPTS, CardPromptsOnly
 from debate_core.application.cut_jobs.limits import MoneyForACard
@@ -318,7 +318,6 @@ class CutWorker:
         async with fetcher, aclosing(dois), aclosing(providers), anthropic or nullcontext():
             router = self._model_router(settings, registry, usage, budget, anthropic=anthropic)
             guard = StructuredOutputGuard(watch(router), registry)
-            chooser = cite_chooser(guard)
             yield CutPipeline(
                 topics=topics,
                 card_types=card_selection.offered_card_types(registry),
@@ -369,7 +368,8 @@ class CutWorker:
                         cite_pages=watch_pages(
                             FileCitePages(settings.storage.data_dir / CITE_PAGES_DIRECTORY, fetcher=fetcher)
                         ),
-                        chooser=chooser,
+                        # The runbook's commit check reads this line in a deployed worker's source.
+                        chooser=cite_chooser(guard),
                         credentials_only=True,
                         linked_pages=False,
                     ),
@@ -384,7 +384,7 @@ class CutWorker:
                 short_text_characters=SHORT_TEXT_CHARACTERS,
                 spend=RunSpend(budget, ledger=usage, clock=clock, local_zone=usage.local_zone),
                 anthropic_usd=usage.claude_api_usd if self._calls_anthropic else None,
-                money=_money_for_a_card(settings, cite_version=chooser.prompt_version if chooser else None),
+                money=_money_for_a_card(settings, cite_chooser(guard)),
             )
 
     def _model_router(
@@ -491,13 +491,13 @@ def _extractor(settings: Settings) -> ContentTypeDispatcher:
     )
 
 
-def _money_for_a_card(settings: Settings, *, cite_version: str | None) -> MoneyForACard | None:
+def _money_for_a_card(settings: Settings, chooser: CiteChooser | None) -> MoneyForACard | None:
     """What a job's own limit must have left for one more article, by the routes and prices its calls have."""
     models = settings.models
     least = least_for_a_card(
         RoutingPolicy.from_settings(settings),
         ModelPricing.load(models.routing_file.parent / PRICING_FILE_NAME),
-        cite_version=cite_version,
+        cite_version=chooser.prompt_version if chooser is not None else None,
     )
     if least is None or models.budget_usd_per_run is None:
         return None

@@ -30,7 +30,11 @@ spec:
     **When.** After v1-e09-t102. It never runs beside v1-e09-t79, t80, t89, t90, t96, t97, t98,
     t99, t100, t102 or t103, which change the same cite reader. If a cite.choose request
     changes, the session lists the card's id and stops for the PM.
-  priority: 3
+    (PM note 2027-01-01.) The priority is 2, because this task goes before v1-e09-t103's recording.
+    Part 3 is added: (3) the author of a stored PDF whose printed credential v1-e09-t102 reads, but
+    whose author no rule finds, is found where the first pages print the name as the author's, and
+    nobody is named where they don't (ac5).
+  priority: 2
   constraints:
     packages:
       - debate_core.retrieval
@@ -69,8 +73,13 @@ spec:
       description: >-
         The report lists by id each card whose cite.choose request changes, or says that there
         is none. Nothing is recorded in this task.
+    - id: ac5
+      description: >-
+        Each stored PDF whose printed credential v1-e09-t102 reads but whose author no rule finds is
+        listed by id, with the author it now gets or the reason it gets none. None gets a person who
+        isn't its author.
 status:
-  phase: Pending
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

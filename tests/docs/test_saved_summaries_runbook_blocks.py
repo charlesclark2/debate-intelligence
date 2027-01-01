@@ -2,8 +2,8 @@
 (`v1-e32-t70`, `v1-e32-t76`).
 
 After a removal, and when a season leaves the window, no summary or card's role may be left in a saved file,
-in a cassette or in a coach's page. Each block is taken out of its runbook as written and run in the shell. The cassette
-blocks run the real command: `uv run` is stood in for by this checkout's own `debate-research`.
+in a cassette or in a coach's page. Each block is taken out of its runbook as written and run in the shell.
+The cassette blocks run the real command: `uv run` is stood in for by this checkout's own `debate-research`.
 """
 
 from __future__ import annotations

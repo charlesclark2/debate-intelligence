@@ -172,11 +172,16 @@ def _test(
 def draw_summary(drawn: RoleTestDraw) -> dict[str, JsonValue]:
     return {
         "weeks": dict(drawn.weeks),
+        "reports": {
+            of: {"asked": one.asked, "unlike_tags": one.unlike_tags, "tied_cards": one.tied}
+            for of, one in drawn.reports.items()
+        },
         "coach_cards": drawn.coach_cards,
         "short_positions": dict(drawn.short),
         "free_cards": dict(drawn.free_cards),
         "framework_by_meaning": drawn.framework_by_meaning,
         "framework_by_words": drawn.framework_by_words,
+        "framework_missing": drawn.framework_missing,
         "labelled_cards": drawn.labelled_cards,
         "to_ask": drawn.to_ask,
         "calls": drawn.calls,
@@ -198,12 +203,17 @@ def _draw_display(drawn: RoleTestDraw) -> str:
     return "\n".join(
         [
             f"Drawn from {weeks}.",
+            *(
+                f"A report on {of} would ask about {one.asked} cards: {one.unlike_tags} have a copy with an "
+                f"unlike tag. {one.tied} labelled cards are tied and never asked about."
+                for of, one in drawn.reports.items()
+            ),
             f"The coach's cards: {drawn.coach_cards}, over two pages.",
             f"Positions with too few cards, the next taking their place: {short}.",
             f"The free test: {sum(drawn.free_cards.values())} labelled cards.",
             *free,
             f"Framework tags found: {drawn.framework_by_meaning} by meaning, "
-            f"{drawn.framework_by_words} by words.",
+            f"{drawn.framework_by_words} by words, {drawn.framework_missing} in no card of this week.",
             f"Labelled cards in all: {drawn.labelled_cards}, of the 300 the policy allows.",
             f"Cards to ask about: {drawn.to_ask}, in {drawn.calls} calls.",
             *costs,

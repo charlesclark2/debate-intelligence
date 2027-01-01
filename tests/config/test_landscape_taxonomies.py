@@ -29,8 +29,8 @@
   2026-11-08, so a change to it shows here before it reaches the model stage.
 * **Nothing else is in the directory** but the release lock (`released.yaml`, `v1-e32-t08`, checked
   in `test_landscape_released_ids.py`), the coach's file of AI summaries (`position_summaries.yaml`,
-  `v1-e32-t70`) and the switch of AI roles (`card_roles.yaml`, `v1-e32-t76`), so the seeding CSV and the review queue, which hold real
-  headings, cannot be committed beside the files by mistake.
+  `v1-e32-t70`) and the switch of AI roles (`card_roles.yaml`, `v1-e32-t76`), so the seeding CSV and the
+  review queue, which hold real headings, cannot be committed beside the files by mistake.
 
 No caselist slug or topic id is written here: the files are found by reading the directory.
 """

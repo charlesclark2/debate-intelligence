@@ -80,6 +80,7 @@ __all__ = [
     "ROLE_TEST_RUN_ID",
     "FrameworkTags",
     "LandscapeRunner",
+    "ReportCards",
     "RoleTest",
     "RoleTestDraw",
     "RoleTestRecording",
@@ -139,6 +140,11 @@ class FrameworkTags:
 
 
 _KINDS: Final = {"adv": PositionKind.ADVANTAGE, "DA": PositionKind.DA}
+
+
+_CUT: Final = 180
+"""The file cuts a tag at 200 characters, which leaves at least this many of its words' letters: a listed tag
+this long may be the beginning of a card's tag. No two tags share so long a beginning by chance."""
 
 
 def framework_tags(text: str) -> FrameworkTags:
@@ -209,10 +215,22 @@ type _AskedAs = tuple[str, str, str]
 
 
 @dataclass(frozen=True, slots=True)
+class ReportCards:
+    """What one caselist's report would ask about, as numbers."""
+
+    asked: int
+    unlike_tags: int
+    """Of the asked cards, those with a copy whose tag shares under half its words with the asked tag."""
+    tied: int
+    """Labelled cards never asked about, since two roles have the most teams."""
+
+
+@dataclass(frozen=True, slots=True)
 class RoleTestDraw:
     """What was drawn, as numbers."""
 
     weeks: Mapping[str, str]
+    reports: Mapping[str, ReportCards]
     coach_cards: int
     short: tuple[tuple[str, int], ...]
     """Positions whose turn came when they had no card left, with how many each gave the coach's pages."""
@@ -220,6 +238,8 @@ class RoleTestDraw:
     """By event, kind and role."""
     framework_by_meaning: int
     framework_by_words: int
+    framework_missing: int
+    """Tags of the PM's file, by words or by meaning, that no card of the drawn week has."""
     labelled_cards: int
     """Of all drawn, those some team labelled: at most the policy's 300."""
     to_ask: int
@@ -330,13 +350,16 @@ class RoleTest:
                 item = add(_Group.COACH, event, one.position_id, one.asked, number, None)
                 pages[-1].append(PageCard(item.id, event, positions[event, one.position_id], one.asked))
         policy = by_event[Event.POLICY]
+        missing = 0
         for group, tags in (
             (_Group.BY_MEANING, framework.by_meaning),
             (_Group.BY_WORDS, framework.by_words),
         ):
             for tag, kinds in tags:
                 found = _framework_card(policy, tag, kinds)
-                if found is not None:
+                if found is None:
+                    missing += 1
+                else:
                     of, card, has_label = found
                     item = add(group, Event.POLICY, of, card, None, None)
                     if has_label:
@@ -373,11 +396,20 @@ class RoleTest:
         _write(self._directory / DRAW_FILE, json.dumps(document, indent=1) + "\n")
         return RoleTestDraw(
             weeks=weeks,
+            reports={
+                of: ReportCards(
+                    asked=sum(len(one.questions) for one in material.positions),
+                    unlike_tags=sum(asked.unlike for one in material.positions for asked in one.questions),
+                    tied=sum(one.tied_cards for one in material.positions),
+                )
+                for of, material in materials.items()
+            },
             coach_cards=sum(map(len, pages)),
             short=coach.short,
             free_cards=Counter(f"{one.event.value} {one.kind.value} {one.label.value}" for one in free),
             framework_by_meaning=sum(one.group is _Group.BY_MEANING for one in items),
             framework_by_words=sum(one.group is _Group.BY_WORDS for one in items),
+            framework_missing=missing,
             labelled_cards=len(labelled),
             to_ask=len({one.asked_as for one in items}),
             calls=len(wanted),
@@ -585,7 +617,8 @@ def _framework_card(
     held: list[tuple[bool, str, str, CardCopy, AskedCard]] = []
     for of, copies in material.copies.items():
         for copy in copies:
-            if copy.kind not in kinds or tag_words(copy.tag or "") != tag:
+            words = tag_words(copy.tag or "")
+            if copy.kind not in kinds or not (words == tag or (len(tag) >= _CUT and words.startswith(tag))):
                 continue
             asked = copy.asked(material.scrub)
             if asked is not None and copy.roles:

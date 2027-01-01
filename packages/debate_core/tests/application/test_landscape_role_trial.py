@@ -216,6 +216,28 @@ async def test_the_draw_asks_nobody_and_its_page_holds_what_the_model_is_sent_an
         await _draw(test)
 
 
+async def test_a_framework_tag_the_file_cut_short_is_found_and_one_no_card_has_is_counted(
+    tmp_path: Path, prompts: PromptRegistry
+) -> None:
+    advantages = frozenset({PositionKind.ADVANTAGE})
+    long = f"{FRAMEWORK} {'because harbor lives come before wages ' * 6}".strip()
+    reports = Reports()
+    held = reports.materials[POLICY]
+    of = held.positions[0].position.id
+    copies = dict(held.copies) | {of: (*held.copies[of], _copy(long, PositionKind.ADVANTAGE))}
+    reports.materials[POLICY] = dataclasses.replace(held, copies=copies)
+    tags = FrameworkTags(
+        by_words=((long[:197], advantages),),
+        by_meaning=((FRAMEWORK, advantages), ("harbor lives weigh", advantages)),
+    )
+
+    drawn = await _test(tmp_path, prompts, reports, Model()).draw([POLICY, LD], tags)
+
+    assert (drawn.framework_by_words, drawn.framework_by_meaning, drawn.framework_missing) == (1, 1, 1)
+    # What the report would ask about, by caselist: 12 cards of 11 positions and 2 of the last, and one more.
+    assert {of: one.asked for of, one in drawn.reports.items()} == {POLICY: 135, LD: 135}
+
+
 def test_each_page_takes_its_shares_three_a_position_and_a_short_one_gives_its_place_to_the_next() -> None:
     def questions(shuffle: bool) -> dict[Any, Any]:
         found: dict[Any, Any] = {}
@@ -299,7 +321,7 @@ async def test_a_recording_asks_each_card_once_from_the_week_it_was_drawn_from(
     reports.materials[LD], as_drawn = later, reports.materials[LD]
     with pytest.raises(RoleTestRefused, match="2027-01-05"):
         await test.record(SortingModel.HAIKU)
-    changed = dataclasses.replace(as_drawn, copies=as_drawn.copies | {"ld-da-1": ()})
+    changed = dataclasses.replace(as_drawn, copies=dict(as_drawn.copies) | {"ld-da-1": ()})
     reports.materials[LD] = changed
     with pytest.raises(RoleTestRefused, match="not in this copy"):
         await test.record(SortingModel.HAIKU)

@@ -1110,3 +1110,26 @@ this report is ACCEPTED. A later review is appended after this one; this one is 
 - **v1-e05-t26** changes the prices that `test_cut_job_credentials.py` is worked out from. It merges after this, with that test's three figures corrected.
 - **Still open:** ac4's dev web cut is NOT RUN, and waits for the pin.
 - **Left to CI, which must be green before the merge:** the rest of the suite, `tests/smoke` and `bucket_mode`. The six browser tests that failed once on the busy Mac are in `test_cut_page_in_chromium.py` and `test_web_cut_dev_journey.py`.
+
+## PM review
+
+<!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
+this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
+
+**Verdict:** ACCEPTED
+<!-- ACCEPTED / CHANGES_REQUESTED -->
+
+**Reviewed by / date:** PM (Claude), 2026-12-31
+
+**Notes:** Accepted, as a partial: the release and the pin of `cite.choose` 1.1.0. Nothing that runs changes at the merge. Dev's web cuts get the credentials at the next deploy of the tub and then the worker.
+
+- **Read:** the whole change at d2ec49ec against the five items of the brief. The release and the pin are one commit, and the 0.65 line stays a recorded miss at 0.538. No fault found.
+- **Tests:** joined with dev at 864d00ad, 2,409 passed: `cut`, `find`, `daily`, the cut worker, the pages and their words, the manifest, the cite evaluation, the runbooks, `tests/docs` and `tests/specs`. One more, in `test_daily_command.py`, fails in the PM's container on dev as well.
+- **Planted faults:** 5. Four were caught: the pin without the constant, the constant without the pin, a `Failed` row that passes, and a lower web level. One was not: no test fails if `cite_choose_sample` takes one version's `Passed` for another's. The block itself is right, because it looks for dev's own version. A later change to that block adds the test.
+- **Not repeated:** the replays, whose answers are on the coach's Mac.
+- **Question 1: yes, all ten cards are web cuts.** "At least five" stays as the floor in the runbook, which already allows ten.
+- **Question 2: yes.** The promotion pull request's template gets one line that names the step, in the next PM batch.
+- **Question 3: yes, keep both rules.** The cards are the first ten, in the order they were cut, whose credentials a model wrote. Counts only are recorded.
+- **The two other texts,** the data-use policy's and the Students and AI page's, were approved by the coach on 2026-12-31. They still have to be on `dev` before the promotion.
+- **Still open:** ac4's dev web cut is NOT RUN.
+- **Left to CI, which must be green before the merge:** the rest of the suite, `tests/smoke` and `bucket_mode`.

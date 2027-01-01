@@ -11,7 +11,7 @@ with the article it came from, or what the student was told when there was none.
 `POST /coach/cuts/{job_id}/give-back` ends the stop (`v1-e42-t24`). Each answers with the cut's page.
 `GET /coach/spending` is the month's spending and what is left of its limit, a row for everyone who cut this
 month, and how many cards were cut on the site. Prod's page also has dev's month, or says that it can't be
-read.
+read. While cutting is off, a sentence under the rows says so (`v1-e42-t38`).
 
 **Only to look at, but for the stop.** No page here has a Copy card or a download, and no route gives anything
 away. One cut's page has one form, which stops its student's cutting or gives it back, and says what that does
@@ -44,6 +44,7 @@ from debate_core.application.budget import BUDGET_MONTH_ZONE
 from debate_core.application.cut_jobs.page_words import coach_cite_gap_words, dollars
 from debate_core.application.cut_jobs.record import failure_message
 from debate_core.application.cut_jobs.spending_words import (
+    CUTTING_IS_OFF,
     DEV_IS_UNREAD,
     cards_words,
     costs_that_add_up,
@@ -206,6 +207,7 @@ def spending_page(request: Request) -> Response:
             (_row_name(row), row.cuts, cost, row.cuts_left)
             for row, cost in zip(page.rows, costs, strict=True)
         ],
+        cutting_is_off=CUTTING_IS_OFF if page.cutting_is_off else None,
         limits=limits_words(page.caps),
     )
 

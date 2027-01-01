@@ -2305,5 +2305,26 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e09-t105-a-person-a-pdf-mentions-is-not-its-author
+    - id: t106
+      kind: Task
+      name: 'The note on missing credentials knows an author who is cited by an initial'
+      description: >-
+        The cut command's note doesn't say that an author has no credentials when the cite has
+        them under the author's whole name.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t106-the-note-knows-an-author-cited-by-an-initial.yaml
+        goalRef: v1-e09-t106-the-note-knows-an-author-cited-by-an-initial
+      dependsOn:
+      - t101
+      - t102
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t106-the-note-knows-an-author-cited-by-an-initial reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t106-the-note-knows-an-author-cited-by-an-initial
 status:
   phase: Pending

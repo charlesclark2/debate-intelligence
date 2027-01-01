@@ -451,8 +451,10 @@ table has a row for each debater who cut this month, in Chicago's days:
   kinds of cut, and can be lower than the number a debater asked for. The command prints four decimals. The page rounds the total up
   to a cent and shares the cents out so that the rows add up to it, so a row can be a cent less than on *What debaters cut*.
 - *Cuts left today* is how many more cuts the site is sure to let that debater start today: whichever is smallest of their own
-  two limits, the team's day and the team's month. It shows a number also when cutting is off, or when you have taken cutting
-  away from that debater, so check `tub cutting status` and `tub users list` for that.
+  two limits, the team's day and the team's month. It shows a number also when cutting is off, and then a sentence under the table says so.
+  If the site can't read whether cutting is off, the sentence is missing, so `tub cutting status` is the sure answer.
+  It also shows a number when you have taken cutting away from that debater or stopped them. The page doesn't say that,
+  so check `tub users list`.
 - *Coaches* is all of the coaches' own cuts together. *Removed accounts* is what accounts you have removed this month had cut:
   their names are gone, and their dollars still count.
 

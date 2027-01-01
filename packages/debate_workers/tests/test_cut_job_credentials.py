@@ -1,9 +1,9 @@
-"""A web card's credentials, written by `cite.choose` once a version is promoted (`v1-e42-t10`, ac2 and ac3).
+"""A web card's credentials, written by `cite.choose` while a version is promoted (`v1-e42-t10`, ac2 and ac3).
 
 The step's own rules are tested in debate_core, and so is every way it can fail in a job
 (`test_cut_job_runner.py`). Here is what only the whole worker can show: that it is wired to take the
 credentials alone from the article alone, which model it asks, and that no cut passes its $0.75. The article
-is made up. What a test changes is the promoted version, as the pin will.
+is made up. A test sets the promoted version itself, so that it holds with and without the pin.
 """
 
 from __future__ import annotations

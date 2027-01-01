@@ -56,6 +56,8 @@ CARD_ROUTES: Final = "\nprompt_routes:" + SELECT_ROUTE + MARKUP_ROUTE
 
 READING_COST: Final = 1_500
 """The sentence's reading on Bedrock's Haiku 4.5: 1,000 tokens in at $1 a million, 100 out at $5."""
+CITE_COST: Final = READING_COST
+"""The question about the author's credentials, on the same Haiku 4.5 (`v1-e42-t10`)."""
 CALL_COST: Final = 3_000
 """One card call on Claude Sonnet 5.6: 1,000 tokens in at $2 a million, 100 out at $10."""
 
@@ -105,19 +107,19 @@ def tally(world: CutWorkerWorld) -> Tally:
 # ------------------------------------------------------------------------------------------------
 
 
-def test_a_cut_job_sends_its_card_prompts_to_anthropic_and_its_reading_to_bedrock(
+def test_a_cut_job_sends_its_card_prompts_to_anthropic_and_its_reading_and_cite_to_bedrock(
     cut_world: CutWorkerWorld, routed: CutWorker
 ) -> None:
     queue(cut_world)
 
     job = cut_world.run(routed)
 
-    assert (job.state, job.cost) == (CutState.DONE, CutCost(READING_COST + 2 * CALL_COST))
-    assert [call.prompt.split("@")[0] for call in cut_world.bedrock.calls] == ["search.claim"]
+    assert (job.state, job.cost) == (CutState.DONE, CutCost(READING_COST + 2 * CALL_COST + CITE_COST))
+    assert [call.prompt.split("@")[0] for call in cut_world.bedrock.calls] == ["search.claim", "cite.choose"]
     sent = [json.loads(request.content) for request in cut_world.anthropic.requests]
     assert [body["output_config"]["effort"] for body in sent] == ["high", "medium"]
     spent = tally(cut_world)
-    assert (spent.cuts, spent.committed_microusd) == (1, READING_COST + 2 * CALL_COST)
+    assert (spent.cuts, spent.committed_microusd) == (1, READING_COST + 2 * CALL_COST + CITE_COST)
     assert spent.anthropic_microusd == 2 * CALL_COST, "and Bedrock's part is on the AWS bill"
 
 
@@ -276,7 +278,7 @@ def test_a_cut_job_keeps_its_card_when_the_second_question_about_it_fails(
     assert len(cut_world.anthropic.requests) == 3
     asked, asked_again = (json.loads(sent.content) for sent in cut_world.anthropic.requests[1:])
     assert asked_again["output_config"] == asked["output_config"], "on the underlining's route"
-    assert job.cost == CutCost(None if row.cost is None else 2 * CALL_COST + row.cost)
+    assert job.cost == CutCost(None if row.cost is None else 2 * CALL_COST + row.cost + CITE_COST)
     assert tally(cut_world).declined == 0, "it made a card"
 
 
@@ -352,8 +354,8 @@ def test_a_cut_job_on_todays_routes_never_asks_for_anthropics_key(
 
     job = cut_world.run(cut_world.worker(ssm=parameters))
 
-    # 1,000 tokens in and 100 out: once on Haiku 4.5, twice on Sonnet 4.6 at $3 and $15 a million.
-    assert (job.state, job.cost) == (CutState.DONE, CutCost(READING_COST + 2 * 4_500))
+    # 1,000 tokens in and 100 out: twice on Haiku 4.5, twice on Sonnet 4.6 at $3 and $15 a million.
+    assert (job.state, job.cost) == (CutState.DONE, CutCost(READING_COST + 2 * 4_500 + CITE_COST))
     assert parameters.names == [OPENALEX_PARAMETER, API_DATA_GOV_PARAMETER]
     assert cut_world.anthropic.requests == []
     assert tally(cut_world).anthropic_microusd == 0
@@ -566,7 +568,8 @@ def test_nothing_a_cut_job_sends_anthropic_says_who_asked(
 def test_the_worst_a_cut_job_can_cost_at_anthropic_is_its_limit(
     cut_world: CutWorkerWorld, routed: CutWorker
 ) -> None:
-    """Each call bills all it may write, and each first answer is unusable: four calls, all let through."""
+    """Each call bills all it may write, and each first answer is unusable: four calls, all let through.
+    Then the cite's, on Bedrock."""
     most = {"input_tokens": 1000, "output_tokens": 16_384}
     stand_in = cut_world.anthropic
     stand_in.input_tokens, stand_in.output_tokens = 1000, 16_384
@@ -576,7 +579,7 @@ def test_the_worst_a_cut_job_can_cost_at_anthropic_is_its_limit(
     job = cut_world.run(routed)
 
     assert (job.state, len(stand_in.requests)) == (CutState.DONE, 4)
-    worst = 4 * (2_000 + 163_840)
+    worst = 4 * (2_000 + 163_840) + CITE_COST
     assert job.cost == CutCost(worst)
     assert worst < RESERVED_MICROUSD
 

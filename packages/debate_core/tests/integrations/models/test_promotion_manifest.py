@@ -575,6 +575,7 @@ def test_the_committed_manifest_agrees_with_the_committed_lock_and_prod_routing_
         (CLASSIFY_BLOCK_PROMPT_ID, CLASSIFY_BLOCK_VERSION),
         (EXPAND_PROMPT_ID, EXPAND_PROMPT_VERSION),
         (CLAIM_PROMPT_ID, CLAIM_PROMPT_VERSION),
+        (CITE_CHOOSE_PROMPT_ID, PROMOTED_CITE_CHOOSE_VERSION),
     ],
 )
 def test_every_call_site_sends_the_version_the_manifest_promotes(
@@ -592,11 +593,6 @@ def test_the_typed_card_select_constant_is_the_manifest_s_typed_pin(committed: P
     assert committed.typed_version_of(CARD_SELECT_PROMPT_ID) == CARD_SELECT_TYPED_VERSION
 
 
-def test_the_promoted_cite_choose_constant_is_the_manifest_s_pin(committed: PromotionManifest) -> None:
-    """None on both sides until a version is promoted (v1-e42-t10)."""
-    assert committed.version_of(CITE_CHOOSE_PROMPT_ID) == PROMOTED_CITE_CHOOSE_VERSION
-
-
 def test_every_prompt_the_manifest_pins_has_a_call_site_constant_tied_to_it(
     committed: PromotionManifest,
 ) -> None:
@@ -609,6 +605,7 @@ def test_every_prompt_the_manifest_pins_has_a_call_site_constant_tied_to_it(
         CLASSIFY_BLOCK_PROMPT_ID,
         EXPAND_PROMPT_ID,
         CLAIM_PROMPT_ID,
+        CITE_CHOOSE_PROMPT_ID,
     }
 
     assert set(committed.pins) == tied

@@ -92,11 +92,21 @@ def give_the_cli_the_workers_outside(
     monkeypatch.setattr(ServiceContainer, "__init__", with_seams)
 
 
-@pytest.mark.parametrize("page", [None, NEWS_PAGE, THINK_TANK_PAGE, JOURNAL_PDF])
+@pytest.mark.parametrize(
+    ("page", "asks_for_credentials"),
+    [(None, True), (NEWS_PAGE, True), (THINK_TANK_PAGE, False), (JOURNAL_PDF, False)],
+)
 def test_a_cut_job_cuts_the_card_find_cuts(
-    cut_world: CutWorkerWorld, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, page: str | None
+    cut_world: CutWorkerWorld,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    page: str | None,
+    asks_for_credentials: bool,
 ) -> None:
-    """On every page found together, and on each page found alone: a report, a news page, a PDF with a DOI."""
+    """On every page found together, and on each page found alone: a report, a news page, a PDF with a DOI.
+
+    `find` asks `cite.choose` about every cite, and the worker only for a confirmed author's credentials
+    (v1-e42-t10). The report's and the PDF's cites give it none to ask about, and no other call differs."""
     cut_world.providers.only_page = page
     cut_world.queue()
     cut_world.run()
@@ -112,7 +122,9 @@ def test_a_cut_job_cuts_the_card_find_cuts(
     )
 
     assert result.exit_code == 0, result.output
-    assert cut_world.bedrock.calls == workers_calls
+    finds_calls = list(cut_world.bedrock.calls)
+    assert finds_calls[-1].prompt == "cite.choose@1.1.0"
+    assert workers_calls == (finds_calls if asks_for_credentials else finds_calls[:-1])
     (workers_card,) = json.loads(manifest)["cards"]
     cli_card = json.loads(out.with_name("bundle.manifest.json").read_text(encoding="utf-8"))["cards"][0]
     assert workers_card["verification_status"] == "VERIFIED"

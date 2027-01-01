@@ -144,9 +144,9 @@ CITE_CHOOSE_PROMPT_VERSION: Final = "1.1.0"
 """The version a :class:`CiteChooser` asks unless it is built with another. It promotes nothing: what a
 composition root asks is :func:`cite_chooser`'s to say."""
 
-PROMOTED_CITE_CHOOSE_VERSION: Final[str | None] = None
-"""The promoted version of `cite.choose`, or None: none is promoted, and a cut with no other version set asks
-no model for its cite (`v1-e42-t10`). It is `config/promoted.yaml`'s pin, and a test refuses either changed
+PROMOTED_CITE_CHOOSE_VERSION: Final[str | None] = "1.1.0"
+"""The promoted version of `cite.choose`, which a cut with no other version set asks for its cite, or None:
+it then asks no model (`v1-e42-t10`). It is `config/promoted.yaml`'s pin, and a test refuses either changed
 alone."""
 
 CITE_CHOOSE_TASK_CLASS: Final = TaskClass.HIGH_VOLUME

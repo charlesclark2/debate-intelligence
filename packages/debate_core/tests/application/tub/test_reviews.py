@@ -138,7 +138,7 @@ def test_a_debater_who_was_asked_is_asked_again_after_thirty_days_and_not_before
 
 
 def test_pages_opened_at_once_ask_once(ready: World) -> None:
-    """Each from a copy of its own, and each told that the debater was never asked, before any of them asks."""
+    """Each from a copy of its own, and each told that the debater was never asked, before any asks."""
     at_once = 4
     together, last_asked = Barrier(at_once), ready.store.last_asked
 
@@ -150,7 +150,7 @@ def test_pages_opened_at_once_ask_once(ready: World) -> None:
     ready.store.last_asked = told_together
     copies = [ready.another_copy() for _ in range(at_once)]
     with ThreadPoolExecutor(at_once) as pages:
-        found = list(pages.map(lambda copy: copy.asks(SESSION), copies))
+        found = [page.result() for page in [pages.submit(copy.asks, SESSION) for copy in copies]]
 
     assert sum(one is not None for one in found) == 1
 

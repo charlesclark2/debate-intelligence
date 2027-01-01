@@ -1,12 +1,12 @@
-"""`tub users remove`: an account, its cuts, the counts of its use, its feature requests and its reviews of the
-site, for good (`v1-e42-t09`, ADR-0021 (1)).
+"""`tub users remove`: an account, its cuts, the counts of its use, its feature requests and its reviews of
+the site, for good (`v1-e42-t09`, ADR-0021 (1)).
 
 In this order, and each step waits for the one before:
 
 1. Read the account, ask the job table for its jobs, delete its day of use from 100 days ago, which is past
    its end already, and ask which feature requests and which reviews it sent. Nothing is changed yet, so an
-   environment whose applies have not given `TubAccounts` all of that refuses here and leaves the account as it
-   was.
+   environment whose applies have not given `TubAccounts` all of that refuses here and leaves the account as
+   it was.
 2. Sign it out everywhere and disable it, so that it cannot sign in again. Recorded as `account-disabled`.
 3. Keep it from cutting, in one step on the table. A session that is still open for its last five minutes
    can then ask for nothing.
@@ -22,13 +22,13 @@ In this order, and each step waits for the one before:
 8. Erase its reviews of the site (`v1-e42-t32`) in the same way. The mark replaces the record of when it was
    asked for one.
 9. Delete the account. It goes after those, because without it nobody can say whose jobs are whose.
-10. Have the job table erase a coach's stop of the account's cutting (`v1-e42-t24`), a day on. It waits for the
-   account to be gone, so that a removal that is given up never leaves a stop that ends by itself.
+10. Have the job table erase a coach's stop of the account's cutting (`v1-e42-t24`), a day on. It waits for
+   the account to be gone, so that a removal that is given up never leaves a stop that ends by itself.
 11. Record `account-removed`.
 
 **A failure up to step 9 is answered by running the command again.** Each step does nothing when it was
-already done, and what is left is found afresh. Steps 10 and 11 cannot be repeated, because by then there is no
-account to name. :class:`AccountRemovedUnrecorded` says that the removal itself is complete, and
+already done, and what is left is found afresh. Steps 10 and 11 cannot be repeated, because by then there is
+no account to name. :class:`AccountRemovedUnrecorded` says that the removal itself is complete, and
 :class:`AccountRemovedStopLeft` that only the stop may stay: an opaque id, a yes and a date.
 
 What the account spent stays counted for 400 days under its subject, and so does the audit log (ADR-0021
@@ -95,8 +95,8 @@ REQUESTS_NEED_THEIR_APPLY: Final = (
 
 REVIEWS_NEED_THEIR_APPLY: Final = (
     "tub users remove also erases the reviews the account sent and when it was asked for them, and may not "
-    "reach them here yet. Their permission comes with v1-e42-t32's apply in this environment: \"Reviews of the "
-    'site" in docs/runbooks/cut-worker.md. tub users disable works without it'
+    "reach them here yet. Their permission comes with v1-e42-t32's apply in this environment: \"Reviews of "
+    'the site" in docs/runbooks/cut-worker.md. tub users disable works without it'
 )
 
 _NOTHING_CHANGED: Final = "the account was not removed, and nothing was changed"
@@ -139,10 +139,10 @@ class AccountRemovedStopLeft(DomainError):
 
     def __init__(self) -> None:
         super().__init__(
-            "the account, its cuts, its counts, its requests and its reviews are deleted, but the mark that a "
-            "coach had stopped its cutting may still be in the job table. It holds an account id that names "
-            "nobody any more, that it was stopped and when. Do not run the command again: there is no account "
-            "left to remove"
+            "the account, its cuts, its counts, its requests and its reviews are deleted, but the mark that "
+            "a coach had stopped its cutting may still be in the job table. It holds an account id that "
+            "names nobody any more, that it was stopped and when. Do not run the command again: there is no "
+            "account left to remove"
         )
 
 

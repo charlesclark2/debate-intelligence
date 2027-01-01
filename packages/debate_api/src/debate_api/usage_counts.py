@@ -31,7 +31,7 @@ from debate_core.application.tub.access_audit import AccessNotRecorded
 from debate_core.application.tub.sessions import Session
 from debate_core.application.tub.usage import UsageCount
 
-__all__ = ["cart_added", "count_sign_in", "count_use", "usage_page"]
+__all__ = ["cart_added", "count_sign_in", "count_use", "is_fetched_ahead", "usage_page"]
 
 _HEADING: Final = "How the site is used"
 _UNREACHABLE: Final = "The counts can't be opened right now. Try again in a minute."
@@ -44,12 +44,16 @@ def count_sign_in(request: Request, session: Session) -> None:
         usage.counting.signed_in(session)
 
 
-def count_use(request: Request, what: UsageCount, by: int = 1) -> None:
-    """Add `by` to one of the session's counts. A page the browser fetched ahead, and that nobody may ever
-    look at, says so in a header and is not counted."""
-    usage = pilot_state(request).services.usage
+def is_fetched_ahead(request: Request) -> bool:
+    """Whether the browser says in a header that it fetched the page ahead: nobody may ever look at it."""
     ahead = (request.headers.get(name, "") for name in ("sec-purpose", "purpose"))
-    if usage is not None and not any("prefetch" in value.lower() for value in ahead):
+    return any("prefetch" in value.lower() for value in ahead)
+
+
+def count_use(request: Request, what: UsageCount, by: int = 1) -> None:
+    """Add `by` to one of the session's counts. A page that was fetched ahead is not counted."""
+    usage = pilot_state(request).services.usage
+    if usage is not None and not is_fetched_ahead(request):
         usage.counting.count(_session(request), what, by)
 
 

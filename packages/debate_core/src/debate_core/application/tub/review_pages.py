@@ -1,8 +1,8 @@
 """A debater's review is taken, and a coach reads and deletes them (`v1-e42-t32`).
 
-**Who.** Only a debater is asked and only a debater sends: the site keeps a coach from both. Only a coach reads
-or deletes. The site's gate keeps everyone else from the coach's pages, and an audit record can't be built for
-anyone else either.
+**Who.** Only a debater is asked and only a debater sends: the site keeps a coach from both. Only a coach
+reads or deletes. The site's gate keeps everyone else from the coach's pages, and an audit record can't be
+built for anyone else either.
 
 **Recorded first, as the coach's other pages are.** Opening the list and deleting one each write a record
 before anything is sent or changed, and one that can't be written stops it. A record names the coach's account

@@ -31,9 +31,8 @@ the site (`v1-e42-t24`), which is apart from the grant: with the grant on and th
 can't cut. `cutting on` then says so and leaves the stop, unless `--end-stop` ends it too, and `list` shows
 `stopped` for the account. `cutting off` leaves a stop as it is.
 
-`remove` also deletes the account's cuts, the counts of how it used the site and its feature requests, the
-account last
-(:mod:`debate_core.application.tub.removal`).
+`remove` also deletes the account's cuts, the counts of how it used the site, its feature requests and its
+reviews of the site, the account last (:mod:`debate_core.application.tub.removal`).
 While a cut may be running it stops before deleting anything and prints the command to run again and from
 when. Meanwhile the account can neither sign in nor cut.
 
@@ -203,7 +202,7 @@ def remove(
     pool_id: PoolOption,
     profile: ProfileOption = None,
 ) -> None:
-    """Delete the account's cuts, counts and requests, and then the account, with its email, for good."""
+    """Delete the account's cuts, counts, requests and reviews, then the account with its email, for good."""
     cli = cli_context(ctx)
     removal = cli.services.tub_account_removal(environment.value, pool_id, profile)
     try:
@@ -217,7 +216,7 @@ def remove(
         ctx,
         summary,
         "Removed",
-        "Its cuts, counts and requests are deleted. Any open session ends within five minutes.",
+        "Its cuts, counts, requests and reviews are deleted. Any open session ends within five minutes.",
     )
 
 

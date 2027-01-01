@@ -17,7 +17,8 @@ cutting's are in :mod:`debate_api.cutting`, :mod:`debate_api.cut_pages` (`v1-e42
 an account given cutting. The coach's pages of students' cuts are :mod:`debate_api.coach_cut_pages`'s
 (`v1-e42-t23`), every one a `GET`. The counts of how the site is used, and the request the cart sends for one,
 are :mod:`debate_api.usage_counts`'s (`v1-e42-t30`), and debaters' feature requests are
-:mod:`debate_api.feature_requests`'s (`v1-e42-t31`).
+:mod:`debate_api.feature_requests`'s (`v1-e42-t31`). Their reviews of the site, which the search page asks for
+now and then, are :mod:`debate_api.reviews`'s (`v1-e42-t32`).
 """
 
 from __future__ import annotations
@@ -62,6 +63,7 @@ from debate_api.landscape_pages import (
     landscape_team,
 )
 from debate_api.pages import IMMUTABLE, qr_code_svg
+from debate_api.reviews import delete_review, not_now, review_was_sent, send_review
 from debate_api.search_pages import card_copy, card_page, search_page
 from debate_api.state import pilot_state
 from debate_api.usage_counts import cart_added, count_sign_in, usage_page
@@ -89,6 +91,9 @@ ROUTE_ACCESS: Final = {
     "/account/email/remove": Access.SIGNED_IN,
     "/feature-request": Access.SIGNED_IN,
     "/feature-request/sent": Access.SIGNED_IN,
+    "/review": Access.SIGNED_IN,
+    "/review/not-now": Access.SIGNED_IN,
+    "/review/sent": Access.SIGNED_IN,
     "/landscape": Access.SIGNED_IN,
     "/landscape/{caselist}": Access.SIGNED_IN,
     "/landscape/{caselist}/report/{part}": Access.SIGNED_IN,
@@ -115,6 +120,7 @@ ROUTE_ACCESS: Final = {
     "/coach/requests": Access.COACH,
     "/coach/requests/{key}/done": Access.COACH,
     "/coach/requests/{key}/delete": Access.COACH,
+    "/coach/reviews/{key}/delete": Access.COACH,
     "/cut": Access.CUTTING,
     "/cut/{job_id}": Access.CUTTING,
     "/cut/{job_id}/status": Access.CUTTING,
@@ -161,6 +167,9 @@ def register_routes(app: FastAPI, routes: RouteAccess) -> None:
     app.add_api_route("/feature-request", request_form, methods=["GET"], include_in_schema=False)
     app.add_api_route("/feature-request", send_request, methods=["POST"], include_in_schema=False)
     app.add_api_route("/feature-request/sent", request_was_sent, methods=["GET"], include_in_schema=False)
+    app.add_api_route("/review", send_review, methods=["POST"], include_in_schema=False)
+    app.add_api_route("/review/not-now", not_now, methods=["POST"], include_in_schema=False)
+    app.add_api_route("/review/sent", review_was_sent, methods=["GET"], include_in_schema=False)
     app.add_api_route("/landscape", landscape_caselists, methods=["GET"], include_in_schema=False)
     app.add_api_route("/landscape/{caselist}", landscape_report, methods=["GET"], include_in_schema=False)
     app.add_api_route(
@@ -251,6 +260,7 @@ def register_routes(app: FastAPI, routes: RouteAccess) -> None:
     app.add_api_route(
         "/coach/requests/{key}/delete", delete_request, methods=["POST"], include_in_schema=False
     )
+    app.add_api_route("/coach/reviews/{key}/delete", delete_review, methods=["POST"], include_in_schema=False)
     app.add_api_route("/cut", cut_form, methods=["GET"], include_in_schema=False)
     app.add_api_route("/cut", start_cut, methods=["POST"], include_in_schema=False)
     app.add_api_route("/cut/{job_id}", cut_job_page, methods=["GET"], include_in_schema=False)
@@ -405,6 +415,7 @@ def coach(request: Request) -> HTMLResponse:
         cutting_open=state.services.cutting is not None,
         usage_open=state.services.usage is not None,
         requests_open=state.services.requests is not None,
+        reviews_open=state.services.reviews is not None,
     )
 
 

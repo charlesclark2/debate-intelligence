@@ -7,7 +7,7 @@ The cut worker has no permission on `debate-<env>-tub-activity`
 |---|---|---|---|
 | `REVIEWS` | `<time sent>#<id>` | the answer, the words if any, the account and the username | 365 days |
 | `REVIEWS#OF#<account>` | the same | nothing: it finds an account's reviews | 365 days |
-| `REVIEWS#ASKED` | `<account>` | when it was last asked, with which id, and whether that was answered | 365 days |
+| `REVIEWS#ASKED` | `<account>` | when it was last asked, with which id, and if it was answered | 365 days |
 
 An item of the third kind may be a removed account's **mark** instead: `account_removed`, and an expiry.
 

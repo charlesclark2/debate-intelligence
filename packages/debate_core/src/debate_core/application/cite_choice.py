@@ -810,6 +810,12 @@ def _fell_open(citation: Citation, reason: str, error: BaseException) -> ChoiceO
     return ChoiceOutcome(citation=citation, warning=f"{reason}; {_FELL_OPEN} ({code})", code=code)
 
 
+def _promoted_version() -> str | None:
+    """The promoted version, or None when none is. A type checker reads the constant as its value alone,
+    and would call the case of no pin impossible, which taking the pin out again brings back."""
+    return PROMOTED_CITE_CHOOSE_VERSION
+
+
 def cite_chooser(guard: StructuredOutputGuard, *, configured: str | None = None) -> CiteChooser | None:
     """The step a cut asks for its cite (`v1-e09-t20`), or None: every cite is then the harvested one.
 
@@ -817,7 +823,7 @@ def cite_chooser(guard: StructuredOutputGuard, *, configured: str | None = None)
     otherwise :data:`PROMOTED_CITE_CHOOSE_VERSION`. One no prompt file registers is refused here with
     :class:`~debate_core.application.settings.ConfigurationError`, before anything is fetched or asked.
     """
-    version = configured if configured is not None else PROMOTED_CITE_CHOOSE_VERSION
+    version = configured if configured is not None else _promoted_version()
     if version is None:
         return None
     try:

@@ -89,8 +89,8 @@ model wrote them", and the command line doesn't. Take the cards in the order the
 
 * **All ten do:** a pull request into `dev` fills in the version's row below, with `Passed` in the last column.
 * **One gives somebody else's role, or a role the article doesn't state:** there is no promotion. The row says `Failed`, and the pin
-  comes out of `dev` first. A task reverts the release and the pin, which are one change. Then dev's worker is deployed, and
-  then its tub. That order is [the rollback's](cut-worker.md#the-order-of-the-deploys).
+  comes out of `dev` first. A task takes out the release and the pin together, and keeps this section and its row. It doesn't
+  revert the whole pull request, which would take the record out too. Then dev's worker is deployed, and then its tub. That order is [the rollback's](cut-worker.md#the-order-of-the-deploys).
 
 Record the counts only. No title, author, link or card text goes in this repository.
 

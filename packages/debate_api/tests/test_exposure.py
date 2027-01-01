@@ -62,6 +62,10 @@ CONCRETE_PATHS: Final = {
         "/landscape/synthpolicy26/report/negative",
         "/landscape/synthpolicy26/report/no-such-part",
     ],
+    "/landscape/{caselist}/report/{part}/{position_id}": [
+        "/landscape/synthpolicy26/report/negative/invented-da",
+        "/landscape/synthpolicy26/report/negative/no-such-position",
+    ],
     "/landscape/{caselist}/schools": ["/landscape/synthpolicy26/schools", "/landscape/synthld26/schools"],
     "/landscape/{caselist}/schools/{school}": [
         "/landscape/synthpolicy26/schools/ashgrove",
@@ -85,6 +89,7 @@ CONCRETE_PATHS: Final = {
         "/landscape/nocaselist26/topics/ld-2026-nov-dec-comets",
     ],
     f"{TOPIC_ROUTE}/report/{{part}}": [f"{EARLIER_TOPIC}/report/affirmative"],
+    f"{TOPIC_ROUTE}/report/{{part}}/{{position_id}}": [f"{EARLIER_TOPIC}/report/affirmative/comet-aff"],
     f"{TOPIC_ROUTE}/schools": [f"{EARLIER_TOPIC}/schools"],
     f"{TOPIC_ROUTE}/schools/{{school}}": [f"{EARLIER_TOPIC}/schools/larkspur"],
     f"{TOPIC_ROUTE}/schools/{{school}}/{{team}}": [f"{EARLIER_TOPIC}/schools/larkspur/qx"],

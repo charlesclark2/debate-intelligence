@@ -2740,8 +2740,9 @@ under policy 1.28, the page also lists each earlier topic, with the last report 
   its caselist's name, and that caselist then lists no earlier topics.
 - **The pages.** `/landscape`; `/landscape/<caselist>`, the report's header and its contents list;
   `/landscape/<caselist>/report/<part>`, one page per `#` part (Affirmative, Negative, Neither side),
-  by its heading's anchor; `/landscape/<caselist>/schools`, the view's front page listing every
-  school and position; one page per school (by its heading's anchor), per team
+  by its heading's anchor; one page per argument (`v1-e39-t43`),
+  `/landscape/<caselist>/report/<part>/<position id>`; `/landscape/<caselist>/schools`, the view's front
+  page listing every school and position; one page per school (by its heading's anchor), per team
   (`/landscape/<caselist>/schools/<school>/<team>`) and per position (by its id). A position whose page
   would send more than 115,200 bytes is on several (`v1-e32-t71`):
   `/landscape/<caselist>/positions/<position id>` is the first, and `/2`, `/3` and on under that address
@@ -2751,10 +2752,20 @@ under policy 1.28, the page also lists each earlier topic, with the last report 
   The site's header, Search link and cart included, is the same as on every page; the reports
   themselves offer no search, download or share link. The only links out are the view's team pages
   on openCaselist, each checked at render.
+- **A part is a short list** (`v1-e39-t43`): its arguments by kind, most teams first, each row a link to the
+  argument's own page, then the sections that are about no one argument (new this week, rising, falling),
+  and one closed **How this was counted** at the foot. An argument's page holds everything the part used to
+  say under its name, and its row of counts under its own **How this was counted**. It and the school
+  view's page for the same position link to each other when the report and the view both have it. An old
+  link to a section still opens that part's list, at the section, or at the row it moved to.
+- **How the site tells the arguments apart.** It reads `report.md` as the weekly run writes it, by the
+  position id in each row, marker line and heading, so a deploy changes every stored report and nothing is
+  published again. A report it cannot be sure of, such as one whose table of positions has no number of
+  teams, shows its parts whole, as they were before.
 - **The audit.** Every page view writes a `landscape-viewed` record to `debate-<env>-tub-audit`
-  with the page's kind (`caselists`, `report`, `report-part`, `school-view`, `school`,
-  `team` or `position`, any page of one) and the bundle's caselist and snapshot, never which part, school or position. A view whose record is not
-  written answers `503`.
+  with the page's kind (`caselists`, `report`, `report-part`, `report-argument`, `school-view`,
+  `school`, `team` or `position`, any page of one) and the bundle's caselist and snapshot, never which
+  part, argument, school or position. A view whose record is not written answers `503`.
 
 ### Granting the read, then deploying
 
@@ -2818,7 +2829,9 @@ Then signed in as the coach, in a browser on `https://tub.dev.wfbdebate.com/`:
    lists each topic that has ended, and is not there when none has.
 2. **The report** shows its title, its header and one contents list (`Affirmative`, `Negative`,
    `Neither side` with their sections, once the bundle is in `v1-e32-t20`'s shape). Each part's link
-   opens that part's page, and each section's link opens its part at the section.
+   opens that part's list, and each section's link opens its part at the section. A row of the list opens
+   that argument's page, **How this was counted** opens with a click or the Enter key, and the link at the
+   top goes back to the list.
 3. **Positions by school** lists the schools and the positions by kind. One school's page shows
    its table; one position's page shows its teams, and a team page opens openCaselist in a new tab.
 4. **An earlier topic**, if one is listed, opens its last report. Every page of it says at the top that the

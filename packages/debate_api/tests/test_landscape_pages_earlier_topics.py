@@ -195,6 +195,7 @@ def test_every_link_of_an_earlier_topic_stays_on_it_and_every_page_is_inside_the
     assert {path.removeprefix(COMETS) for path in seen} >= {
         "",
         "/report/affirmative",
+        "/report/affirmative/comet-aff",
         "/report/neither-side",
         "/schools",
         "/schools/larkspur",
@@ -204,7 +205,16 @@ def test_every_link_of_an_earlier_topic_stays_on_it_and_every_page_is_inside_the
         "/positions/comet-aff/3",
     }
     assert all(text.count(ENDED) == 1 for text in seen.values())
-    part = seen[f"{COMETS}/report/affirmative"]
+
+
+def test_an_earlier_report_that_cannot_be_cut_into_arguments_shows_its_part_with_its_sections(
+    world: Any,
+) -> None:
+    """Tides' table has no number of teams: the page every report had before `v1-e39-t43`."""
+    part = main(world, f"{TIDES}/report/affirmative")
+
+    assert "<td>Comet aff (<code>comet-aff</code>)</td>" in part
+    main(world, f"{TIDES}/report/affirmative/comet-aff", 404)
     assert part.count('aria-label="In this part">') == 1
     assert links_in(part.split('aria-label="In this part">')[1].split("</nav>")[0]) == [
         ("#affirmative-positions", "Affirmative positions"),
@@ -270,6 +280,7 @@ def test_a_deleted_school_view_is_said_to_be_gone_within_five_minutes_and_no_old
         f"{COMETS}/positions/no-such-position",
         f"{COMETS}/positions/comet-aff/2",
         f"{COMETS}/report/no-such-part",
+        f"{COMETS}/report/affirmative/no-such-position",
         "/landscape/synthld26/topics/planted-topic-id",
         "/landscape/synthld26/topics/Planted%20Topic%20Id",
         "/landscape/synthpolicy26/topics/ld-2026-nov-dec-comets",
@@ -329,6 +340,7 @@ def test_topic_rows_that_cannot_be_read_stop_the_list_and_the_earlier_topics_and
     [
         ("", "report"),
         ("/report/affirmative", "report-part"),
+        ("/report/affirmative/comet-aff", "report-argument"),
         ("/schools", "school-view"),
         ("/schools/larkspur", "school"),
         ("/schools/larkspur/qx", "team"),

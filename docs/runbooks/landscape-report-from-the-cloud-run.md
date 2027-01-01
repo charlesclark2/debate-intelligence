@@ -197,10 +197,10 @@ Success looks like:
   `--json` and read the line that starts `STALE:`; tell the PM.
 * `not_yet_accepted` above zero: the scan found lines no earlier publish accepted. Read them with the
   next block; they are for this terminal only, never for a report, a document, an issue or a commit.
-* `pages_over_budget` above zero: a school-view page would send ADR-0019's budget or more, and the
+* `pages_over_budget` above zero: a landscape page would send ADR-0019's budget or more, and the
   publish would publish it all the same (the PM's ruling of 2026-11-07). Send the PM the
   `pages_over_budget` line, which holds counts and bytes only, and do not publish until the PM says.
-  The pages' names are a school or a team code: read them with the block after the scan's, for this
+  The pages' names can be a school or a team code: read them with the block after the scan's, for this
   terminal only. **An older run image can still name a position page that the site no longer sends**: an
   image from before `v1-e32-t71` measures each position as one page, while the site, once deployed with
   that task, cuts the same `schools.md` into several. When every page named is a position's and the image

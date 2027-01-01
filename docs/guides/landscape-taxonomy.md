@@ -729,6 +729,13 @@ list, `report.md` comes in three parts (`v1-e32-t20`, from your read of 2026-10-
 * **Neither side**: positions either side reads, the overviews (counted on both sides), new this week,
   rising and falling, and what the report could not count.
 
+**On the site** each part is a short list (`v1-e39-t43`), and each argument has a page of its own with its
+link chain, impacts, framework cards, quoted texts and planks together, wherever `report.md` says them. How
+things were counted is closed at the foot of each page. `report.md` itself is not changed: the site finds
+each argument by its position id. The reading "5 of 6 teams" is shown when it is exactly the report's share
+of teams. When it is not, because a team read the argument on the other side too, the page gives the
+report's two numbers instead: "3 teams, share of teams 33.3%".
+
 **What the tables withhold** (`v1-e32-t28`). A tag holding a word of a caselist school or a team code is
 left empty in the impact cards, the link chains, `top_cards.csv` and `impact_cards.csv`, its row kept
 with its rank, teams and cite, and the header counts the cells per table. A tournament's words are not
@@ -841,7 +848,8 @@ row each, with the round's first-seen snapshot and the count in `rounds_in_file`
 unchanged. No line holds a tag, cite or any other text of a card.
 
 **The page budget** (`v1-e32-t57`). Every report measures each page the pilot cuts from `schools.md`
-against ADR-0019's 153,600 bytes: the front page, each school, each team and each position. Its
+against ADR-0019's 153,600 bytes: the front page, each school, each team and each position; and, since
+`v1-e39-t43`, each part's list and each argument's page it cuts from `report.md`. Its
 `PAGES:` line says none reaches it, or names each that does; a page over it is published all the same,
 and the runbook's dry run is where the operator stops and asks the PM. The largest school page today
 is about 42 KB; at the size projected for the season's last snapshot, the school page and the largest

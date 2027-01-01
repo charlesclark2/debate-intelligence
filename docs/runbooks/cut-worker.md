@@ -1759,7 +1759,8 @@ questions](../policies/caselist-data-use.md#open-questions). Nothing here runs i
 record](#what-to-record). If the school says no, or sets a condition, stop and tell the PM.
 
 The apply is what turns the box on in prod, with any tub that holds this task. So from the promotion that carries `v1-e42-t32`, **every**
-prod plan from that `main` waits for the answer, whichever task it is made for: the plan's last line names `v1-e42-t32`.
+prod plan from that `main` waits for the answer, whichever task it is made for: the plan's last line names `v1-e42-t32`. **Apply what prod
+is still waiting for before that promotion.** If something else needs a prod apply after it and there is still no answer, ask the PM first.
 
 ### Prod: reviews' plan, the apply, then the tub
 

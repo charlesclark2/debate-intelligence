@@ -152,9 +152,17 @@ time limit in the cloud run alone, where the disk goes with the task.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2027-01-01
 
-**Notes:**
+**Notes:** Accepted, complete. A stopped command now waits for a download that has started, and only then cleans up, so the download writes nothing afterwards.
+
+- **Read:** the code at 448b958, for both kinds of download, the site's earlier reports, the line, and every place that builds an S3 store. No fault found. No caller puts a time limit around these downloads, so none is lost.
+- **Real signals:** I sent a small script one control-C and two. The old way left a file each time. The new way left none.
+- **Tests:** joined with dev at 6d0af55c, 2,231 passed: the S3 stores, the run state, removals, the landscape copy, the site's landscape pages, the architecture tests and the matching CLI tests. Two of them first failed because my own runner ignored control-C. They pass when it doesn't.
+- **Planted faults:** 8. Seven were caught, one of them by a hang. One was not: no test fails if the site's earlier reports leave their own thread pool for the shared one. The code is right today, and a later change to that file adds the test.
+- **Left to CI, which must be green before the merge:** `tests/smoke` and the rest of `bucket_mode`.
+- **The question, a stopped cloud run that waits for a hung download: accepted.** It needs a stop and a dead network at once. The run is then killed at 120 seconds, its lock's lease ends within 30 minutes, and the next run takes over and says so. A time limit there would be one more rule to keep for a case the code already handles.
+- **When it takes effect:** the coach's Mac with the next build, and the weekly cloud run with its next image.

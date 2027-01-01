@@ -115,7 +115,7 @@ spec:
         If one passed, a report made by hand on dev shows filled chains, with the share of
         roles filled before and after (operator).
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

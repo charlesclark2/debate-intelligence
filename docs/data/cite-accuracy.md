@@ -782,7 +782,7 @@ Replayed after that with no model, the golden cards score 0.880 and the second s
 
 ## A student's web cut (`v1-e42-t10`)
 
-**The way a student's web cut would use `cite.choose` 1.1.0 scores 0.538 on quals, below the 0.65 its rule asks for. So 1.1.0 is not released or pinned.** The rule's other lines pass. The figures are of
+**The way a student's web cut would use `cite.choose` 1.1.0 scores 0.538 on quals, below the 0.65 its rule asked for.** The rule's other lines pass. The PM pinned it all the same: see [below](#pinned-all-the-same-2026-12-31). The figures are of
 2026-12-31, at `0662f3e`, on the 30 golden cards and with recorded answers only: no model was called and nothing was recorded.
 
 A web cut takes less from the step than the coach's cut does, by the PM's rulings of 2026-12-30: only the credentials and never an author or a date, only for a person the page confirms as the author, and only from the
@@ -798,7 +798,7 @@ article, with no linked page.
 | | held-out 10 | 0.788 | 0.800 | 0.900 | 0.997 | 0.800 | 0.444 | 5 | 0 |
 | The coach's way, with 1.1.0 | all 30 | 0.880 | 0.967 | 0.900 | 0.967 | 0.833 | 0.731 | 25 | 0 |
 
-| The PM's rule for the pin | Counted | Result |
+| The PM's rule of 2026-12-30 for the pin | Counted | Result |
 |---|---|---|
 | Quals at least 0.65 | 0.538 | **Fails** |
 | The rise in quals is clear of chance | +0.462, interval +0.288 to +0.654 | Passes |
@@ -826,4 +826,19 @@ uv run scripts/run_cite_eval.py --arm web-no-chooser --split all --web
 uv run scripts/run_cite_eval.py --arm web-1.1.0 --split all --web --choose 1.1.0
 ```
 
-With `--compare`, `--rule web` applies the PM's rule to the two reports.
+With `--compare`, `--rule web` applies the PM's rule for a later version to the two reports.
+
+### Pinned all the same, 2026-12-31
+
+**The PM pinned 1.1.0 after seeing these figures.** The 0.65 line stays above as a miss. It no longer decides the pin, and it was set aside after the result was known.
+
+**Why:**
+
+* **The level measures how many cards get credentials, not whether they are right.** Both counts of wrong credentials are 0, and the rise is clear of chance.
+* **The web could reach 0.769 at most.** Six of the 26 cards are never asked about, by rulings that protect the author's name.
+* **A card left without credentials is no worse than before,** and its page says that none were found.
+
+**What guards prod in its place:** the coach reads ten new cards with credentials a model wrote, at least five of them web cuts. All ten must give the cite's own author a role the article states. One that doesn't takes the
+pin out before `dev` is promoted to `main`. This was set before anyone had read a card. It is [the promotion's first step](../runbooks/dev-to-main-promotion.md#the-coachs-sample-before-main-pins-a-new-citechoose).
+
+**A later version must score at least 0.538 the web's way,** which is what `--rule web` now asks for. The rule's other lines stay.

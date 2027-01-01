@@ -190,7 +190,8 @@ On every pull request into `main`, and on a dispatch of any branch:
    routing file and lock.
 3. **Classes with no golden evaluation** are `high_volume`, `deep_audit`, `embeddings`, `rerank`, and
    `model.repair` inside `complex_reasoning`. These are **gated by name only**: the summary lists each
-   change to their models or pins, and the check passes them.
+   change to their models or pins, and the check passes them. For `cite.choose`, the coach's sample of ten cards
+   decides instead ([the promotion's first step](dev-to-main-promotion.md#the-coachs-sample-before-main-pins-a-new-citechoose)).
 
    **No other prompt pinned under `complex_reasoning` is** (v1-e09-t56). It is a further step of cutting a card,
    so step 4 holds it to what it holds `card.select` and `card.markup` to: every report the manifest names

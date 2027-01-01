@@ -65,7 +65,7 @@ spec:
         The saved usage records of `search.claim`, if there are any, show no call that used more
         input tokens than the new figure. The report gives counts only.
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

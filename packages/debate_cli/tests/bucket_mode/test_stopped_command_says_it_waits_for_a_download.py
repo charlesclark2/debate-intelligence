@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
 import io
-import os
 import signal
 import threading
 from pathlib import Path
@@ -35,12 +35,23 @@ def test_a_stopped_command_says_once_that_it_waits_and_only_when_the_wait_is_lon
     world.listing(WEEKS[0].snapshot)
     assert world.pull()["exit_code"] == ExitCode.OK
     world.seed()
-    download = S3EvidenceObjectStore._get_file  # pyright: ignore[reportPrivateUsage]
+    get_file, download = S3EvidenceObjectStore.get_file, S3EvidenceObjectStore._get_file  # pyright: ignore[reportPrivateUsage]
     wait_for, say = cancelled_downloads._ended, DownloadWaitNotice.__call__  # pyright: ignore[reportPrivateUsage]
-    under_way = threading.Barrier(AT_ONCE, action=lambda: os.kill(os.getpid(), signal.SIGINT))
+    loops: list[asyncio.AbstractEventLoop] = []
+
+    def interrupt() -> None:
+        # From the loop, not from this thread: a signal that lands just as the loop goes to sleep isn't
+        # handled until something wakes it, and here nothing would before the downloads give up.
+        loops[-1].call_soon_threadsafe(signal.raise_signal, signal.SIGINT)
+
+    under_way = threading.Barrier(AT_ONCE, action=interrupt)
     let_go = threading.Event()
     waited_for: list[object] = []
     asked: list[object] = []
+
+    async def on_this_loop(store: S3EvidenceObjectStore, key: str, destination: Path) -> Any:
+        loops.append(asyncio.get_running_loop())
+        return await get_file(store, key, destination)
 
     def held(store: S3EvidenceObjectStore, key: str, destination: Path) -> Any:
         if key.startswith("parsed/"):
@@ -62,6 +73,7 @@ def test_a_stopped_command_says_once_that_it_waits_and_only_when_the_wait_is_lon
             let_go.set()
 
     monkeypatch.setattr(run_state, "_PARALLEL_DOWNLOADS", AT_ONCE)
+    monkeypatch.setattr(S3EvidenceObjectStore, "get_file", on_this_loop)
     monkeypatch.setattr(S3EvidenceObjectStore, "_get_file", held)
     monkeypatch.setattr(cancelled_downloads, "_ended", waiting)
     monkeypatch.setattr(DownloadWaitNotice, "__call__", saying)

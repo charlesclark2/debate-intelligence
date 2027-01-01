@@ -54,7 +54,7 @@ from debate_core.retrieval.cite_regions import EDGE_PARAGRAPHS, CiteRegion, Link
 from debate_core.retrieval.credential_dates import without_former_jobs
 from debate_core.retrieval.joined_letters import plain_letters
 from debate_core.retrieval.person_names import same_person
-from debate_core.retrieval.printed_credentials import without_the_next_person
+from debate_core.retrieval.printed_credentials import only_their_own
 from debate_core.retrieval.writers_page import on_the_same_site
 
 __all__ = [
@@ -203,18 +203,18 @@ class AuthorSources:
 def _with_what_is_printed(
     name: str, notes: Sequence[AuthorNote], printed: Sequence[str]
 ) -> tuple[AuthorNote, ...]:
-    """A PDF's `notes` about `name`, each without the next person's line, and what is `printed` with the name
-    that they do not say. A role comes before an institution."""
+    """What a PDF's `notes` say that is about `name` alone, and what is `printed` with the name that they do
+    not say. A role comes before an institution."""
     kept: list[AuthorNote] = []
     for note in notes:
-        text = without_the_next_person(note.text)
-        kept.append(note if text == note.text else replace(note, text=text, states_role=states_role(text)))
+        if text := only_their_own(note.text):
+            kept.append(replace(note, text=text, states_role=states_role(text)))
     said = "\n".join(note.text for note in kept)
     for text in sorted(printed, key=lambda text: not states_role(text)):
         if unstated_words(text, said):
             kept.append(AuthorNote(name, f"{name}, {text}"[:MAX_NOTE_CHARS], states_role(text)))
             said += f"\n{text}"
-    return tuple(kept if len(kept) == len(notes) else sorted(kept, key=lambda note: not note.states_role))
+    return tuple(sorted(kept, key=lambda note: not note.states_role))
 
 
 def _says_what_they_do(notes: Sequence[AuthorNote]) -> bool:

@@ -111,7 +111,7 @@ from debate_core.retrieval.credential_dates import (
     roles_as_the_page_dates_them,
 )
 from debate_core.retrieval.person_names import same_person
-from debate_core.retrieval.printed_credentials import PrintedNames, without_the_next_person
+from debate_core.retrieval.printed_credentials import PrintedNames, only_their_own
 
 __all__ = [
     "CITE_CHOOSE_POLICY",
@@ -490,7 +490,7 @@ def _of(
     if printed is None or region.linked is not None or not names_in_full(name, region.text):
         return said
     shown = [text for text in printed.about(name, names) if not unstated_words(text, region.text)]
-    return [*map(without_the_next_person, said), *shown]
+    return [*filter(None, map(only_their_own, said)), *shown]
 
 
 def _said_by_page(name: str, names: Sequence[str], offer: CiteOffer) -> tuple[Said, Said, Said]:

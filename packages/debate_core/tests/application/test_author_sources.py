@@ -445,12 +445,23 @@ def test_a_line_under_a_name_that_only_the_model_found_is_that_authors(
     assert resolution.citation.author_credentials.value == written
 
 
-def test_a_pdfs_list_of_people_gives_nobody_the_next_ones_place(tmp_path: Path) -> None:
-    people = ("Mara Quell, Harbor Institute", "Tobin Asher, Tide College")
-    raw = pdf("Counting the Silt", "By Mara Quell and Tobin Asher", "", "", *people)
-    text = f"Counting the Silt\n\nBy Mara Quell and Tobin Asher\n\n{' '.join(people)}"
-    _, shown = cite(tmp_path, None, raw, pdf_text=text)
-    assert [line.partition(": ")[2] for line in shown.splitlines() if " about " in line] == list(people)
+@pytest.mark.parametrize(
+    ("line", "theirs"),
+    [
+        pytest.param(
+            "Mara Quell, Tide Institute Dana Pike, Marsh Institute",
+            ["Mara Quell, Tide Institute"],
+            id="the next one's place",
+        ),
+        pytest.param('Mara Quell, "Harbor Institute Silt" (2015).', [], id="a work in a reference list"),
+    ],
+)
+def test_a_line_of_a_pdfs_text_gives_its_author_only_what_is_about_them(
+    tmp_path: Path, line: str, theirs: list[str]
+) -> None:
+    raw = pdf("Counting the Silt", "By Mara Quell", "", "", line)
+    _, shown = cite(tmp_path, None, raw, pdf_text=f"Counting the Silt\n\nBy Mara Quell\n\n{line}")
+    assert [said.partition(": ")[2] for said in shown.splitlines() if " about " in said] == theirs
 
 
 # The year an old role is as of, and a bio cut off by its page (v1-e09-t52) -----------------------------
@@ -595,6 +606,18 @@ def test_a_present_job_in_the_hidden_data_gives_way_only_to_the_same_authors_for
     assert ("hydrologist" in credentials.replace("former hydrologist", "")) is not former
     assert ("former" in credentials) is former
     assert not chooser or ("about Mara Quell: Mara Quell: Hydrologist" in regions) is not former
+
+
+def test_a_job_that_the_authors_own_page_calls_former_is_not_read_from_its_hidden_data(
+    tmp_path: Path,
+) -> None:
+    """The fourth rule of v1-e09-t101 that no test held (v1-e09-t102)."""
+    page = f"<html><head>{JOB}</head><body><p>Mara Quell is a former {HYDROLOGIST}.</p></body></html>"
+
+    _, regions = cite(tmp_path, Fetcher({HERS: page.encode()}), article())
+
+    about = [line for line in regions.splitlines() if " about " in line]
+    assert about == [f"[1] about Mara Quell, from {HERS}: Mara Quell is a former {HYDROLOGIST}."]
 
 
 @pytest.mark.parametrize("chooser", [True, False])

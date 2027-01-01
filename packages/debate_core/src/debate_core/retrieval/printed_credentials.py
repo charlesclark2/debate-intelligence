@@ -52,7 +52,7 @@ from debate_core.retrieval.person_names import (
     same_person,
 )
 
-__all__ = ["PrintedCredential", "PrintedNames", "read_printed_names", "without_the_next_person"]
+__all__ = ["PrintedCredential", "PrintedNames", "only_their_own", "read_printed_names"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -84,12 +84,16 @@ class PrintedNames:
         return tuple(dict.fromkeys(found))
 
 
-def without_the_next_person(note: str) -> str:
-    """`note`, "Mara Quell, Harbor Institute Tobin Asher, Tide College", up to the next name. A PDF's text
-    runs the lines of a list of people together, and the next line's post is the next person's."""
+def only_their_own(note: str) -> str:
+    """What of a `note` that opens with a name and a comma, from a PDF's text, is about that person.
+
+    The text runs the lines of a list of people together: "Mara Quell, Harbor Institute Tobin Asher, Tide
+    College" ends at the next name. "" for an entry of a reference list, which names a work of theirs."""
     name, *parts = note.split(", ")
-    if _A_VERB.search(note) is not None or ":" in note:
+    if not parts or _A_VERB.search(note) is not None:
         return note
+    if _NO_CREDENTIAL.search(note) is not None and _A_ROLE.match(parts[0]) is None:
+        return ""
     kept = [name]
     for part in parts[:-1]:
         words = part.split()

@@ -272,8 +272,8 @@ def joined_card_words(joins_distant_parts: bool | None, why: KeptBack | None) ->
 
 
 def what_the_ai_does() -> str:
-    """Said on the form. The coach's words of 2026-12-31 once `cite.choose` is promoted, which is when the
-    worker asks a model for credentials (`v1-e42-t10`); until then, only what it does today."""
+    """Said on the form. The coach's words of 2026-12-31 while `cite.choose` is promoted, which is when the
+    worker asks a model for credentials (`v1-e42-t10`); without a pin, only what it then does."""
     if cite_choice.PROMOTED_CITE_CHOOSE_VERSION is None:
         return "An AI model chooses the passage and writes the tag."
     return (

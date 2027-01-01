@@ -247,9 +247,12 @@ def test_a_title_that_may_be_about_the_name_under_it_names_nobody_without_a_byli
     assert authors(page([DANA, PROFESSOR], title=title)) == {}
 
 
-def test_a_second_author_in_smaller_type_with_their_own_place_is_not_left_out_without_a_byline() -> None:
-    smaller = down([TOBIN, "Tide College"], 640.0, 8.0)
-    assert authors([*page([DANA, "Harbor Institute"]), *smaller]) == {}
+def test_a_smaller_name_under_the_author_is_a_second_one_unless_it_is_their_own_place_without_a_byline() -> (
+    None
+):
+    first = page([DANA, "Port Tide Hydrology Institute"])
+    assert authors([*first, *down([TOBIN, "Tide College"], 640.0, 8.0)]) == {}
+    assert authors([*first, *down(["PORT TIDE", "HYDROLOGY INSTITUTE"], 640.0, 8.0)]) == guessed(DANA)
 
 
 def test_a_guess_without_a_byline_never_replaces_another_rules_author_and_two_that_differ_name_nobody() -> (

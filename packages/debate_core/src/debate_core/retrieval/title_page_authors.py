@@ -181,7 +181,7 @@ def _credited(
     if (
         not (by_a_legend or all(said[person] for person in people))
         or any(_NO_NAMES_WORD & {folded(word).strip(".") for word in one.name.split()} for one in people)
-        or any(_may_be_another(row, last, said) for row in beside)
+        or any(_may_be_another(row, last, said, " ".join(told)) for row in beside)
     ):
         return ()
     names = tuple(person.name for person in people)
@@ -263,9 +263,14 @@ def _down_to_the_text(rows: Sequence[PrintedRow], last: PrintedRow) -> list[Prin
     return found
 
 
-def _may_be_another(row: PrintedRow, name: PrintedRow, said: Mapping[PrintedPerson, Sequence[str]]) -> bool:
-    """Whether a row under the last `name` may hold one more author, whom the list would leave out."""
-    if any(said.get(person) for person in row.people):
+def _may_be_another(
+    row: PrintedRow, name: PrintedRow, said: Mapping[PrintedPerson, Sequence[str]], told: str
+) -> bool:
+    """Whether a row under the last `name` may hold one more author, whom the list would leave out. A
+    publisher's mark over two lines looks like a name and its place, and says again what `told` says of the
+    authors: "PORT TIDE" over "HYDROLOGY INSTITUTE"."""
+    theirs = {folded(word).strip(".,;") for word in told.split()}
+    if any(said.get(one) and not {folded(word) for word in one.name.split()} <= theirs for one in row.people):
         return True
     alike = max(row.size, name.size) <= _LIKE_THE_NAME * min(row.size, name.size)
     return alike and (bool(row.people) or _ANOTHER_NAME_COMES.match(row.text) is not None)

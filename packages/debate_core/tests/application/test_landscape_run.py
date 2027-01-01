@@ -22,7 +22,7 @@ from debate_core.application.aff_assignment import AffAssignmentsForReport
 from debate_core.application.analytic_texts import AnalyticTextCounts, AnalyticTextsForReport, QuotedTextsRun
 from debate_core.application.caselist.evidence_listing import LocalEvidence
 from debate_core.application.caselist.suppression import RecordedSuppressionList
-from debate_core.application.landscape_page_sizes import measure_school_view
+from debate_core.application.landscape_page_sizes import measure_landscape_pages
 from debate_core.application.landscape_report import round_id
 from debate_core.application.landscape_run import (
     BUNDLE_FILES,
@@ -806,10 +806,10 @@ async def test_the_school_view_is_written_locally_and_its_names_are_not_scan_hit
 
 
 # ------------------------------------------------------------------------------------------------
-# The school view's pages against the page budget (v1-e32-t57)
+# The pilot's pages against the page budget (v1-e32-t57)
 # ------------------------------------------------------------------------------------------------
 
-EVERY_SCHOOL_VIEW_PAGE: Final = [
+EVERY_PAGE: Final = [
     (LandscapePage.SCHOOL_VIEW, "", None),
     (LandscapePage.SCHOOL, "Brindle Valley", None),
     (LandscapePage.TEAM, "ZT", "Brindle Valley"),
@@ -821,19 +821,29 @@ EVERY_SCHOOL_VIEW_PAGE: Final = [
     (LandscapePage.POSITION, "states-cp", None),
     (LandscapePage.POSITION, "single-payer-aff", None),
     (LandscapePage.POSITION, "costs-advantage", None),
+    (LandscapePage.REPORT_PART, "Affirmative", None),
+    (LandscapePage.REPORT_ARGUMENT, "single-payer-aff", None),
+    (LandscapePage.REPORT_ARGUMENT, "costs-advantage", None),
+    (LandscapePage.REPORT_PART, "Negative", None),
+    (LandscapePage.REPORT_ARGUMENT, "spending-da", None),
+    (LandscapePage.REPORT_ARGUMENT, "states-cp", None),
+    (LandscapePage.REPORT_PART, "Neither side", None),
 ]
-"""synthetic26's school view, by hand from its table: three schools of one team each, then the four
-positions they read, the negative's by kind and then the affirmative's."""
+"""synthetic26's pages, by hand from its table: the school view's three schools of one team each and the four
+positions they read, the negative's by kind and then the affirmative's; then the report's three parts, each
+followed by the arguments it lists (`v1-e39-t43`)."""
 
 
 def _named(pages: tuple[PageSize, ...]) -> list[tuple[LandscapePage, str, str | None]]:
     return [(page.kind, page.page, page.school) for page in pages]
 
 
-async def test_a_run_measures_every_school_view_page_and_none_is_over_the_budget(world: SyntheticRun) -> None:
+async def test_a_run_measures_every_page_the_pilot_cuts_and_none_is_over_the_budget(
+    world: SyntheticRun,
+) -> None:
     result = await _run(_service(world), dry_run=True)
 
-    assert _named(result.pages.pages) == EVERY_SCHOOL_VIEW_PAGE
+    assert _named(result.pages.pages) == EVERY_PAGE
     assert (result.pages.budget, result.pages.over_budget) == (PAGE_BUDGET, ())
     assert result.pages.largest is not None and result.pages.largest_position is not None
 
@@ -846,7 +856,7 @@ async def test_a_dry_run_names_every_page_over_the_budget(
         _service(world, bucket=bucket, page_budget=PAGE_FRAME_ALLOWANCE + 1), publish=True, dry_run=True
     )
 
-    assert _named(result.pages.over_budget) == EVERY_SCHOOL_VIEW_PAGE
+    assert _named(result.pages.over_budget) == EVERY_PAGE
     assert result.publish is not None and result.publish.uploaded == ()
 
 
@@ -856,11 +866,14 @@ async def test_a_publish_names_every_page_over_the_budget_and_goes_on(
     """The PM's ruling of 2026-11-07, Q2: named, and published; the dry run before it is where to stop."""
     result = await _run(_service(world, bucket=bucket, page_budget=PAGE_FRAME_ALLOWANCE + 1), publish=True)
 
-    assert _named(result.pages.over_budget) == EVERY_SCHOOL_VIEW_PAGE
+    assert _named(result.pages.over_budget) == EVERY_PAGE
     assert result.publish is not None and result.publish.refused is None
     assert len(result.publish.uploaded) == len(BUNDLE_FILES)
     published = bucket.path_for(report_key(CASELIST, NEWEST, "schools.md")).read_text(encoding="utf-8")
-    assert result.pages == measure_school_view(published, CASELIST, budget=PAGE_FRAME_ALLOWANCE + 1)
+    report = bucket.path_for(report_key(CASELIST, NEWEST, "report.md")).read_text(encoding="utf-8")
+    assert result.pages == measure_landscape_pages(
+        report, published, CASELIST, budget=PAGE_FRAME_ALLOWANCE + 1
+    )
 
 
 # ------------------------------------------------------------------------------------------------

@@ -58,6 +58,7 @@ from debate_api.landscape_pages import (
     landscape_position,
     landscape_position_page,
     landscape_report,
+    landscape_report_argument,
     landscape_report_part,
     landscape_school,
     landscape_school_view,
@@ -105,6 +106,7 @@ ROUTE_ACCESS: Final = {
     "/landscape": Access.SIGNED_IN,
     "/landscape/{caselist}": Access.SIGNED_IN,
     "/landscape/{caselist}/report/{part}": Access.SIGNED_IN,
+    "/landscape/{caselist}/report/{part}/{position_id}": Access.SIGNED_IN,
     "/landscape/{caselist}/schools": Access.SIGNED_IN,
     "/landscape/{caselist}/schools/{school}": Access.SIGNED_IN,
     "/landscape/{caselist}/schools/{school}/{team}": Access.SIGNED_IN,
@@ -112,6 +114,7 @@ ROUTE_ACCESS: Final = {
     "/landscape/{caselist}/positions/{position_id}/{number}": Access.SIGNED_IN,
     "/landscape/{caselist}/topics/{topic}": Access.SIGNED_IN,
     "/landscape/{caselist}/topics/{topic}/report/{part}": Access.SIGNED_IN,
+    "/landscape/{caselist}/topics/{topic}/report/{part}/{position_id}": Access.SIGNED_IN,
     "/landscape/{caselist}/topics/{topic}/schools": Access.SIGNED_IN,
     "/landscape/{caselist}/topics/{topic}/schools/{school}": Access.SIGNED_IN,
     "/landscape/{caselist}/topics/{topic}/schools/{school}/{team}": Access.SIGNED_IN,
@@ -186,6 +189,12 @@ def register_routes(app: FastAPI, routes: RouteAccess) -> None:
         "/landscape/{caselist}/report/{part}", landscape_report_part, methods=["GET"], include_in_schema=False
     )
     app.add_api_route(
+        "/landscape/{caselist}/report/{part}/{position_id}",
+        landscape_report_argument,
+        methods=["GET"],
+        include_in_schema=False,
+    )
+    app.add_api_route(
         "/landscape/{caselist}/schools", landscape_school_view, methods=["GET"], include_in_schema=False
     )
     app.add_api_route(
@@ -218,6 +227,12 @@ def register_routes(app: FastAPI, routes: RouteAccess) -> None:
     app.add_api_route(
         "/landscape/{caselist}/topics/{topic}/report/{part}",
         landscape_report_part,
+        methods=["GET"],
+        include_in_schema=False,
+    )
+    app.add_api_route(
+        "/landscape/{caselist}/topics/{topic}/report/{part}/{position_id}",
+        landscape_report_argument,
         methods=["GET"],
         include_in_schema=False,
     )

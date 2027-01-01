@@ -582,7 +582,8 @@ bytes, since `v1-e39-t37` (4,096 MB before it).
 
 1. A's SQLite file stays in `/tmp/tub-index/`, open and serving, until the swap.
 2. B's compressed object is never written to disk. `S3SearchIndexSource.stream_object` reads it in
-   1 MiB chunks, and the holder hashes and decompresses each chunk as it arrives, into
+   pieces over four connections and hands it on in order, 1 MiB at a time (`v1-e39-t44`), and the holder
+   hashes and decompresses each chunk as it arrives, into
    `<B>-<uuid>.part`. That file grows to B's SQLite size.
 3. Once the object's digest and both sizes check out, the `.part` file is made read-only and renamed to
    `.sqlite`. That is the same file, so nothing is copied.

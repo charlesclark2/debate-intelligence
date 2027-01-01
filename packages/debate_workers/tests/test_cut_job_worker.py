@@ -444,8 +444,8 @@ def test_every_card_call_a_cut_job_makes_has_a_measured_bound(cut_world: CutWork
 def test_a_cut_jobs_log_says_when_a_call_used_more_than_its_bound(
     cut_world: CutWorkerWorld, own_root_logger: logging.Logger
 ) -> None:
-    """The reading of the sentence uses more than its variables' bytes here, and says nothing: its bound takes in
-    the wording too (`v1-e42-t41`)."""
+    """The reading of the sentence uses more than its variables' bytes here, and says nothing: its bound
+    takes in the wording too (`v1-e42-t41`)."""
     stream = StringIO()
     configure_worker_logging(stream)
     cut_world.bedrock.input_tokens = 20_000

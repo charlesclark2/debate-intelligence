@@ -187,10 +187,7 @@ SHORT_VERSIONS = [
 SHORT = TaskClass.HIGH_VOLUME
 SHORT_ROUTES = {
     policy.resolve(SHORT).model_id: policy
-    for policy in (RoutingPolicy.load(path) for path in sorted(CONFIG.glob("*_routing*.yaml")))
-} | {
-    policy.resolve(SHORT).model_id: policy
-    for policy in (RoutingPolicy.load(path) for path in sorted(CONFIG.glob("model_routing.*.yaml")))
+    for policy in (RoutingPolicy.load(path) for path in sorted(CONFIG.glob("*_routing.*.yaml")))
 }
 """Each model a committed routing file gives the two calls, and a file that gives it."""
 TOOL_TOKENS = 700
@@ -447,7 +444,7 @@ WORDING_USD = 6_000 * 0.0011 / 1000
 async def test_a_cut_is_refused_the_reading_its_budget_has_no_room_for_with_its_wording(
     left_over: float, calls: int, repaired: bool
 ) -> None:
-    """The old figure is the variables' bytes and the longest answer, $0.011264. With it all three went out."""
+    """The old figure is the variables' bytes and $0.011264 of answer. By it, all three went out."""
     prompt = short_call(READING, repaired=repaired)
     old_figure = bytes_of(prompt) * 0.0011 / 1000 + 2_048 * 0.0055 / 1000
     spent = A_CUTS_LIMIT - (old_figure + WORDING_USD) - left_over

@@ -189,8 +189,8 @@ class RoutePricing:
       covers the whole request: the variables, and 6,000 tokens for the prompt's wording, the system
       prompt and the schema's tool definition. It comes from saved calls, so a call can pass it, and can
       then cost more than its ceiling. The guard warns when one does and counts what it really cost.
-    * **Whole, for `cite.choose` and its repair** (`v1-e42-t10`): the next bound, and 6,000 tokens for the
-      wording, the system prompt and the schema, which no request of theirs can pass.
+    * **Whole, for `cite.choose`, `search.claim` and their repairs** (`v1-e42-t10` and `t41`): the next bound,
+      and 6,000 tokens for the wording, the system prompt and the schema, which no request of theirs can pass.
     * **One token per UTF-8 byte of the variables' JSON, for every other call.** No tokenizer exceeds
       that for the variables. But it leaves out the wording, the system prompt and the schema, which the
       router adds and this does not see, so a short request's real count is above it.

@@ -1,6 +1,7 @@
 """How many input tokens a call can use, where that is known better than from its variables alone.
 
-Four card calls have a measured bound (`v1-e42-t25`), and `cite.choose`'s two have a whole one, below.
+Four card calls have a measured bound (`v1-e42-t25`). `cite.choose`, `search.claim` and one repair of each
+have a whole one, below.
 
 The budget guard counts one token for each UTF-8 byte of a call's variables, which no tokenizer exceeds. On a
 long article in English that is about four times the real count, so it refused very long articles for money
@@ -24,10 +25,10 @@ in an article pays for itself alone. A piece is ordinary English when its letter
 are as frequent as in prose. Its words of more than :data:`LONGEST_WORD` characters, such as addresses, are
 left out of that test and pay one token a byte. So does every piece that fails the test.
 
-**`cite.choose` and its repair have a bound no request can pass** (`v1-e42-t10`), in every version and on
-every model: one token for each byte of the variables, as for any call, and :data:`WORDING_TOKENS` for all
-that they leave out. A cite's request is so short that the wording was most of what the old count missed. A
-test renders every registered version, and fails when one's wording and schema no longer fit.
+**The calls of** :data:`COUNTED_WHOLE` **and their repairs have a bound no request can pass:** `cite.choose`
+(`v1-e42-t10`) and `search.claim` (`v1-e42-t41`), in every version and on every model. It is one token for
+each byte of the variables, as for any call, and :data:`WORDING_TOKENS` for all that they leave out. A test
+renders every registered version, and fails when one's wording and schema no longer fit.
 
 **To add a call, or a new version or model of one,** measure the saved calls first and take the figure to the
 PM. A version that is not listed keeps one token a byte.
@@ -45,10 +46,12 @@ from typing import Final
 
 from debate_core.application.budget import InputBound
 from debate_core.application.cite_choice import CITE_CHOOSE_PROMPT_ID
+from debate_core.application.claim_reading import CLAIM_PROMPT_ID
 from debate_core.application.structured_output import REPAIR_PROMPT_ID, repaired_prompt_id
 from debate_core.domain.model_contracts import ModelPrompt
 
 __all__ = [
+    "COUNTED_WHOLE",
     "MEASURED_REPAIR",
     "MEASURED_TOKENS_PER_BYTE",
     "WORDING_TOKENS",
@@ -69,9 +72,12 @@ takes. A markup's text is cut into numbered sentences and words, so it takes mor
 MEASURED_REPAIR: Final = "model.repair@1.0.0"
 """The repair that was measured. It has the rate of the call it repairs, and only when that call is listed."""
 
+COUNTED_WHOLE: Final = frozenset({CITE_CHOOSE_PROMPT_ID, CLAIM_PROMPT_ID})
+"""The prompts whose calls, and whose repairs, are counted whole at one token a byte."""
+
 WORDING_TOKENS: Final = 6_000
 """The most the wording, the system prompt and the schema take. The highest measured was 2,172 tokens. In
-bytes, `cite.choose`'s are about 4,900."""
+bytes, `cite.choose`'s are about 4,900 and `search.claim`'s about 1,850."""
 
 PIECE_CHARACTERS: Final = 2_000
 LONGEST_WORD: Final = 30
@@ -100,7 +106,7 @@ def compact_bytes(value: object) -> int:
 def input_bound(prompt: ModelPrompt, model_id: str) -> InputBound | None:
     """The most input tokens `prompt` can use on `model_id`, wording and all; None where nobody has said, and
     the guard counts the variables' bytes."""
-    if CITE_CHOOSE_PROMPT_ID in (prompt.prompt_id, repaired_prompt_id(prompt)):
+    if not COUNTED_WHOLE.isdisjoint((prompt.prompt_id, repaired_prompt_id(prompt))):
         call = f"{prompt.prompt_id}@{prompt.prompt_version}"
         if prompt.prompt_id == REPAIR_PROMPT_ID:
             call = f"{call} of {prompt.variables['failed_prompt']}"

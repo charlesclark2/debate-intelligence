@@ -150,9 +150,17 @@ None.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2027-01-01
 
-**Notes:**
+**Notes:** Accepted, complete. The guard now counts the wording, the system prompt and the schema of the call that reads a sentence, and of its repair.
+
+- **Read:** the whole change at 1f1af6b. It adds one prompt to the list v1-e42-t10 made. No cap, pin, prompt or card figure moves, and no call can go out that was refused before. No fault found.
+- **Tests:** joined with dev at 36c9a07c, 1,894 passed: the tests that touch the guard, the pricing, the finds and the cuts, all of the worker, `tests/docs` and `tests/specs`. One more, in `test_daily_command.py`, fails in the PM's container on dev as well.
+- **Planted faults:** 6, all caught: either prompt off the list, the first call or the repair left out, a smaller allowance, and no warning.
+- **Not repeated:** the count over the 29 saved records, which are on the coach's Mac.
+- **The tests outside the listed packages: right to change.** They held the old figure, and the command line's stand-in now asks the guard for its own count.
+- **ADR-0021's article sizes: leave them.** The guard counts what the search really cost, so what fits doesn't change.
+- **Left to CI, which must be green before the merge:** the rest of the affected set, its slow tests, `tests/smoke` and the `bucket_mode` tests.

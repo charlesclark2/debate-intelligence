@@ -24,7 +24,8 @@ def page(*lines: str, head: str = "", people: Sequence[Mapping[str, object]] = (
     """A page with each of `lines` in a paragraph of its own, or as it stands when it opens with a tag."""
     body = "".join(line if line.startswith("<") else f"<p>{line}</p>" for line in lines)
     data = json.dumps([{"@type": "Person", **person} for person in people])
-    markup = f'<html><head>{head}<script type="application/ld+json">{data}</script></head><body>{body}</body></html>'
+    script = f'<script type="application/ld+json">{data}</script>'
+    markup = f"<html><head>{head}{script}</head><body>{body}</body></html>"
     read = read_page(markup.encode(), content_type="text/html; charset=utf-8", url=URL)
     assert read is not None
     return read
@@ -41,18 +42,30 @@ def tags(*pairs: tuple[str, str]) -> str:
 @pytest.mark.parametrize(
     ("lines", "expected"),
     [
-        pytest.param((MARA, "Department of Hydrology", "Harbor University", "Port Marsh, CA 92521"),
-                     "Mara Quell, Department of Hydrology, Harbor University", id="an institution in two lines"),
-        pytest.param((MARA, "Professor of Hydrology", "Harbor University", "May 4, 2026"),
-                     "Mara Quell, Professor of Hydrology, Harbor University", id="a post and its institution"),
+        pytest.param(
+            (MARA, "Department of Hydrology", "Harbor University", "Port Marsh, CA 92521"),
+            "Mara Quell, Department of Hydrology, Harbor University",
+            id="an institution in two lines",
+        ),
+        pytest.param(
+            (MARA, "Professor of Hydrology", "Harbor University", "May 4, 2026"),
+            "Mara Quell, Professor of Hydrology, Harbor University",
+            id="a post and its institution",
+        ),
         pytest.param((MARA, "Port Industry Reporter"), "Mara Quell, Port Industry Reporter", id="a beat"),
         pytest.param(("(2012) Mara Quell", "Tide College"), "Mara Quell, Tide College", id="after a year"),
-        pytest.param((MARA, "1Department of Hydrology, Harbor University, Port Marsh", TOBIN, "2Tide College"),
-                     "Mara Quell, Department of Hydrology, Harbor University", id="numbered lines"),
-        pytest.param(("Author Information", MARA, "Email: quell@harbor.example", "Harbor University", "U.S.A."),
-                     "Mara Quell, Harbor University", id="an encyclopedia's author block"),
+        pytest.param(
+            (MARA, "1Department of Hydrology, Harbor University, Port Marsh", TOBIN, "2Tide College"),
+            "Mara Quell, Department of Hydrology, Harbor University",
+            id="numbered lines",
+        ),
+        pytest.param(
+            ("Author Information", MARA, "Email: quell@harbor.example", "Harbor University", "U.S.A."),
+            "Mara Quell, Harbor University",
+            id="an encyclopedia's author block",
+        ),
     ],
-)  # fmt: skip
+)
 def test_the_lines_under_an_authors_name_say_who_they_are(lines: tuple[str, ...], expected: str) -> None:
     assert said(page(*lines), MARA, [TOBIN]) == [expected]
 
@@ -63,22 +76,28 @@ def test_the_lines_under_an_authors_name_say_who_they_are(lines: tuple[str, ...]
         pytest.param((MARA, TOBIN, "Harbor University"), id="under the next person's name"),
         pytest.param((MARA, "<h3>Harbor University Opens a Tide Lab</h3>"), id="the next headline"),
         pytest.param(("Harbor University", MARA, "Tide College", TOBIN), id="posts printed over the names"),
-        pytest.param(("Dean, Harbor College", MARA, "Editor, Tide Institute", "Ines Reed"),
-                     id="roles printed over the names"),
-        pytest.param((f"{MARA} and {TOBIN}", "Harbor University and Tide College"), id="two places, two names"),
+        pytest.param(
+            ("Dean, Harbor College", MARA, "Editor, Tide Institute", "Ines Reed"),
+            id="roles printed over the names",
+        ),
+        pytest.param(
+            (f"{MARA} and {TOBIN}", "Harbor University and Tide College"), id="two places, two names"
+        ),
         pytest.param((MARA, "Photo: a class at Harbor University"), id="a caption"),
         pytest.param((MARA, "Ines Reed, Professor of Law, Harbor University"), id="a neighbor with a post"),
         pytest.param((MARA, "Ines Reed Professor of Law, Harbor University"), id="a neighbor and no comma"),
         pytest.param((MARA, "Edited by Ines Reed, Harbor University"), id="an editor"),
         pytest.param((MARA, "Harbor University Press"), id="a publisher"),
-        pytest.param((MARA, "Tide College", "Tobin Asher, Ines Reed &amp; Dana Pike"), id="a list of names next"),
+        pytest.param(
+            (MARA, "Tide College", "Tobin Asher, Ines Reed &amp; Dana Pike"), id="a list of names next"
+        ),
         pytest.param(("36 Mara Quell, Silt, Harbor University, 2019",), id="a numbered note"),
         pytest.param(("Mara Quell, “Silt and Sand,” Harbor Institute, June 2025",), id="a reference's entry"),
         pytest.param(("(Photo by Mara Quell, Harbor University)",), id="a picture's credit"),
         pytest.param(("Mara Quell, Harbor University)",), id="the end of one"),
         pytest.param(("Mara Quell, the",), id="a piece of a name"),
     ],
-)  # fmt: skip
+)
 def test_a_line_that_may_be_somebody_elses_is_nobodys(lines: tuple[str, ...]) -> None:
     assert said(page(*lines), MARA, [TOBIN]) == []
 
@@ -86,22 +105,43 @@ def test_a_line_that_may_be_somebody_elses_is_nobodys(lines: tuple[str, ...]) ->
 @pytest.mark.parametrize(
     ("head", "lines", "expected"),
     [
-        pytest.param(tags(("author", "Quell, Mara"), ("author_institution", "Harbor University"),
-                          ("author", "Asher, Tobin"), ("author_institution", "Tide College")), (),
-                     ["Quell, Mara: Harbor University"], id="each name with its own"),
-        pytest.param(tags(("author", MARA), ("author", TOBIN), ("author_institution", "Tide College")), (), [],
-                     id="names first, and one institution after them"),
-        pytest.param(tags(("author", MARA), ("author_institution", "Harbor University")),
-                     ("Mara Quell is a fellow at Tide College.",), ["Mara Quell is a fellow at Tide College."],
-                     id="the page shows another one"),
-        pytest.param(tags(("author", MARA), ("author_institution", "Harbor University")),
-                     ("Mara Quell University of Port Marsh",), ["Mara Quell, University of Port Marsh"],
-                     id="the name's own line shows another one"),
-        pytest.param(tags(("author", MARA), ("author_institution", "Harbor University")),
-                     ("Mara Quell teaches hydrology.",),
-                     ["Mara Quell: Harbor University", "Mara Quell teaches hydrology."], id="the page shows none"),
+        pytest.param(
+            tags(
+                ("author", "Quell, Mara"),
+                ("author_institution", "Harbor University"),
+                ("author", "Asher, Tobin"),
+                ("author_institution", "Tide College"),
+            ),
+            (),
+            ["Quell, Mara: Harbor University"],
+            id="each name with its own",
+        ),
+        pytest.param(
+            tags(("author", MARA), ("author", TOBIN), ("author_institution", "Tide College")),
+            (),
+            [],
+            id="names first, and one institution after them",
+        ),
+        pytest.param(
+            tags(("author", MARA), ("author_institution", "Harbor University")),
+            ("Mara Quell is a fellow at Tide College.",),
+            ["Mara Quell is a fellow at Tide College."],
+            id="the page shows another one",
+        ),
+        pytest.param(
+            tags(("author", MARA), ("author_institution", "Harbor University")),
+            ("Mara Quell University of Port Marsh",),
+            ["Mara Quell, University of Port Marsh"],
+            id="the name's own line shows another one",
+        ),
+        pytest.param(
+            tags(("author", MARA), ("author_institution", "Harbor University")),
+            ("Mara Quell teaches hydrology.",),
+            ["Mara Quell: Harbor University", "Mara Quell teaches hydrology."],
+            id="the page shows none",
+        ),
     ],
-)  # fmt: skip
+)
 def test_an_institution_in_the_author_tags_is_used_when_the_page_shows_no_other(
     head: str, lines: tuple[str, ...], expected: list[str]
 ) -> None:
@@ -128,19 +168,36 @@ def test_the_outlets_own_description_is_not_the_authors(description: str) -> Non
 @pytest.mark.parametrize(
     ("lines", "expected"),
     [
-        pytest.param((f"<h1>{MARA}</h1>", "I am a fellow at Tide College. I study silt. Write to the editor."),
-                     ["I am a fellow at Tide College. I study silt."], id="in the first person"),
-        pytest.param((f"<h1>{MARA}</h1>", "is a professor of law at Harbor University."),
-                     ["is a professor of law at Harbor University."], id="with the name only in the heading"),
-        pytest.param((f"<h1>{MARA}</h1>", "<h2>Comments</h2>", "I am a student at Tide College."), [],
-                     id="a reader's words"),
-        pytest.param((f"<h1>{MARA}</h1>", TOBIN, "I am a student at Tide College."), [], id="another's words"),
-        pytest.param(("<h1>Our writers</h1>", MARA, "Silt", "I am a student at Tide College."), [],
-                     id="a page that is not headed by the name"),
-        pytest.param((f"<h1>{MARA}</h1>", "I am a student and work with Dana Pike, dean of Tide College."),
-                     ["I am a student"], id="up to somebody else"),
+        pytest.param(
+            (f"<h1>{MARA}</h1>", "I am a fellow at Tide College. I study silt. Write to the editor."),
+            ["I am a fellow at Tide College. I study silt."],
+            id="in the first person",
+        ),
+        pytest.param(
+            (f"<h1>{MARA}</h1>", "is a professor of law at Harbor University."),
+            ["is a professor of law at Harbor University."],
+            id="with the name only in the heading",
+        ),
+        pytest.param(
+            (f"<h1>{MARA}</h1>", "<h2>Comments</h2>", "I am a student at Tide College."),
+            [],
+            id="a reader's words",
+        ),
+        pytest.param(
+            (f"<h1>{MARA}</h1>", TOBIN, "I am a student at Tide College."), [], id="another's words"
+        ),
+        pytest.param(
+            ("<h1>Our writers</h1>", MARA, "Silt", "I am a student at Tide College."),
+            [],
+            id="a page that is not headed by the name",
+        ),
+        pytest.param(
+            (f"<h1>{MARA}</h1>", "I am a student and work with Dana Pike, dean of Tide College."),
+            ["I am a student"],
+            id="up to somebody else",
+        ),
     ],
-)  # fmt: skip
+)
 def test_an_author_speaks_for_themselves_only_on_their_own_page(
     lines: tuple[str, ...], expected: list[str]
 ) -> None:
@@ -154,23 +211,58 @@ def test_a_readers_first_person_on_the_article_is_nobodys() -> None:
 @pytest.mark.parametrize(
     ("name", "others", "lines", "expected"),
     [
-        pytest.param("M. Quell", [], ("Mara Quell is a fellow at Tide College.",),
-                     ["Mara Quell is a fellow at Tide College."], id="one person fits"),
-        pytest.param("M. Quell", [], ("This website was created by Mara Quell, Professor of Law at Tide College",),
-                     ["Mara Quell, Professor of Law at Tide College"], id="in the page's own credit"),
-        pytest.param("M. T. Quell", [], ("Mara Tess Quell is a fellow at Tide College.",),
-                     ["Mara Tess Quell is a fellow at Tide College."], id="each initial fits"),
-        pytest.param("M. T. Quell", [], ("Mara Quell is a fellow at Tide College.",), [],
-                     id="an initial the page does not give"),
-        pytest.param("M. T. Quell", [], ("Mara Jane Quell is a fellow at Tide College.",), [],
-                     id="an initial that differs"),
-        pytest.param("M. Quell", [], ("Mara Quell is a fellow at Tide College.", "Martin Quell wrote to us."), [],
-                     id="two people on the page fit"),
-        pytest.param("M. Quell", ["Martin Quell"], ("Mara Quell is a fellow at Tide College.",), [],
-                     id="another author fits"),
+        pytest.param(
+            "M. Quell",
+            [],
+            ("Mara Quell is a fellow at Tide College.",),
+            ["Mara Quell is a fellow at Tide College."],
+            id="one person fits",
+        ),
+        pytest.param(
+            "M. Quell",
+            [],
+            ("This website was created by Mara Quell, Professor of Law at Tide College",),
+            ["Mara Quell, Professor of Law at Tide College"],
+            id="in the page's own credit",
+        ),
+        pytest.param(
+            "M. T. Quell",
+            [],
+            ("Mara Tess Quell is a fellow at Tide College.",),
+            ["Mara Tess Quell is a fellow at Tide College."],
+            id="each initial fits",
+        ),
+        pytest.param(
+            "M. T. Quell",
+            [],
+            ("Mara Quell is a fellow at Tide College.",),
+            [],
+            id="an initial the page does not give",
+        ),
+        pytest.param(
+            "M. T. Quell",
+            [],
+            ("Mara Jane Quell is a fellow at Tide College.",),
+            [],
+            id="an initial that differs",
+        ),
+        pytest.param(
+            "M. Quell",
+            [],
+            ("Mara Quell is a fellow at Tide College.", "Martin Quell wrote to us."),
+            [],
+            id="two people on the page fit",
+        ),
+        pytest.param(
+            "M. Quell",
+            ["Martin Quell"],
+            ("Mara Quell is a fellow at Tide College.",),
+            [],
+            id="another author fits",
+        ),
         pytest.param("D. Quell", [], ("Mara Quell is a fellow at Tide College.",), [], id="nobody fits"),
     ],
-)  # fmt: skip
+)
 def test_a_full_first_name_is_the_initials_only_where_one_person_fits(
     name: str, others: list[str], lines: tuple[str, ...], expected: list[str]
 ) -> None:
@@ -186,21 +278,38 @@ def test_hidden_data_about_one_of_two_people_the_initials_fit_is_neithers() -> N
 @pytest.mark.parametrize(
     ("lines", "expected"),
     [
-        pytest.param(("Mara Quell Research Fellow, Harbor Institute",),
-                     ["Mara Quell, Research Fellow, Harbor Institute"], id="a post right after the name"),
+        pytest.param(
+            ("Mara Quell Research Fellow, Harbor Institute",),
+            ["Mara Quell, Research Fellow, Harbor Institute"],
+            id="a post right after the name",
+        ),
         pytest.param(("Mara Quell School of Music",), [], id="a place named after somebody"),
         pytest.param(("Mara Quell Dean",), [], id="one word, which may be a surname"),
         pytest.param(("Mara Quell Fellow Ines Reed wins a prize",), [], id="a prize named after somebody"),
-        pytest.param((f"By {MARA}*", "May 4", f"*{POST}. Thanks to Ines Reed, an editor."),
-                     [f"Mara Quell, {POST}"], id="the note with the byline's star"),
+        pytest.param(
+            (f"By {MARA}*", "May 4", f"*{POST}. Thanks to Ines Reed, an editor."),
+            [f"Mara Quell, {POST}"],
+            id="the note with the byline's star",
+        ),
         pytest.param((f"By {TOBIN} &amp; {MARA}*", f"*{POST}"), [], id="one star after two names, one post"),
-        pytest.param((f"By {TOBIN} &amp; {MARA}*", "*J.D. Candidates, Harbor University (expected 2027). We thank Ines Reed."),
-                     ["Mara Quell, J.D. Candidates, Harbor University"], id="one star, and a post of several"),
-        pytest.param((f"By {MARA}*", f"*{POST}", "*Editor, Tide Institute"), [], id="two notes with the star"),
-        pytest.param(("Mara Quell, Harbor UniversityFollow",), ["Mara Quell, Harbor University"],
-                     id="a button's word run on"),
+        pytest.param(
+            (
+                f"By {TOBIN} &amp; {MARA}*",
+                "*J.D. Candidates, Harbor University (expected 2027). We thank Ines Reed.",
+            ),
+            ["Mara Quell, J.D. Candidates, Harbor University"],
+            id="one star, and a post of several",
+        ),
+        pytest.param(
+            (f"By {MARA}*", f"*{POST}", "*Editor, Tide Institute"), [], id="two notes with the star"
+        ),
+        pytest.param(
+            ("Mara Quell, Harbor UniversityFollow",),
+            ["Mara Quell, Harbor University"],
+            id="a button's word run on",
+        ),
     ],
-)  # fmt: skip
+)
 def test_a_post_on_the_names_own_line_or_at_its_star(lines: tuple[str, ...], expected: list[str]) -> None:
     assert said(page(*lines), MARA, [TOBIN]) == expected
 

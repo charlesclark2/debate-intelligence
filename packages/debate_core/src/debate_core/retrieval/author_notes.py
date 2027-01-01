@@ -13,11 +13,11 @@ a time, and each :class:`AuthorNote` says whom it is about:
 * **a labelled affiliation** beside the name, as papers print it ("Affiliation: Harbor Institute"), up to the
   next author's name;
 * a sole author's own words at the end of the text: "I am a student at ...";
-* on a web page (`v1-e09-t103`), **the lines under the name**, a post right after the name, and the note with the
-  byline's star (:mod:`~debate_core.retrieval.lines_by_a_name`); the institution in the page's **author tags**,
-  when the page shows no other; and on the author's own page, the bio under the heading with their name, in the
-  first person or with the name left out. Where the cite has initials, all of it is read for the one full name
-  that fits them (:mod:`~debate_core.retrieval.full_first_names`).
+* on a web page (`v1-e09-t103`), **the lines under the name**, a post right after the name, and the note
+  with the byline's star (:mod:`~debate_core.retrieval.lines_by_a_name`); the institution in the page's
+  **author tags**, when the page shows no other; and on the author's own page, the bio under the heading
+  with their name, in the first person or with the name left out. Where the cite has initials, all of it is
+  read for the one full name that fits them (:mod:`~debate_core.retrieval.full_first_names`).
 
 A passage ends where it turns to somebody else (:func:`_turns_to_another`): "Mara Quell reports that Dana
 Pike, chief economist at ..." gives her no title, and neither does "She is chief economist ..." after "Mara
@@ -395,7 +395,7 @@ def author_notes(
     others = tuple(others)
     named = (*(person for person, _ in page.people), *others)
     if page.is_web and (fitting := full_names_for(name, page.blocks, named)):
-        if len(fitting) > 1:
+        if len(fitting) != 1:
             return ()
         found = author_notes(page, fitting[0], others, closing=closing, their_own_page=their_own_page)
         return tuple(replace(note, about=name) for note in found)

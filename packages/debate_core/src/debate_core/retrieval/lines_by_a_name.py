@@ -1,14 +1,15 @@
 """What a web page prints on the lines by an author's name (v1-e09-t103).
 
-A PDF's lines are read by where they stand (:mod:`~debate_core.retrieval.printed_credentials`). A web page gives
-only their order, so three places are read here, each only when it can be nobody else's:
+A PDF's lines are read by where they stand (:mod:`~debate_core.retrieval.printed_credentials`). A web page
+gives only their order, so three places are read here, each only when it can be nobody else's:
 
-* **the lines under the name** (:func:`lines_under`): "Mara Quell / Department of Hydrology / Harbor University".
-  They end at the next name and at the first line that is no credential; an e-mail line is passed over;
+* **the lines under the name** (:func:`lines_under`): "Mara Quell / Department of Hydrology / Harbor
+  University". They end at the next name and at the first line that is no credential; an e-mail line is
+  passed over;
 * **the name's own line**, with nothing between the name and the post (:func:`after_the_name`): "Mara Quell
   Research Fellow, Harbor Institute";
-* **the note with the byline's star** (:func:`starred`): "By Mara Quell*", and below it "*Professor of Law, Harbor
-  University".
+* **the note with the byline's star** (:func:`starred`): "By Mara Quell*", and below it "*Professor of Law,
+  Harbor University".
 
 Where a list of people prints the post **above** each name, the line under a name is the next person's
 (:func:`posts_stand_above`).
@@ -42,7 +43,8 @@ __all__ = [
 
 _BY: Final = re.compile(r"^(?:[\W\d_]*(?:written\s+)?by\b)?[\W\d_]*", re.IGNORECASE)
 _AFTER_A_NAME: Final = re.compile(
-    r"(?:\s*\[opens in a new window\]|,?\s+(?:Ph\.?\s?D|M\.?D|J\.?D|M\.?A|M\.?Sc|Esq)\.?|[\s*†‡§,]+|\s*\d{1,2}(?:,\d{1,2})*)+$",
+    r"(?:\s*\[opens in a new window\]|,?\s+(?:Ph\.?\s?D|M\.?D|J\.?D|M\.?A|M\.?Sc|Esq)\.?|[\s*†‡§,]+"
+    r"|\s*\d{1,2}(?:,\d{1,2})*)+$",
     re.IGNORECASE,
 )
 _A_NUMBER: Final = re.compile(r"^\d{1,2}\s*(?=[A-Z])")
@@ -109,7 +111,8 @@ def posts_stand_above(
     blocks: Sequence[str], index: int, names: Collection[str], *, surely: bool = False
 ) -> bool:
     """Whether the name at `index` may stand in a list that prints each person's post over the name, so that
-    the line under it is the next person's: the list opens with a post, or ends with a name. `surely`: both."""
+    the line under it is the next person's: the list opens with a post, or ends with a name.
+    `surely`: both."""
 
     def kind(line: str) -> str:
         if is_a_name_line(line, names) or len(people_in_one_string(line, at_commas=True)) > 1:

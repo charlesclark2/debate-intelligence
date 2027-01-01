@@ -98,3 +98,7 @@ def tag_opens_with_impact(tag: str | None) -> bool:
 def is_impact_card(headings: Iterable[str], tag: str | None) -> bool:
     """A heading over the card labels an impact, or its tag opens with an impact word."""
     return any(is_impact_heading(heading) for heading in headings) or tag_opens_with_impact(tag)
+
+
+def is_framework_tag(tag: str | None) -> bool:
+    return False

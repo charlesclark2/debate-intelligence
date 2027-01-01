@@ -424,23 +424,22 @@ def test_a_credential_printed_in_a_pdf_is_shown_checked_and_dated_as_any_other(t
 
 
 @pytest.mark.parametrize(
-    ("quals", "written"),
+    ("region", "written"),
     [
-        pytest.param("Tide Institute", "Tide Institute", id="the line under the name"),
-        pytest.param("Marsh Institute", None, id="a line under nobody"),
+        pytest.param("Mara Quell Tide Institute", "Tide Institute", id="in the region it cites"),
+        pytest.param("Mara Quell", None, id="in no region"),
     ],
 )
-def test_a_line_under_a_name_that_only_the_model_found_is_that_authors(
-    tmp_path: Path, quals: str, written: str | None
+def test_a_line_under_a_name_that_only_the_model_found_is_that_authors_where_the_region_shows_it(
+    tmp_path: Path, region: str, written: str | None
 ) -> None:
     answer = {
         "author_names": [{"region": 2, "name": "Mara Quell"}],
-        "quals": [{"author": 1, "quals": quals, "regions": [2, 3]}],
+        "quals": [{"author": 1, "quals": "Tide Institute", "regions": [2]}],
     }
-    lines = ("Counting the Silt", "Mara Quell", "Tide Institute", "", "", "", "", "Marsh Institute")
-    text = "Counting the Silt\n\nMara Quell Tide Institute\n\nMarsh Institute"
+    raw = pdf("Counting the Silt", "Mara Quell", "Tide Institute")
 
-    resolution, _ = cite(tmp_path, None, pdf(*lines), answer, pdf_text=text)
+    resolution, _ = cite(tmp_path, None, raw, answer, pdf_text=f"Counting the Silt\n\n{region}")
 
     assert resolution.citation.author_credentials.value == written
 

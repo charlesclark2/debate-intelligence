@@ -171,6 +171,9 @@ def test_what_a_pdf_prints_about_its_author_is_read(
             id="the next author's lines",
         ),
         pytest.param(
+            ["Mara Quell", "Tobin Asher Professor of Law, Tide College"], [], {}, id="the next author's line"
+        ),
+        pytest.param(
             ["Mara Quell, Tobin Asher,", "and Ines Reed", "Harbor Institute"],
             [],
             dict.fromkeys(PEOPLE, "Harbor Institute"),

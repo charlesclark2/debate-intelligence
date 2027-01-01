@@ -39,7 +39,7 @@ from dataclasses import dataclass
 from itertools import pairwise
 from typing import Final
 
-from debate_core.retrieval.bio_sentences import sentences, without_thanks
+from debate_core.retrieval.bio_sentences import sentences
 from debate_core.retrieval.page_title import folded
 from debate_core.retrieval.pdf_layout import PdfPageText, PositionedLine
 from debate_core.retrieval.person_names import (
@@ -73,15 +73,22 @@ class PrintedNames:
     """Lines that may open with a name and go on with a post, with nothing between them."""
 
     def about(self, name: str, others: Sequence[str] = ()) -> tuple[str, ...]:
-        """The texts that are `name`'s, in the order they stand, and none that may be one of `others`'."""
+        """The texts that are `name`'s, in the order they stand, and none that may be one of `others`'. A
+        line that names one of them is theirs: "Tobin Asher Professor of Law", under "Mara Quell"."""
+        rest = [other for other in others if not same_person(other, name)]
         found = [
             one.text
             for one in self.credentials
             if same_person(one.name, name)
-            and not any(same_person(one.name, other) for other in others if not same_person(other, name))
+            and not any(same_person(one.name, other) or _is_named_in(one.text, other) for other in rest)
         ]
         found += filter(None, (_after_the_name(line, name) for line in self.unmarked))
         return tuple(dict.fromkeys(found))
+
+
+def _is_named_in(text: str, name: str) -> bool:
+    words, named = {folded(word).strip(".,;") for word in text.split()}, name_words(name)
+    return len(named) > 1 and folded(named[0]) in words and folded(named[-1]) in words
 
 
 def only_their_own(note: str) -> str:
@@ -135,8 +142,10 @@ _NOT_IN_A_PLACES_NAME: Final = frozenset(("to", "by", "with", "from", "into", "u
 _A_VERB: Final = re.compile(
     r"\b(?:is|was|are|were|has|have|had|be|been|will|would|may|can|should|serves|served|works|worked|writes|"
     r"wrote|says|said|told|argues|argued|finds|found|shows|showed|holds|held|resigned|joined|received|earned|"
-    r"reports|reported|provides|provided|supported|funded|presented|prepared|published|thanks?|acknowledges?)\b"
+    r"reports|reported|provides|provided|supported|funded|presented|prepared|published|thanks?|acknowledges?|grateful|"
+    r"indebted)\b"
 )
+"""What makes a text a sentence, or somebody's thanks."""
 _ITS_OPENING: Final = re.compile(
     r"^(?:(?:the\s+|this\s+)?authors?|he|she|they)\s+(?:is|are)\s+(?:currently\s+|now\s+)?(?:an?\s+|the\s+)?"
     r"|^(?:is|are)\s+(?:currently\s+|now\s+)?(?:an?\s+|the\s+)?",
@@ -211,7 +220,7 @@ def _in_a_note(text: str, name: str, *, of_one: bool) -> str:
     """The credential a note opens with, for the person `name` beside its mark; "" when the note opens with
     somebody else, or with anything that is none."""
     kept: list[str] = []
-    for sentence in sentences(without_thanks(" ".join(text.split()))):
+    for sentence in sentences(" ".join(text.split())):
         own, comma, rest = sentence.partition(",")
         if comma and _is_a_person(own):
             if not same_person(own, name):
@@ -510,7 +519,7 @@ def _under(rows: Sequence[_Row]) -> Iterator[tuple[_Person, str]]:
         kept: list[str] = []
         above = row
         for under in rows[at + 1 : at + 1 + 2 * _LINES_UNDER_A_NAME]:
-            if not under.is_right_under(above, _WIDEST_GAP) or under.opens or under.people:
+            if not under.is_right_under(above, _WIDEST_GAP) or under.opens:
                 break
             above = under
             if not _ADDRESS.sub("", under.text).strip() or _LABEL_OF_AN_ADDRESS.match(under.text):

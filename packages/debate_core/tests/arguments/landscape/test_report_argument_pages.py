@@ -245,14 +245,13 @@ def test_every_block_of_the_old_part_pages_is_on_a_list_or_an_arguments_page(sha
 
     assert arguments, "the report is cut into arguments"
     assert [block for block in old if block not in kept] == []
-    # An argument's name is said once however often the old page said it, and so is a split table's header.
-    names = {page[0] for page in arguments.values()}
-    short = {
+    # A section's heading is on each page it has blocks on, and a table's header on each page with its rows.
+    miscounted = {
         block: (count, kept[block])
         for block, count in Counter(old).items()
-        if kept[block] < count and block not in names and block[0] != "header"
+        if kept[block] != count and block[0] in ("text", "row")
     }
-    assert short == {}, "a block the old pages held twice is held once"
+    assert miscounted == {}, "a block is shown as often as it was: never dropped once, never in two places"
 
 
 @pytest.mark.parametrize("shape", list(STORED_SHAPES))
@@ -339,15 +338,14 @@ def test_an_argument_with_quotes_and_no_row_of_its_own_is_listed_under_the_headi
 # A report that cannot be cut safely is shown as it was
 # --------------------------------------------------------------------------------------------
 
-_POSITIONS: Final = (
-    "| Position | Rounds | Teams | Aff rounds | Neg rounds | Share of teams | First seen | New |"
-)
+_NO_TEAMS: Final = "### Theory\n\n| Position | Rounds |\n|---|---|\n| Condo bad (`condo-bad`) | 1 |\n\n"
+"""A second kind, whose table does not say how many teams read its one argument."""
 
 
 @pytest.mark.parametrize(
     ("words", "instead"),
     [
-        (_POSITIONS, "| Position | Rounds | Squads | Aff rounds | Neg rounds | Share | First seen | New |"),
+        ("### Advantages\n", _NO_TEAMS + "### Advantages\n"),
         ("(`tunnels-advantage`)", "(`ferries-advantage`)"),
         ("Tunnels advantage (`tunnels-advantage`)", "Tunnels advantage"),
         ("| 3 | 3 | 2 | 0 |", "| 3 | many | 2 | 0 |"),

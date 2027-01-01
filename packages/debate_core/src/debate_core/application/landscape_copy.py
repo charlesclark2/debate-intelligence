@@ -270,7 +270,7 @@ class LandscapeCopySave:
         parsed_store: The parsed store over a directory, for the parts of it fetched from the bucket.
         copies_dir: The directory holding the data directory. The copy is saved beside it.
         clock: Now, in UTC.
-        page_budget: The bytes a school-view page is named at.
+        page_budget: The bytes a landscape page is named at.
     """
 
     bucket: EvidenceObjectStore
@@ -479,7 +479,7 @@ class LandscapeCopyUpload:
         removals: Prod's removal log, with the scopes beside it.
         copies_dir: The directory holding the data directory, where the first step saved the copy.
         clock: Now, in UTC.
-        page_budget: The bytes a school-view page is named at.
+        page_budget: The bytes a landscape page is named at.
     """
 
     bucket: EvidenceObjectStore

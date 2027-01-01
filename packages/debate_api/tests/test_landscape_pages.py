@@ -12,7 +12,7 @@ inline, offers no search, download or share link in its body (the header is the 
 and cart included), and weighs under ADR-0019's 150 KB with a bundle as large as hspolicy26's, part
 by part, its largest part leaving at least a quarter of the line free. Since `v1-e32-t57`, the largest
 school page and team page stay under it at today's size and at the size projected for the season's last
-snapshot, and every school-view page's frame is within the report check's allowance.
+snapshot, and every measured page's frame is within the report check's allowance.
 """
 
 from __future__ import annotations

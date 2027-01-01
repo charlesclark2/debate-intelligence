@@ -14,7 +14,9 @@ id; cards by rank). Nothing here computes a count; the service did.
   not be counted. `v1-e34-t03`'s stale-data banner goes above it when the data is stale; the service
   puts it there. Of the cards, it lists only each advantage's and DA's impact cards, under its kind's
   table (`v1-e32-t10`): the coach's review of 2026-10-24 found the most-read cards of every position
-  no help in a prep meeting, so they are in top_cards.csv only, and asked for the impacts instead.
+  no help in a prep meeting, so they are in top_cards.csv only, and asked for the impacts instead. A
+  position's most-read framework card, which says how to compare impacts, is the last row there, with no
+  rank, and the chain roles with no card are one line under the chain (`v1-e32-t75`).
   When the run read the caselist's analytic texts (`v1-e32-t11`), it shows each CP's and K's top texts
   word for word, the teams reading each and what could not be shown, then each position's overview
   count, with no overview text. The texts are in report.md only, never beside a school or team code.
@@ -90,11 +92,11 @@ from __future__ import annotations
 import csv
 import io
 import re
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 from fractions import Fraction
-from itertools import groupby
+from itertools import combinations, groupby
 from types import MappingProxyType
 from typing import Final
 
@@ -372,26 +374,26 @@ class _ReportLines:
         "affirmative file is the 2AC answering it."
     )
     RUNS_THROUGH_BULLET: Final = (
-        "* **What each impact runs through**, under its impact cards, names each rank by the first of these "
+        "* **What each impact runs through**, under its impact cards, names a rank by the first of these "
         "it has, marked with where the name came from: its **scenario**, heading words two or more teams "
         "use under the position (a `Scenario 1` heading's name, a named heading, or the words beside an "
         "impact or internal-link label, such as `Dome impact`), and where the coach has listed a position's "
         "scenarios only the coach's names, each with the teams of every heading listed under it; its "
         "**internal link**, the nearest card above it under the same position heading that a heading or its "
         "tag labels an internal link; its **link**, the nearest such card that a heading or its tag labels a "
-        "link, never an answer such as `no link`, `link turn` or `non-unique`; the impact card's own "
-        "**tag**; and the **card above** it, the card "
-        "directly above it in its block when that is not an impact card itself: where it sits, not what it "
-        "does. None is guessed. A rank with none of these is left out, and the position says how many "
-        "were. A scenario name or a tag holding a word of a caselist school or team code is withheld, and "
-        "the next one names the rank."
+        "link, never an answer such as `no link`, `link turn` or `non-unique`; and the **card above**: only "
+        "the card that stands just before the impact in its block, which may not be its link. An impact or "
+        "a framework card just before it names nothing. None is guessed. A rank with none of these is left "
+        "out, since the table above already shows its tag, and each kind says how many were. A scenario "
+        "name or a tag holding a word of a caselist school or team code is withheld, and the next one names "
+        "the rank."
     )
     LINK_CHAIN_BULLET: Final = (
         "* **The link chain** of each advantage and DA is its most-read card for each role a team labelled, "
         "by a heading under the position or the tag's first words: uniqueness (`U`, `UQ`), link, internal "
         "link (`IL`) and impact, and for an advantage inherency and solvency. An `AT:` heading, a "
-        "heading naming two roles, and a card that answers the position or is read on the other side fill "
-        "no role. A role no team labelled says so."
+        "heading naming two roles, a framework card, and a card that answers the position or is read on the "
+        "other side fill no role. The roles no team labelled are on one line under the table."
     )
     CONTENTS_HEADING: Final = "## Contents"
     POSITIONS_HEADING: Final = "## Positions"
@@ -466,8 +468,16 @@ def _impact_heading(kind: PositionKind) -> str:
     return f"#### {_KIND_HEADINGS[kind]}: impact cards"
 
 
-def _no_labelled_card_row(role: ChainRole) -> str:
-    return f"| {_ROLE_LABELS[role]} |  | no labelled card |  |"
+def _no_labelled_card_line(roles: Sequence[ChainRole]) -> str:
+    """The roles of a link chain with no card, in role order (`v1-e32-t75`)."""
+    return f"No labelled card: {', '.join(_ROLE_LABELS[role].lower() for role in roles)}."
+
+
+def _no_labelled_card_lines() -> Iterator[str]:
+    """Every such line a kind's roles can make."""
+    for roles in CHAIN_ROLES.values():
+        for count in range(1, len(roles) + 1):
+            yield from map(_no_labelled_card_line, combinations(roles, count))
 
 
 def _text_heading(kind: AnalyticTextKind) -> str:
@@ -502,7 +512,7 @@ FIXED_LINES: Final[Mapping[str, frozenset[str]]] = MappingProxyType(
                 *map(_side_heading, _SIDE_HEADINGS),
                 *map(_kind_heading, _KIND_HEADINGS),
                 *map(_impact_heading, IMPACT_KINDS),
-                *(_no_labelled_card_row(role) for roles in CHAIN_ROLES.values() for role in roles),
+                *_no_labelled_card_lines(),
                 *map(_text_heading, QUOTED_KINDS),
                 *map(_no_text_placed, QUOTED_KINDS),
                 *map(_trend_heading, _TREND_HEADINGS),
@@ -519,7 +529,7 @@ FIXED_LINES: Final[Mapping[str, frozenset[str]]] = MappingProxyType(
 The bundle scan passes over a tournament found in one of them, whole, in its own file
 (`v1-e32-t60`, :mod:`debate_core.application.landscape_scan`). In report.md they are
 :class:`_ReportLines` and the lines built from the renderer's own tables alone (a part's, side's or
-kind's heading, a chain role with no labelled card); in a CSV, its first line and its header row."""
+kind's heading, the chain roles with no labelled card); in a CSV, its first line and its header row."""
 
 
 def header_metadata(report: LandscapeReport) -> dict[str, str]:
@@ -753,7 +763,9 @@ def _header_section(report: LandscapeReport, trends: LandscapeTrends | None = No
         "advantage, a heading saying `harms` or `harm` labels its impact too: debaters call that part of an "
         "advantage its impact. Only the labelled copies of a card count. An impact nobody labelled is not "
         "found, so each kind says how many of its documents carry no labelled impact. They are also in "
-        "`impact_cards.csv`.",
+        "`impact_cards.csv`. The **Framework** row, last in the table, is the most-read card under the "
+        "position that says how to compare impacts or which ethics to judge by: it is not an impact, so it "
+        "has no rank.",
         _ReportLines.RUNS_THROUGH_BULLET,
         _ReportLines.LINK_CHAIN_BULLET,
         _tags_left_empty(report.table_tags_withheld),
@@ -824,20 +836,24 @@ def _impact_block(
         lines += _chain_coverage_lines(kind, chains)
     for stats in positions:
         cards = [card for card in report.impact_cards if card.position_id == stats.position_id]
+        framework = [card for card in report.framework_cards if card.position_id == stats.position_id]
         named = f"**{_cell(stats.label)}** (`{stats.position_id}`)"
-        if not cards:
-            lines += [f"{named}: no labelled impact card.", "", *argues.under(stats.position_id)]
-        else:
-            lines += [named, "", *argues.under(stats.position_id)]
+        lines += [named if cards else f"{named}: no labelled impact card.", ""]
+        lines += argues.under(stats.position_id)
+        if cards or framework:
             lines += [_ReportLines.IMPACT_TABLE_HEADER, "|---|---|---|---|---|"]
             lines += [
                 f"| {card.rank} | {card.teams_reading:,} | {_cell(card.tag or '')} | "
                 f"{_cell(card.short_cite or '')} | {_cell(card.scenario or '')} |"
                 for card in cards
             ]
-            lines += ["", _ReportLines.RUNS_THROUGH_LEAD, ""]
-            lines += _lead_ins(cards)
+            lines += [
+                f"| Framework | {card.teams_reading:,} | {_cell(card.tag or '')} | "
+                f"{_cell(card.short_cite or '')} |  |"
+                for card in framework
+            ]
             lines.append("")
+        lines += _lead_ins(cards)
         if chains is not None:
             lines += _chain_table(report, kind, stats.position_id)
     return lines
@@ -987,42 +1003,39 @@ _NAMED_BY: Final = {
     LeadInSource.SCENARIO: "a scenario",
     LeadInSource.INTERNAL_LINK: "an internal link",
     LeadInSource.LINK: "a link",
-    LeadInSource.TAG: "the impact card's tag",
     LeadInSource.CARD_ABOVE: "the card above it",
 }
 """How a kind's count of the rows each source names reads (`v1-e32-t25`)."""
 
 
 def _lead_ins(cards: Sequence[ImpactCard]) -> list[str]:
-    """Each impact row's name, marked with its source, then how many nothing names (`v1-e32-t25`)."""
-    lines = [
+    """The impact rows something names, each marked with its source (`v1-e32-t25`); nothing when none is."""
+    named = [
         f"* Rank {card.rank}: {_cell(card.runs_through)} ({card.named_by.value})"
         for card in cards
         if card.named_by is not None and card.runs_through is not None
     ]
-    left_out = sum(card.named_by is None for card in cards)
-    if left_out:
-        lines.append(
-            "* Ranks left out, with no scenario, internal link, link, tag or card above to name them: "
-            f"{left_out:,}."
-        )
-    return lines
+    return [_ReportLines.RUNS_THROUGH_LEAD, "", *named, ""] if named else []
 
 
 def _chain_table(report: LandscapeReport, kind: PositionKind, position_id: str) -> list[str]:
-    """A position's most-read card per chain role, or `no labelled card`, in role order."""
+    """A position's most-read card per chain role, in role order, then the roles with none on one line; the
+    line alone when no role has a card (`v1-e32-t75`)."""
     found = {card.role: card for card in report.chain_cards if card.position_id == position_id}
-    lines = [_ReportLines.LINK_CHAIN_LEAD, "", _ReportLines.CHAIN_TABLE_HEADER, "|---|---|---|---|"]
-    for role in CHAIN_ROLES[kind]:
-        card = found.get(role)
-        if card is None:
-            lines.append(_no_labelled_card_row(role))
-        else:
-            lines.append(
-                f"| {_ROLE_LABELS[role]} | {card.teams_reading:,} | {_cell(card.tag or '')} | "
-                f"{_cell(card.short_cite or '')} |"
-            )
-    return [*lines, ""]
+    lines: list[str] = []
+    if found:
+        lines += [_ReportLines.LINK_CHAIN_LEAD, "", _ReportLines.CHAIN_TABLE_HEADER, "|---|---|---|---|"]
+        lines += [
+            f"| {_ROLE_LABELS[role]} | {found[role].teams_reading:,} | {_cell(found[role].tag or '')} | "
+            f"{_cell(found[role].short_cite or '')} |"
+            for role in CHAIN_ROLES[kind]
+            if role in found
+        ]
+        lines.append("")
+    empty = [role for role in CHAIN_ROLES[kind] if role not in found]
+    if empty:
+        lines += [_no_labelled_card_line(empty), ""]
+    return lines
 
 
 def _texts_sections(report: LandscapeReport, argues: _Argues) -> list[str]:

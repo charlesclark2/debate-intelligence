@@ -13,6 +13,12 @@ no model, and only what a team wrote down. A card is an impact card when either 
   :data:`IMPACT_TAG_OPENINGS`. A 1AC rarely heads its impact; it opens the tag with the impact itself
   ("Extinction from ...").
 
+**A framework card is no impact card** (`v1-e32-t75`, the PM's rulings of 2027-01-01). A tag that says how
+to compare impacts, or which ethics to judge by, labels no impact though it opens with an impact word:
+"Extinction outweighs: future people count too" (:func:`is_framework_tag`). A team's own impact heading
+over the card still wins. A tag weighing the position's own impact ("Warming outweighs", "Outweighs on
+timeframe") is not a framework tag.
+
 An impact nobody labelled is not found. The report says, per kind, how many documents carry none,
 and the model stage that would find them is `v1-e32-t07`'s.
 """
@@ -26,10 +32,12 @@ from typing import Final
 from debate_core.arguments.landscape.matcher import tag_words
 
 __all__ = [
+    "FRAMEWORK_TAG",
     "IMPACT_HEADING_PHRASES",
     "IMPACT_HEADING_WORDS",
     "IMPACT_TAG_OPENINGS",
     "NOT_IMPACT_HEADING_PHRASES",
+    "is_framework_tag",
     "is_impact_card",
     "is_impact_heading",
     "tag_opening",
@@ -64,6 +72,18 @@ IMPACT_TAG_OPENINGS: Final = (
 )
 """A tag opening with one of these, as whole words, labels an impact."""
 
+FRAMEWORK_TAG: Final = re.compile(
+    r"\b(?:util|utilitarian|utilitarianism|consequentialism|consequentialist|deontology|deontological"
+    r"|moral uncertainty|longtermist)\b"
+    r"|\b(?:extinction|existential (?:risks?|threats?)|x risks?|future generations)"
+    r" (?:outweighs?|(?:comes? |goes? )?first)\b"
+    r"|\b(?:magnitude|probability) first\b"
+    r"|\b(?:every|any) framework\b"
+)
+"""What makes a tag a framework card's, anywhere in its words past one enumerator (`v1-e32-t75`): an ethics
+word, or a comparing phrase whose words stand side by side. Plain `outweighs`, `comes first` and `future
+generations` are not here: on hspolicy26, 60 tags use them for a link, a turn or solvency."""
+
 _ENUMERATOR: Final = re.compile(r"^(?:\d{1,2}|[a-h]|first|second|third|fourth|fifth) ")
 """One leading enumerator of a tag's words: `2`, `b`, `third`. A tag's punctuation is already gone."""
 
@@ -95,10 +115,14 @@ def tag_opens_with_impact(tag: str | None) -> bool:
     return any(words == opening or words.startswith(f"{opening} ") for opening in IMPACT_TAG_OPENINGS)
 
 
-def is_impact_card(headings: Iterable[str], tag: str | None) -> bool:
-    """A heading over the card labels an impact, or its tag opens with an impact word."""
-    return any(is_impact_heading(heading) for heading in headings) or tag_opens_with_impact(tag)
-
-
 def is_framework_tag(tag: str | None) -> bool:
-    return False
+    """The tag says how to compare impacts or which ethics to judge by: :data:`FRAMEWORK_TAG`."""
+    return bool(tag) and FRAMEWORK_TAG.search(tag_opening(tag)) is not None
+
+
+def is_impact_card(headings: Iterable[str], tag: str | None) -> bool:
+    """A heading over the card labels an impact, or its tag opens with an impact word and is no framework
+    tag."""
+    return any(is_impact_heading(heading) for heading in headings) or (
+        tag_opens_with_impact(tag) and not is_framework_tag(tag)
+    )

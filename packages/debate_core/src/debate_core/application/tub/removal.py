@@ -1,11 +1,12 @@
-"""`tub users remove`: an account, its cuts, the counts of its use and its feature requests, for good
-(`v1-e42-t09`, ADR-0021 (1)).
+"""`tub users remove`: an account, its cuts, the counts of its use, its feature requests and its reviews of the
+site, for good (`v1-e42-t09`, ADR-0021 (1)).
 
 In this order, and each step waits for the one before:
 
 1. Read the account, ask the job table for its jobs, delete its day of use from 100 days ago, which is past
-   its end already, and ask which feature requests it sent. Nothing is changed yet, so an environment whose
-   apply has not given `TubAccounts` all of that refuses here and leaves the account as it was.
+   its end already, and ask which feature requests and which reviews it sent. Nothing is changed yet, so an
+   environment whose applies have not given `TubAccounts` all of that refuses here and leaves the account as it
+   was.
 2. Sign it out everywhere and disable it, so that it cannot sign in again. Recorded as `account-disabled`.
 3. Keep it from cutting, in one step on the table. A session that is still open for its last five minutes
    can then ask for nothing.
@@ -18,13 +19,15 @@ In this order, and each step waits for the one before:
    The team's months name nobody, and stay.
 7. Erase its feature requests (`v1-e42-t31`): today and tomorrow are marked first, so that a session still
    open sends no more, and then every request goes, each before what finds it.
-8. Delete the account. It goes after those, because without it nobody can say whose jobs are whose.
-9. Have the job table erase a coach's stop of the account's cutting (`v1-e42-t24`), a day on. It waits for the
+8. Erase its reviews of the site (`v1-e42-t32`) in the same way. The mark replaces the record of when it was
+   asked for one.
+9. Delete the account. It goes after those, because without it nobody can say whose jobs are whose.
+10. Have the job table erase a coach's stop of the account's cutting (`v1-e42-t24`), a day on. It waits for the
    account to be gone, so that a removal that is given up never leaves a stop that ends by itself.
-10. Record `account-removed`.
+11. Record `account-removed`.
 
-**A failure up to step 8 is answered by running the command again.** Each step does nothing when it was
-already done, and what is left is found afresh. Steps 9 and 10 cannot be repeated, because by then there is no
+**A failure up to step 9 is answered by running the command again.** Each step does nothing when it was
+already done, and what is left is found afresh. Steps 10 and 11 cannot be repeated, because by then there is no
 account to name. :class:`AccountRemovedUnrecorded` says that the removal itself is complete, and
 :class:`AccountRemovedStopLeft` that only the stop may stay: an opaque id, a yes and a date.
 
@@ -44,6 +47,7 @@ from debate_core.application.budget import BUDGET_MONTH_ZONE, budget_day
 from debate_core.application.errors import DomainError, NotFound, StoreAccessDenied, StoreError
 from debate_core.application.ports.cut_jobs import AccountCutRemover, CutResultRemover
 from debate_core.application.ports.feature_requests import RequestEraser
+from debate_core.application.ports.reviews import ReviewEraser
 from debate_core.application.ports.tub import AccountDirectory, AuditSink, DirectoryAccount
 from debate_core.application.ports.tub_usage import UsageEraser
 from debate_core.application.tub.accounts import AccountSummary, account_change, summary_of
@@ -71,6 +75,9 @@ account whose removal was given up and that was enabled again is counted once th
 REQUESTS_MARKED_FOR: Final = COUNTS_MARKED_FOR
 """How long an account's feature requests stay refused after a removal, for the same reason."""
 
+REVIEWS_MARKED_FOR: Final = COUNTS_MARKED_FOR
+"""How long an account is neither asked for a review nor can send one after a removal, for the same reason."""
+
 _OLDEST_COUNTS: Final = 100
 """Days back to where no count can be left: it is kept for 90, and the table deletes it within a few more."""
 
@@ -86,11 +93,17 @@ REQUESTS_NEED_THEIR_APPLY: Final = (
     "docs/runbooks/cut-worker.md. tub users disable works without it"
 )
 
+REVIEWS_NEED_THEIR_APPLY: Final = (
+    "tub users remove also erases the reviews the account sent and when it was asked for them, and may not "
+    "reach them here yet. Their permission comes with v1-e42-t32's apply in this environment: \"Reviews of the "
+    'site" in docs/runbooks/cut-worker.md. tub users disable works without it'
+)
+
 _NOTHING_CHANGED: Final = "the account was not removed, and nothing was changed"
 _NOTHING_DELETED: Final = "the removal is not finished, and nothing is deleted yet"
 _PARTLY_DELETED: Final = (
     "the removal is not finished: the account can neither sign in nor cut, but it and some of its cuts, "
-    "counts or requests are still there"
+    "counts, requests or reviews are still there"
 )
 
 
@@ -115,9 +128,9 @@ class AccountRemovedUnrecorded(DomainError):
     def __init__(self, account_subject: str) -> None:
         self.account_subject = account_subject
         super().__init__(
-            "the account, its cuts, its counts and its requests are deleted, but the audit log could not "
-            "record it. Do not run the command again: there is no account left to remove. Note the account "
-            "id and the time by hand"
+            "the account, its cuts, its counts, its requests and its reviews are deleted, but the audit log "
+            "could not record it. Do not run the command again: there is no account left to remove. Note the "
+            "account id and the time by hand"
         )
 
 
@@ -126,10 +139,10 @@ class AccountRemovedStopLeft(DomainError):
 
     def __init__(self) -> None:
         super().__init__(
-            "the account, its cuts, its counts and its requests are deleted, but the mark that a coach had "
-            "stopped its cutting may still be in the job table. It holds an account id that names nobody any "
-            "more, that it was stopped and when. Do not run the command again: there is no account left to "
-            "remove"
+            "the account, its cuts, its counts, its requests and its reviews are deleted, but the mark that a "
+            "coach had stopped its cutting may still be in the job table. It holds an account id that names "
+            "nobody any more, that it was stopped and when. Do not run the command again: there is no account "
+            "left to remove"
         )
 
 
@@ -144,6 +157,7 @@ class AccountRemoval:
         results: CutResultRemover,
         counts: UsageEraser,
         requests: RequestEraser,
+        reviews: ReviewEraser,
         audit: AuditSink,
         clock: Callable[[], datetime],
     ) -> None:
@@ -152,6 +166,7 @@ class AccountRemoval:
         self._results = results
         self._counts = counts
         self._requests = requests
+        self._reviews = reviews
         self._audit = audit
         self._clock = clock
 
@@ -164,6 +179,8 @@ class AccountRemoval:
             self._counts.delete_day(account.subject, self._days_ago(_OLDEST_COUNTS))
         with _stopping(_NOTHING_CHANGED, without_its_apply=REQUESTS_NEED_THEIR_APPLY):
             self._requests.requests_of(account.subject)
+        with _stopping(_NOTHING_CHANGED, without_its_apply=REVIEWS_NEED_THEIR_APPLY):
+            self._reviews.reviews_of(account.subject)
         with _stopping(_NOTHING_DELETED):
             self._shut_out(account)
             now = self._clock()
@@ -184,6 +201,7 @@ class AccountRemoval:
                 self._jobs.delete_job(job_id)
             self._erase_counts(account.subject)
             self._erase_requests(account.subject)
+            self._erase_reviews(account.subject)
             self._delete(account)
         stop_left = self._stop_left(account.subject)
         try:
@@ -226,6 +244,12 @@ class AccountRemoval:
         )
         for key in self._requests.requests_of(account):
             self._requests.erase(account, key)
+
+    def _erase_reviews(self, account: str) -> None:
+        """One mark, which no day limits: after it the account is not asked and sends nothing."""
+        self._reviews.mark_removed(account, until=self._clock() + REVIEWS_MARKED_FOR)
+        for key in self._reviews.reviews_of(account):
+            self._reviews.erase(account, key)
 
     def _days_ago(self, number: int) -> date:
         return budget_day(self._clock()) - timedelta(days=number)

@@ -419,9 +419,19 @@ None.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2027-01-01
 
-**Notes:**
+**Notes:** Accepted, complete. It changes how the next landscape reports are written. Reports already published stay as they are.
+
+- **Read:** the code at 98cbc24, the guide and the new golden, against the rulings of 2027-01-01. Framework cards leave the impact rows, the chain and `impact_cards.csv`, and stay in the position's counts. No fault found.
+- **Tests:** joined with dev at ecd3deea, 3,910 passed: every landscape test outside `tests/smoke` and `bucket_mode`, `tests/docs` and `tests/specs`.
+- **Planted faults:** 8. Seven were caught. One was not: no test fails if a card with framework words under a team's own Impact heading gets a Framework row as well as its impact row. The code is right today. A later change to these rows adds the test.
+- **Not repeated:** the Policy counts of ac4, whose data is on the coach's Mac. The LD sizes stay marked as estimates.
+- **Left to CI, which must be green before the merge:** `tests/smoke` and the `bucket_mode` tests.
+- **Choice 1, "come first" and "go first" count too: yes.** Both counts were made that way.
+- **Choice 2, a Harms heading wins as an Impact heading does: yes.** It already labels an advantage's impact.
+- **Choice 3, no "Link chain:" heading over the one line: yes.**
+- **When the coach sees it:** in reports written by a tool that holds this task. The weekly cloud run needs a new image for that.

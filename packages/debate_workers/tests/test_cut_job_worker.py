@@ -74,6 +74,7 @@ import add_up_finds  # noqa: E402
 
 DOCUMENT, MANIFEST = f"jobs/{JOB_ID}/card.docx", f"jobs/{JOB_ID}/card.json"
 CARD_CALLS = ["card.select", "card.markup"]
+CITE_CALL = "cite.choose"
 
 
 def prompts(world: CutWorkerWorld) -> list[str]:
@@ -110,7 +111,7 @@ def test_a_cut_job_from_a_sentence_keeps_a_verified_card(cut_world: CutWorkerWor
     assert card.verification_status is VerificationStatus.VERIFIED
     assert card.owner_id == WEB_CUT_OWNER_ID
     assert cut_world.stored_files() == [DOCUMENT, MANIFEST]
-    assert prompts(cut_world) == ["search.claim", *CARD_CALLS]
+    assert prompts(cut_world) == ["search.claim", *CARD_CALLS, CITE_CALL]
     assert cut_world.pages.unrecorded == []
 
 
@@ -121,7 +122,7 @@ def test_a_cut_job_from_a_link_cuts_that_page_and_searches_nothing(cut_world: Cu
 
     assert job.state is CutState.DONE
     assert the_card(cut_world).verification_status is VerificationStatus.VERIFIED
-    assert prompts(cut_world) == CARD_CALLS
+    assert prompts(cut_world) == [*CARD_CALLS, CITE_CALL]
     assert cut_world.providers.requests == []
     assert SENTENCE in cut_world.bedrock.calls[0].variables
 
@@ -160,7 +161,7 @@ def test_a_cut_job_of_a_guided_card_type_selects_with_the_promoted_typed_version
     cut_world.queue(link=NEWS_PAGE, card_type=CardType.LINK)
 
     assert cut_world.run().state is CutState.DONE
-    assert [call.prompt for call in cut_world.bedrock.calls] == ["card.select@1.4.0", "card.markup@2.0.0"]
+    assert [call.prompt for call in cut_world.bedrock.calls][:2] == ["card.select@1.4.0", "card.markup@2.0.0"]
 
 
 def test_a_cut_job_asks_again_from_prods_pin_about_a_card_with_every_word_underlined(
@@ -173,7 +174,7 @@ def test_a_cut_job_asks_again_from_prods_pin_about_a_card_with_every_word_underl
     job = cut_world.run()
 
     assert (job.state, job.every_word_underlined) == (CutState.DONE, False)
-    _, first, second = cut_world.bedrock.calls
+    _, first, second, _cite = cut_world.bedrock.calls
     assert (first.prompt, second.prompt) == ("card.markup@2.0.0", "card.mark_again@1.0.0")
     assert second.model == first.model
 
@@ -323,10 +324,10 @@ def test_a_cut_jobs_line_of_counts_has_the_dollars_the_job_cost_and_what_it_ran_
     ((said,),) = [re.findall(r"stages: (.+)", caplog.text)]
     line = FindLine.model_validate_json(said)
     usd = line.model_dump(mode="json")["usd"]
-    assert {part for part, cost in usd["parts"].items() if cost} == {"reading", "choosing", "marking"}
+    assert {part for part, cost in usd["parts"].items() if cost} == {"reading", "choosing", "marking", "cite"}
     assert math.ceil(usd["command"] * 1_000_000 - 1e-6) == cost_of(job)
     assert (line.topic, line.outcome) == (TOPIC, "DONE")
-    assert set(line.model_dump()["prompts"]) == {"search.claim", *CARD_CALLS}
+    assert set(line.model_dump()["prompts"]) == {"search.claim", *CARD_CALLS, CITE_CALL}
 
 
 def cost_when_billed(world: CutWorkerWorld, *, input_tokens: int, output_tokens: int) -> int | None:
@@ -429,6 +430,7 @@ def test_a_cut_jobs_log_says_when_a_call_used_more_than_its_bound(
     stream = StringIO()
     configure_worker_logging(stream)
     cut_world.bedrock.input_tokens = 20_000
+    cut_world.bedrock.billed = {CITE_CALL: (1_000, 100)}
     cut_world.queue()
 
     job = cut_world.run()

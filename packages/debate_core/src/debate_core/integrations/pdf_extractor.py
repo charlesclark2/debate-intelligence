@@ -410,7 +410,7 @@ class PdfMetadataReader:
             found,
             **first.dates(retrieved_url, retrieved_at.date()),
             footnotes=first.notes,
-            printed_names=first.names,
+            printed_names=first.names if first.names != PrintedNames() else None,
             cover=sheet,
             page_doi=doi,
         )

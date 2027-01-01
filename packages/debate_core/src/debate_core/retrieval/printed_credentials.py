@@ -397,6 +397,13 @@ _WHO_JUDGED_IT: Final = re.compile(
 _A_MONTH_LAST: Final = re.compile(r"[\s,]*(?:[A-Z][a-z]+\s+)?(?:\d{1,2},\s*)?(?:19|20)\d\d\W*$")
 _THESIS_LINES: Final = 9
 _THESIS_GAP: Final = 3.6
+_OF_A_POST: Final = re.compile(
+    r"(?:adjunct|assistant|associate|chief|clinical|deputy|distinguished|executive|former|founding|general|"
+    r"global|graduate|junior|legal|managing|national|nonresident|policy|political|postdoctoral|principal|"
+    r"program|public|research|science|security|senior|service|staff|studies|teaching|university|vice|visiting)",
+    re.IGNORECASE,
+)
+"""Words of a post that are shaped like a first name or a surname before it: "Senior Policy Fellow"."""
 _LABEL_OF_AN_ADDRESS: Final = re.compile(
     r"^\W*(?:[\w.]+\s+)?(?:e-?mails?|orcid|tel|phone)\b\s*[:.]", re.IGNORECASE
 )
@@ -524,7 +531,11 @@ def _under(rows: Sequence[_Row]) -> Iterator[tuple[_Person, str]]:
             above = under
             if not _ADDRESS.sub("", under.text).strip() or _LABEL_OF_AN_ADDRESS.match(under.text):
                 continue
-            if under.size > 1.15 * row.size or len(kept) == _LINES_UNDER_A_NAME:
+            if (
+                _opens_with_somebody(under.text)
+                or under.size > 1.15 * row.size
+                or len(kept) == _LINES_UNDER_A_NAME
+            ):
                 break
             goes_on = f"{kept[-1]} {under.text}" if kept and under.text[0].islower() else ""
             if goes_on and (said := _credential(goes_on, of_one=of_one)):
@@ -536,6 +547,16 @@ def _under(rows: Sequence[_Row]) -> Iterator[tuple[_Person, str]]:
         if of_one or len(kept) == 1 and _A_ROLE.match(kept[0]) is None:
             for person in people if kept else ():
                 yield person, ", ".join(kept)
+
+
+def _opens_with_somebody(line: str) -> bool:
+    """Whether a full name may stand before the role that `line` gives: "Dana Pike Professor of Law". It is
+    the next person's line or the name of a chair, and the page does not say which."""
+    role = _A_ROLE.match(line)
+    before = line[: role.start("role")].split() if role is not None else []
+    if any(_OF_A_POST.fullmatch(word) for word in before[:2]):
+        return False
+    return any(reads_as_a_writer(" ".join(before[:stop])) for stop in range(2, len(before) + 1))
 
 
 def _is_under_a_post(rows: Sequence[_Row], at: int) -> bool:

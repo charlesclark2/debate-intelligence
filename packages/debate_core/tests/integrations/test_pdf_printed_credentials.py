@@ -11,6 +11,7 @@ import pytest
 from tests.fixtures.extraction.build_pdf_fixtures import Drawn, DrawnLine, PiecedLine, SetOff, pdf_bytes
 
 from debate_core.integrations.pdf_extractor import PdfMetadataReader
+from debate_core.retrieval.printed_credentials import PrintedNames
 
 MARA, TOBIN, INES = "Mara Quell", "Tobin Asher", "Ines Reed"
 PEOPLE: Final = (MARA, TOBIN, INES)
@@ -46,8 +47,8 @@ def printed(head: Sequence[Line], foot: Sequence[Line] = (), body: Sequence[Line
         retrieved_url="https://harbor.example/silt.pdf",
         retrieved_at=datetime(2026, 1, 2, tzinfo=UTC),
     )
-    assert found.printed_names is not None
-    said = {name: " | ".join(found.printed_names.about(name, PEOPLE)) for name in PEOPLE}
+    names = found.printed_names or PrintedNames()
+    said = {name: " | ".join(names.about(name, PEOPLE)) for name in PEOPLE}
     return {name: text for name, text in said.items() if text}
 
 
@@ -83,6 +84,12 @@ def printed(head: Sequence[Line], foot: Sequence[Line] = (), body: Sequence[Line
             [],
             "Department of Hydrology, Harbor University",
             id="the lines under the name",
+        ),
+        pytest.param(
+            ["Mara Quell", "Senior Policy Fellow, Harbor Institute"],
+            [],
+            "Senior Policy Fellow, Harbor Institute",
+            id="a post whose first words are shaped like a name",
         ),
         pytest.param(
             ["by", "Mara Quell", "", "Submitted to the Department of Hydrology", "of Harbor University"]
@@ -172,6 +179,12 @@ def test_what_a_pdf_prints_about_its_author_is_read(
         ),
         pytest.param(
             ["Mara Quell", "Tobin Asher Professor of Law, Tide College"], [], {}, id="the next author's line"
+        ),
+        pytest.param(
+            ["Mara Quell", "Dana Pike Professor of Law, Tide College"],
+            [],
+            {},
+            id="the line of somebody no list of authors names",
         ),
         pytest.param(
             ["Mara Quell, Tobin Asher,", "and Ines Reed", "Harbor Institute"],

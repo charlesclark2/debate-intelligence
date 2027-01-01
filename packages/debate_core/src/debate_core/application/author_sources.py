@@ -54,7 +54,7 @@ from debate_core.retrieval.cite_regions import EDGE_PARAGRAPHS, CiteRegion, Link
 from debate_core.retrieval.credential_dates import without_former_jobs
 from debate_core.retrieval.joined_letters import plain_letters
 from debate_core.retrieval.person_names import same_person
-from debate_core.retrieval.printed_credentials import only_their_own
+from debate_core.retrieval.printed_credentials import PrintedNames, only_their_own
 from debate_core.retrieval.writers_page import on_the_same_site
 
 __all__ = [
@@ -130,9 +130,10 @@ class AuthorSources:
         for name in people:
             page = without_former_jobs(page, name, everyone, here=here)
         notes = {name: author_notes(page, name, everyone, closing=closing) for name in people}
-        if html is None and candidates.printed_names is not None:
+        if html is None:
+            printed = candidates.printed_names or PrintedNames()
             notes = {
-                name: _with_what_is_printed(name, found, candidates.printed_names.about(name, everyone))
+                name: _with_what_is_printed(name, found, printed.about(name, everyone))
                 for name, found in notes.items()
             }
         regions = [_region(note) for name in people for note in notes[name][:each]]

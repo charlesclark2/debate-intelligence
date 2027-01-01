@@ -7,7 +7,8 @@ state-changing request's CSRF token, so a route reads the holder from `request.s
 never checks a session itself.
 
 A state-changing route is a POST that `app.js` sends with `fetch`, and it answers JSON: a
-`location` to go to next, or, through the app's error handlers, a `message` to show.
+`location` to go to next, or, through the app's error handlers, a `message` to show. The one exception is the
+box that asks for a review, which also works without JavaScript (:mod:`debate_api.reviews`).
 
 The search pages' handlers are in :mod:`debate_api.search_pages`; every one is a `GET`. Download
 (`v1-e39-t08`) is :mod:`debate_api.download`'s, a POST like the rest, answered with the file or JSON. The
@@ -63,7 +64,14 @@ from debate_api.landscape_pages import (
     landscape_team,
 )
 from debate_api.pages import IMMUTABLE, qr_code_svg
-from debate_api.reviews import delete_review, not_now, review_was_sent, send_review
+from debate_api.reviews import (
+    delete_review,
+    not_now,
+    not_now_without_script,
+    review_was_sent,
+    send_review,
+    send_review_without_script,
+)
 from debate_api.search_pages import card_copy, card_page, search_page
 from debate_api.state import pilot_state
 from debate_api.usage_counts import cart_added, count_sign_in, usage_page
@@ -168,7 +176,9 @@ def register_routes(app: FastAPI, routes: RouteAccess) -> None:
     app.add_api_route("/feature-request", send_request, methods=["POST"], include_in_schema=False)
     app.add_api_route("/feature-request/sent", request_was_sent, methods=["GET"], include_in_schema=False)
     app.add_api_route("/review", send_review, methods=["POST"], include_in_schema=False)
+    app.add_api_route("/review", send_review_without_script, methods=["GET"], include_in_schema=False)
     app.add_api_route("/review/not-now", not_now, methods=["POST"], include_in_schema=False)
+    app.add_api_route("/review/not-now", not_now_without_script, methods=["GET"], include_in_schema=False)
     app.add_api_route("/review/sent", review_was_sent, methods=["GET"], include_in_schema=False)
     app.add_api_route("/landscape", landscape_caselists, methods=["GET"], include_in_schema=False)
     app.add_api_route("/landscape/{caselist}", landscape_report, methods=["GET"], include_in_schema=False)

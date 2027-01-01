@@ -9,6 +9,14 @@ is the thank-you as a page. The coach's list is on `GET /coach/requests`, under 
 `/coach`, so it is the coach's alone (:mod:`debate_api.access`), and opening it and deleting one are recorded
 before they happen (:mod:`~debate_core.application.tub.review_pages`).
 
+**Without JavaScript** the box still works (the PM's condition of 2026-12-31). Everywhere else a request that
+changes something is a POST that `app.js` sends (ADR-0019 (d)), and a plain form's POST is refused at the
+origin. So the box goes out with plain GET forms, which the script turns into POSTs: `GET /review` keeps an
+answer and `GET /review/not-now` puts the question off. The guard is the asking's own random id. It is on one
+page only, goes with that debater's account, and is good for one answer. The request must come from the site's
+own page as well. The field for words is off until the script turns it on, and a GET that has one is refused,
+so that a review's words are never in an address.
+
 **When** is the server's to say, and never holds the page up
 (:mod:`~debate_core.application.tub.review_asking`). A page that the browser fetched ahead asks nobody: the
 debater may never look at it.
@@ -24,7 +32,7 @@ import logging
 from typing import Final, cast
 
 from fastapi import Request, Response
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from starlette.concurrency import run_in_threadpool
 
 from debate_api.cutting import form_fields
@@ -41,18 +49,22 @@ __all__ = [
     "REQUESTS_AND_REVIEWS_UNREACHABLE",
     "delete_review",
     "not_now",
+    "not_now_without_script",
     "review_asking",
     "review_was_sent",
     "send_review",
+    "send_review_without_script",
 ]
 
 logger = logging.getLogger(__name__)
 
+HEADING: Final = "How is this site working for you?"
 THANKS: Final = "Thank you. Your coach will read this."
 REQUESTS_AND_REVIEWS_UNREACHABLE: Final = (
     "The requests and reviews can't be opened right now. Try again in a minute."
 )
 _FIELDS: Final = frozenset({"asking", "helped", "words"})
+_PLAIN_FIELDS: Final = frozenset({"asking", "helped"})
 _BODY_LIMIT: Final = 32 * 1024
 """Bytes. The longest review in letters that each take twelve in a form's body is under 24,300."""
 
@@ -86,11 +98,39 @@ async def not_now(request: Request) -> JSONResponse:
     return JSONResponse({"message": ""})
 
 
+def send_review_without_script(request: Request) -> Response:
+    """Keep the answer of a plain form, which has no words, and show the thank-you."""
+    reviews = _for_a_debater(request)
+    if reviews is None:
+        return not_found()
+    status = _kept(request, reviews, _plain_form(request))
+    if status == 200:
+        return RedirectResponse("/review/sent", status_code=303)
+    return pilot_state(request).renderer.render(
+        "refused.html",
+        holder=_session(request),
+        status_code=status,
+        heading=HEADING,
+        message=REVIEW_NOT_SENT,
+    )
+
+
+def not_now_without_script(request: Request) -> Response:
+    """Ask again in 30 days, and go back to the search."""
+    reviews = _for_a_debater(request)
+    if reviews is None:
+        return not_found()
+    _put_off(request, reviews, _plain_form(request))
+    return RedirectResponse("/", status_code=303)
+
+
 def review_was_sent(request: Request) -> Response:
     """The thank-you, as a page."""
     if _for_a_debater(request) is None:
         return not_found()
-    return pilot_state(request).renderer.render("review_sent.html", holder=_session(request), thanks=THANKS)
+    return pilot_state(request).renderer.render(
+        "review_sent.html", holder=_session(request), heading=HEADING, thanks=THANKS
+    )
 
 
 def delete_review(key: str, request: Request) -> JSONResponse:
@@ -101,6 +141,13 @@ def delete_review(key: str, request: Request) -> JSONResponse:
     except (StoreError, AccessNotRecorded):
         return JSONResponse({"message": REQUESTS_AND_REVIEWS_UNREACHABLE}, status_code=503)
     return JSONResponse({"location": "/coach/requests"}) if found else not_found()
+
+
+def _plain_form(request: Request) -> dict[str, str]:
+    """A plain form's fields. None of them when it has one it should not, or another site sent it."""
+    sent = request.query_params
+    from_here = request.headers.get("sec-fetch-site") == "same-origin"
+    return dict(sent) if from_here and _PLAIN_FIELDS.issuperset(sent) else {}
 
 
 def _kept(request: Request, reviews: ReviewServices, fields: dict[str, str]) -> int:

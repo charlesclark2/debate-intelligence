@@ -512,6 +512,12 @@ no live managed login session behind it.
 - **Its `Origin` must equal the pilot's origin,** and `Sec-Fetch-Site` must be `same-origin`.
 - **GET never changes state.** Recording a card-page view in the audit log is a record, not a
   state change.
+- **One exception, for the box that asks a student to review the site** (`v1-e42-t32`, 2026-12-31). The box has to
+  work without JavaScript, and a plain form's POST is refused at the origin. So `GET /review` keeps an answer and
+  `GET /review/not-now` puts the question off. Each needs the asking's own random id, which is on one page only, goes
+  with that student's account and is good for one answer. `GET /review` and `GET /review/not-now` also need
+  `Sec-Fetch-Site: same-origin`. The worst a forged one could do is answer or put off one question. The optional words
+  are never sent this way, so none is in an address: that field is off until the script has made the form a POST.
 - **The OAuth `state` parameter** guards the callback, and PKCE binds the code to the browser that
   asked for it.
 - **The body-hash rule in (a) 3** means a request that did not come from the pilot's own script

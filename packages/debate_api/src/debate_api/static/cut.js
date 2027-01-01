@@ -106,10 +106,19 @@
   // was kept puts the thank-you in the box's place. "Not now" and Escape close the box at once, whatever the
   // answer: the server asked only once. Escape is left alone in a field outside the box, where it has a meaning
   // of its own, and while a review is on its way. Nothing here moves the focus.
+  //
+  // The forms go out as plain ones, which work without this script. The field for words is off until this turns
+  // them into POSTs, so that no words are ever in an address.
   const review = document.querySelector("[data-tub-review]");
   if (review) {
     const notNow = review.querySelector("[data-tub-review-not-now]");
-    const send = review.querySelector("[data-tub-review-send] button");
+    const answer = review.querySelector("[data-tub-review-send]");
+    const send = answer.querySelector("button");
+    const words = review.querySelector("[data-tub-review-words]");
+    answer.method = "post";
+    notNow.method = "post";
+    words.hidden = false;
+    words.querySelector("textarea").disabled = false;
     notNow.addEventListener("submit", () => {
       review.hidden = true;
     });

@@ -137,12 +137,60 @@ def test_an_answer_or_not_now_waits_thirty_days_in_every_browser(site: Site) -> 
         site.world.clock.advance(timedelta(minutes=1))
 
 
+PLAIN: Final = {"sec-fetch-site": "same-origin"}
+"""What a browser sends with a plain form of the site's own page."""
+
+
+def test_without_javascript_the_box_is_answered_or_refused_and_has_no_field_for_words(site: Site) -> None:
+    """Its forms are plain ones, and a browser sends neither a hidden nor a disabled field."""
+    site.has_used_it()
+    page = site.main("/", DEBATER)
+    asking = str(re.findall(r'name="asking" value="([0-9a-f]{32})"', page)[0])
+    assert re.findall(r'<form [^>]*method="(\w+)" action="(/review[^"]*)"', page) == [
+        ("get", REVIEW),
+        ("get", NOT_NOW),
+    ]
+    assert re.search(r"<div [^>]*hidden>\s*<label for=\"review-words\">", page)
+    assert re.search(r"<textarea [^>]*disabled></textarea>", page)
+
+    put_off = site.get(f"{NOT_NOW}?asking={asking}", DEBATER, **PLAIN)
+    assert (put_off.status_code, put_off.headers["location"]) == (303, "/")
+    assert site.reviews.calls[-1] == "not_now"
+    sent = site.get(f"{REVIEW}?asking={asking}&helped=a-little", DEBATER, **PLAIN)
+    assert (sent.status_code, sent.headers["location"]) == (303, SENT)
+    [kept] = site.reviews.kept.values()
+    assert (kept.username, kept.helped.words, kept.words) == (DEBATER, "A little", "")
+    assert words(site.main(SENT, DEBATER)) == f"How is this site working for you? {THANKS} Back to the search"
+
+
+@pytest.mark.parametrize(
+    ("change", "headers"),
+    [
+        ("&words=quillwort", PLAIN),
+        ("&helped=very", PLAIN),
+        ("", {"sec-fetch-site": "cross-site"}),
+        ("", {}),
+    ],
+    ids=["with-words", "no-such-answer", "from-another-site", "an-address-typed-in"],
+)
+def test_an_address_that_no_box_sends_keeps_no_review(
+    site: Site, change: str, headers: dict[str, str]
+) -> None:
+    asking = site.asking()
+
+    answer = site.get(f"{REVIEW}?asking={asking}&helped=some{change}", DEBATER, **headers)
+
+    assert answer.status_code == 400 and NOT_SENT in words(answer.text)
+    assert "quillwort" not in answer.text and site.reviews.kept == {}
+
+
 def test_a_coach_is_never_asked_and_sends_nothing(site: Site) -> None:
     site.has_used_it("the.coach")
     unknown = as_answered(site.get("/no-such-page"))
 
     assert "data-tub-review" not in site.main("/")
-    assert as_answered(site.get(SENT)) == unknown
+    for path in (SENT, REVIEW, NOT_NOW):
+        assert as_answered(site.get(path)) == unknown
     for path in (REVIEW, NOT_NOW):
         assert site.post(path, asking="0" * 32, helped="some").status_code == 404
     assert site.reviews.calls == []

@@ -93,7 +93,7 @@
 {% endif %}<p class="reminder">On a shared Chromebook, sign out when you finish.</p>
 {% if asking %}<section class="review" aria-labelledby="review-heading" data-tub-review>
 <h2 id="review-heading">How is this site working for you?</h2>
-<form method="post" action="/review" data-tub-review-send>
+<form method="get" action="/review" data-tub-review-send>
 <input type="hidden" name="asking" value="{{ asking }}" autocomplete="off">
 <fieldset class="review-answers">
 <legend>Has it helped you prepare in the last month?</legend>
@@ -102,9 +102,9 @@
 <label for="helped-{{ value }}">{{ label }}</label>
 </div>
 {% endfor %}</fieldset>
-<div class="cut-field">
+<div class="cut-field" data-tub-review-words hidden>
 <label for="review-words">What should we fix or add first? (optional)</label>
-<textarea id="review-words" name="words" rows="3" maxlength="{{ longest_review }}" aria-describedby="review-help"></textarea>
+<textarea id="review-words" name="words" rows="3" maxlength="{{ longest_review }}" aria-describedby="review-help" disabled></textarea>
 </div>
 <p id="review-help" class="help">Don't type anyone's name. Your coach reads the answers and can see that they came from you.</p>
 <div class="review-buttons">
@@ -113,7 +113,7 @@
 </div>
 <p data-tub-message role="status"></p>
 </form>
-<form id="review-not-now" method="post" action="/review/not-now" data-tub-review-not-now>
+<form id="review-not-now" method="get" action="/review/not-now" data-tub-review-not-now>
 <input type="hidden" name="asking" value="{{ asking }}" autocomplete="off">
 <p data-tub-message></p>
 </form>

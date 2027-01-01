@@ -189,8 +189,8 @@ def test_no_profile_in_the_settings_is_no_profile_for_the_real_router(tmp_path: 
 
 # ---------------------------------------------------------------------------------------------
 # v1-e32-t43: a route of the same file standing in for a task class, for one run. The example file
-# routes high_volume to Haiku 5.5 (2,048 output tokens, $0.0005 per 1K out: a ceiling of about $0.001)
-# and deep_audit to Opus 5.5 (16,384 output tokens, $0.02 per 1K out: about $0.33).
+# routes high_volume to Haiku 5.5 (2,048 output tokens, $0.00275 per 1K out for a long prompt: a ceiling
+# of about $0.006) and deep_audit to Opus 5.5 (16,384 output tokens, $0.022 per 1K out: about $0.36).
 # ---------------------------------------------------------------------------------------------
 
 

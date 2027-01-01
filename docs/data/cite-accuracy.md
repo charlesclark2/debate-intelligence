@@ -229,7 +229,8 @@ leaves the score at the deterministic 0.672, as it must): every one of the 30 ca
 tokens of text plus the tool's schema. Only 4 cards offer a second author candidate and 3 a third date,
 so most of what the step can add is quals (present on 4 cards today) and names read from a region.
 
-**Cost on Haiku 4.5** (dev's `high_volume` route, $0.001 in and $0.005 out per 1,000 tokens): about
+**Cost on Haiku 4.5** (dev's `high_volume` route, worked out at $0.001 in and $0.005 out per 1,000 tokens; the
+price is $0.0011 and $0.0055 since 2026-12-31, so add 10%): about
 1,500 input and up to 300 output tokens a call, so about $0.003, and $0.004 with a repair. About $0.06
 for the 20 dev cards and $0.03 for the 10 held-out cards; the recording blocks cap them at $0.50 and
 $0.25.

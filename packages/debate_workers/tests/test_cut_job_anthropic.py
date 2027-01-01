@@ -54,8 +54,8 @@ SELECT_ROUTE: Final = """
 MARKUP_ROUTE: Final = SELECT_ROUTE.replace("card.select", "card.markup").replace("high", "medium")
 CARD_ROUTES: Final = "\nprompt_routes:" + SELECT_ROUTE + MARKUP_ROUTE
 
-READING_COST: Final = 1_500
-"""The sentence's reading on Bedrock's Haiku 4.5: 1,000 tokens in at $1 a million, 100 out at $5."""
+READING_COST: Final = 1_650
+"""The sentence's reading on Bedrock's Haiku 4.5: 1,000 tokens in at $1.10 a million, 100 out at $5.50."""
 CITE_COST: Final = READING_COST
 """The question about the author's credentials, on the same Haiku 4.5 (`v1-e42-t10`)."""
 CALL_COST: Final = 3_000
@@ -354,8 +354,8 @@ def test_a_cut_job_on_todays_routes_never_asks_for_anthropics_key(
 
     job = cut_world.run(cut_world.worker(ssm=parameters))
 
-    # 1,000 tokens in and 100 out: twice on Haiku 4.5, twice on Sonnet 4.6 at $3 and $15 a million.
-    assert (job.state, job.cost) == (CutState.DONE, CutCost(READING_COST + 2 * 4_500 + CITE_COST))
+    # 1,000 tokens in and 100 out: twice on Haiku 4.5, twice on Sonnet 4.6 at $3.30 and $16.50 a million.
+    assert (job.state, job.cost) == (CutState.DONE, CutCost(READING_COST + 2 * 4_950 + CITE_COST))
     assert parameters.names == [OPENALEX_PARAMETER, API_DATA_GOV_PARAMETER]
     assert cut_world.anthropic.requests == []
     assert tally(cut_world).anthropic_microusd == 0

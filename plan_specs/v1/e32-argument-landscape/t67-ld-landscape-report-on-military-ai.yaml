@@ -111,6 +111,9 @@ spec:
     bucket holds hsld26's and hspolicy26's state. What is left is Thursday 2026-12-31: read what
     Wednesday's run published for 2026-12-29. If hsld26 is there on military AI 1.0.0, no hand
     report is made and this task closes. (PM record, 2026-12-26.)
+    **Closed** (operator record, 2026-12-31). The run of 2026-12-30 published hsld26 on military
+    AI 1.0.0, its newest snapshot, 2026-12-29, with no line held for a person to accept. No hand
+    report is made.
   priority: 2
   constraints:
     packages:
@@ -172,9 +175,10 @@ spec:
         week has run, and any 2026-12-22 de-extinction report is saved before the publish.
         Then the operator publishes. The 2026-12-29 week is on military AI too: published by
         Wednesday's run, or by hand on Thursday if that run skipped it, held it, failed or
-        published it as de-extinction (operator).
+        published it as de-extinction (operator). (Met: the first report was published on
+        2026-12-26, and Wednesday's run published 2026-12-29's.)
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

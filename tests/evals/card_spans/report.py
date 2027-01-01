@@ -54,9 +54,12 @@ __all__ = [
     "scores_selection_before_markup",
     "shortened_in_a_row",
     "shows_selection_before_markup",
+    "with_the_dollars_of",
 ]
 
 REPORT_FORMAT: Final = "card-span-eval-report/1"
+DOLLARS: Final = "cost_usd"
+"""The one figure a replay is not held to: each card's, the totals' and any nested block's."""
 EVENT_ORDER: Final = ("Policy", "LD", "PF")
 SOURCE_TYPE_ORDER: Final = ("news", "think tank", "government", "journal", "unknown")
 HEADLINE: Final = (
@@ -485,7 +488,7 @@ def report_stem(
 
 
 def measurements(report: Mapping[str, Any]) -> dict[str, Any]:
-    """Everything but the run's own details: what a replay must reproduce of its recording."""
+    """Everything but the run's own details: what a replay must reproduce of its recording, dollars apart."""
     return {key: value for key, value in report.items() if key != "run"}
 
 
@@ -495,25 +498,46 @@ def scores_selection_before_markup(report: Mapping[str, Any]) -> bool:
 
 
 def reproduces(recorded: Mapping[str, Any], replay: Mapping[str, Any]) -> bool:
-    """Whether `replay` measures what `recorded` does, figure for figure.
+    """Whether `replay` measures what `recorded` does, figure for figure, dollars left out.
+
+    A report's dollars are its tokens at the prices of the day it was made, and a replay's at today's, so
+    they differ once a price changes; each card's tokens are compared (v1-e05-t26, the PM's ruling of
+    2026-12-31).
 
     A recorded report without the selection before markup was made before it was scored, so the replay's is
     left out. One that has it, in every row or in some, is held to it like to every other figure.
     """
     measured = measurements(replay)
     if not scores_selection_before_markup(recorded):
-        measured = _without_selection_before_markup(measured)
-    return measurements(recorded) == measured
+        measured = _without(SELECTION_BEFORE_MARKUP, measured)
+    return _without(DOLLARS, measurements(recorded)) == _without(DOLLARS, measured)
 
 
-def _without_selection_before_markup(value: Any) -> Any:
-    if isinstance(value, Mapping):
+def with_the_dollars_of(recorded: Mapping[str, Any], replay: Mapping[str, Any]) -> dict[str, Any]:
+    """`replay` with the dollars of the report it reproduces, wherever that report has them."""
+    return _with_dollars(recorded, replay)
+
+
+def _with_dollars(recorded: Any, replay: Any) -> Any:
+    if isinstance(replay, Mapping) and isinstance(recorded, Mapping):
         return {
-            key: _without_selection_before_markup(held)
-            for key, held in value.items()
-            if key != SELECTION_BEFORE_MARKUP
+            key: held
+            if key not in recorded
+            else recorded[key]
+            if key == DOLLARS
+            else _with_dollars(recorded[key], held)
+            for key, held in replay.items()
         }
-    return [_without_selection_before_markup(held) for held in value] if isinstance(value, list) else value
+    if isinstance(replay, list) and isinstance(recorded, list) and len(replay) == len(recorded):
+        return [_with_dollars(old, new) for old, new in zip(recorded, replay, strict=True)]
+    return replay
+
+
+def _without(left_out: str, value: Any) -> Any:
+    """`value` with every `left_out` key in it, at any depth, gone."""
+    if isinstance(value, Mapping):
+        return {key: _without(left_out, held) for key, held in value.items() if key != left_out}
+    return [_without(left_out, held) for held in value] if isinstance(value, list) else value
 
 
 def shows_selection_before_markup(cell: Mapping[str, Any]) -> bool:

@@ -351,15 +351,15 @@ def test_a_cut_job_stops_at_its_spending_limit(cut_world: CutWorkerWorld) -> Non
 
 
 # A call that uses more than its bound (`v1-e42-t25`). The page is short, so each card call may go out while
-# less than about $0.48 is spent. A call of 100 tokens out costs $0.0015 beside its input.
+# less than about $0.45 is spent. A call of 100 tokens out costs $0.00165 beside its input.
 
 
 def test_a_cut_jobs_call_past_its_bound_is_its_last_and_its_whole_cost_is_in_every_tally(
     cut_world: CutWorkerWorld,
 ) -> None:
-    """500,000 tokens in are $1.50, twice the cut's limit. No later cut starts where no $0.75 is left."""
+    """500,000 tokens in are $1.65, over twice the cut's limit. No later cut starts where no $0.75 is left."""
     cut_world.bedrock.input_tokens = 500_000
-    cost = 1_501_500
+    cost = 1_651_650
     cut_world.queue(link=NEWS_PAGE)
 
     job = cut_world.run()
@@ -387,8 +387,8 @@ def test_a_cut_jobs_call_past_its_bound_is_its_last_and_its_whole_cost_is_in_eve
 @pytest.mark.parametrize(
     ("input_tokens", "asked", "failure", "cost"),
     [
-        (150_000, CARD_CALLS, None, 903_000),
-        (170_000, CARD_CALLS[:1], CutFailure.LIMIT_REACHED, 511_500),
+        (130_000, CARD_CALLS, None, 861_300),
+        (170_000, CARD_CALLS[:1], CutFailure.LIMIT_REACHED, 562_650),
     ],
     ids=["the-next-call-fits", "the-next-call-does-not"],
 )

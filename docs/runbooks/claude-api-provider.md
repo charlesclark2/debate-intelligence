@@ -259,7 +259,7 @@ is set (it always is in dev and prod), a call to a model the file has no entry f
 it is sent: an unpriced call is not a free one. The Claude entries are read from the
 [Claude pricing page](https://platform.claude.com/docs/en/about-claude/pricing), not from Bedrock's,
 and each entry names `as_of` and `source`. A model whose page prices long prompts higher (Claude
-Haiku 5.5 on the Claude API) has a `long_prompt` tier: the prompt length past which the higher
+Haiku 5.5, here and on Bedrock) has a `long_prompt` tier: the prompt length past which the higher
 rates apply, and those rates. The file's header shows the shape.
 
 ## The doctor check

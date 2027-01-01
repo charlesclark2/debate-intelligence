@@ -234,6 +234,19 @@ them has that much unspent.
 *Amended 2026-12-28 (`v1-e05-t28`, the coach's decision of that day).* Dev gives up $11, so the $400 is dev's $239, prod's $100,
 hosting's $50 and $11 kept for exactly this: the two months' worst case, $7.22 + $3.61 = $10.83.
 
+*Amended 2026-12-31 (`v1-e05-t26`, the PM's ruling of that day).* **Claude's prices on Bedrock are 10% above the ones used
+until now.** Our routes go through `us.` profiles, which pay AWS's regional price: $3.30 and $16.50 per million tokens on
+Sonnet 4.6. The $0.75 and the 16,384 tokens of answer stay, so shorter articles fit them:
+
+| The longest article, in ordinary English | From a link | From a sentence |
+|---|---|---|
+| The first call | About 398 KB, was 463 | About 352 KB, was 417 |
+| A selection with its repair | About 206 KB, was 243 | About 180 KB, was 217 |
+
+All 40 golden cards still fit with every call repaired: the highest need is $0.685, from $0.623. The 204,000-character article's
+repair no longer fits from a sentence ($0.787), and does from a link ($0.733). One call can now take a cut at most $0.85 over
+its $0.75, so the table of what each limit could be passed by still holds, and so does the $11.
+
 **The one gap** is a cut of unknown cost. It keeps $0.75, so an excess in it is not counted, and the log can't show it because no token count
 came back. AWS's own budget alerts are what would show it.
 

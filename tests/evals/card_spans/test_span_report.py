@@ -8,6 +8,7 @@ unsupported text fails the run.
 
 from __future__ import annotations
 
+import copy
 import json
 from dataclasses import replace
 from typing import Any, Final
@@ -24,6 +25,7 @@ from tests.evals.card_spans.report import (
     measurements,
     render_markdown,
     report_stem,
+    reproduces,
 )
 
 #: Selection P 2/4, R 2/2; underline P 1/2, R 1/4; read stretches 1 of 2 covered; direct.
@@ -313,3 +315,17 @@ def test_measurements_leave_out_only_the_run_details() -> None:
     second = build_report(RESULTS, replace(RUN, date="2026-12-04", commit="1" * 40, mode="record"))
     assert measurements(first) == measurements(second)
     assert measurements(first) != measurements(_report((LD_DEV, PF_DEV)))
+
+
+def test_a_replay_that_differs_only_in_dollars_reproduces_and_one_token_more_does_not() -> None:
+    """Every committed report was priced on its own day, so its dollars are not its replay's (v1-e05-t26)."""
+    recorded = _report()
+    dearer = [replace(result, cost_usd=(result.cost_usd or 0) * 1.1) for result in RESULTS]
+    today = build_report(dearer, RUN) | {"nested": [{"block": {"cost_usd": 2.0, "calls": 1}}]}
+    recorded["nested"] = [{"block": {"cost_usd": 1.0, "calls": 1}}]
+    assert recorded["totals"]["cost_usd"] != today["totals"]["cost_usd"]
+    assert reproduces(recorded, today)
+
+    one_token_more = copy.deepcopy(today)
+    one_token_more["cards"][0]["input_tokens"] += 1
+    assert not reproduces(recorded, one_token_more)

@@ -596,3 +596,17 @@ def record_versions(
                 world.card_types.get(case_id),
             )
     return cassettes
+
+
+def as_priced_when_recorded(report: Mapping[str, Any]) -> dict[str, Any]:
+    """`report` with dollars no price today gives: $1 for its first card, $2 for the next, and so on."""
+    priced = json.loads(json.dumps(report))
+    for number, row in enumerate(priced["cards"], start=1):
+        row["cost_usd"] = float(number)
+    priced["totals"]["cost_usd"] = float(sum(range(1, len(priced["cards"]) + 1)))
+    return priced
+
+
+def dollars_of(report: Mapping[str, Any]) -> list[float]:
+    """Each card's dollars, then their total."""
+    return [*(row["cost_usd"] for row in report["cards"]), report["totals"]["cost_usd"]]

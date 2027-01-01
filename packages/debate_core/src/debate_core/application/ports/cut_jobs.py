@@ -299,7 +299,7 @@ class TeamMonthReader(Protocol):
         ...
 
 
-class SpendingCutJobs(CoachCutJobs, TeamMonthReader, Protocol):
+class SpendingCutJobs(CutSwitch, CoachCutJobs, TeamMonthReader, Protocol):
     """The job table as the coach's page of spending reads it (`v1-e42-t29`). It only reads."""
 
     def cards_counted(self) -> CardsCounted | None:

@@ -204,7 +204,8 @@ def month_to_date_allowance(monthly_usd: float, day: date) -> float:
 
 @dataclass(frozen=True, slots=True)
 class InputBound:
-    """The most input tokens a call was measured to use, wording and all (`v1-e42-t25`). It can be passed."""
+    """The most input tokens a call can use, wording and all. One that was measured can be passed
+    (`v1-e42-t25`); `cite.choose`'s cannot (`v1-e42-t10`)."""
 
     call: str
     """The call, by ids and versions alone: `card.select@1.1.0`, `model.repair@1.0.0 of card.select@1.1.0`."""

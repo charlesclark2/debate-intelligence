@@ -41,11 +41,11 @@ spec:
   acceptanceCriteria:
     - id: ac1
       description: >-
-        The proposal is ruled on by the PM, and what is ruled is built with the partition
-        proof holding at every size, and the slowest part's time on the recorded durations
-        reported before and after.
+        The proposal is ruled on by the PM. PM, 2026-12-31: nothing is built, because no option
+        saves half a minute on a pull request and the file no longer decides the slowest part.
+        The report gives the slowest part today and what each option would do to it.
 status:
-  phase: Pending
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan
@@ -76,4 +76,4 @@ spec:
             command: uv
             args: [run, pytest, tests/scripts, -k, parts or durations]
 status:
-  phase: Pending
+  phase: Succeeded

@@ -1,4 +1,5 @@
 """What the coach's page of spending says (`v1-e42-t29`), in the words the coach approved on 2026-12-28.
+:data:`CUTTING_IS_OFF` is later, from `v1-e42-t38`.
 
 Every limit is read from the :class:`~debate_core.application.cut_jobs.spending.CutCaps` it is given, and no
 figure is typed here. An amount spent is rounded up to a cent, as on the coach's other pages, and what is left
@@ -15,9 +16,21 @@ from debate_core.application.cut_jobs.spending import RESERVED_MICROUSD, CutCaps
 from debate_core.application.cut_jobs.team_spending import MonthSpending
 from debate_core.application.ports.cut_jobs import CardsCounted
 
-__all__ = ["DEV_IS_UNREAD", "cards_words", "costs_that_add_up", "limits_words", "month_words"]
+__all__ = [
+    "CUTTING_IS_OFF",
+    "DEV_IS_UNREAD",
+    "cards_words",
+    "costs_that_add_up",
+    "limits_words",
+    "month_words",
+]
 
 DEV_IS_UNREAD: Final = "Dev's figures can't be read right now."
+
+CUTTING_IS_OFF: Final = (
+    "Cutting is turned off right now, so nobody can start a cut, whatever this table says is left."
+)
+"""Said under the table, and only where there is one."""
 
 _CENT: Final = 10_000
 """One cent, in millionths of a dollar."""

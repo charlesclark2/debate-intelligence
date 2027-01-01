@@ -15,9 +15,6 @@ from pathlib import Path
 import pytest
 
 from debate_core.application.settings import ConfigurationError, Settings, load_settings
-from debate_core.integrations.models.promotion_manifest import PROMOTION_MANIFEST_PATH, PromotionManifest
-
-REPOSITORY_ROOT = Path(__file__).resolve().parents[4]
 
 
 @pytest.fixture(autouse=True)
@@ -87,10 +84,3 @@ def test_prod_still_refuses_a_card_markup_version_when_both_are_set(
         settings_of("prod", tmp_path)
 
     assert refused.value.field == "models.card_markup_version"
-
-
-def test_the_promotion_manifest_pins_no_cite_choose_version() -> None:
-    """Dev-only until wired: prod's manifest names no version, and the prompt is a draft (Q5, Q8)."""
-    manifest = PromotionManifest.read(REPOSITORY_ROOT / PROMOTION_MANIFEST_PATH)
-
-    assert manifest.version_of("cite.choose") is None

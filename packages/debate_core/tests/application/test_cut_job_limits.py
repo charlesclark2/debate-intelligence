@@ -16,6 +16,7 @@ from pydantic import BaseModel
 from debate_core.application.article_fetch import FetchReport
 from debate_core.application.budget import BudgetExceededError
 from debate_core.application.card_types import CutRequest, CutResult
+from debate_core.application.cite_choice import CITE_CHOOSE_PROMPT_ID
 from debate_core.application.cut_jobs.limits import (
     ArticleLimitReached,
     CutTookTooLong,
@@ -26,25 +27,34 @@ from debate_core.application.cut_jobs.limits import (
 )
 from debate_core.application.cut_jobs.record import CutStage
 from debate_core.application.errors import (
+    DomainError,
     InvalidModelOutput,
     ModelAccessDenied,
+    ModelDeclined,
     ModelRequestRejected,
+    ModelSpendLimitReached,
     ModelUnavailableError,
     ProviderRateLimited,
     ProviderUnavailable,
 )
 from debate_core.application.ports.cite_pages import CitePage, CitePageUnavailable
+from debate_core.application.structured_output import REPAIR_PROMPT_ID
 from debate_core.domain import AccessStatus
 from debate_core.domain.model_contracts import (
     EmbeddingResponse,
     ModelParams,
     ModelPrompt,
+    ModelProvider,
     ModelResponse,
     ModelUsage,
     RerankResponse,
     TaskClass,
 )
-from debate_core.evidence.selection_contract import CARD_MARKUP_PROMPT_ID, CARD_SELECT_PROMPT_ID
+from debate_core.evidence.selection_contract import (
+    CARD_MARK_AGAIN_PROMPT_ID,
+    CARD_MARKUP_PROMPT_ID,
+    CARD_SELECT_PROMPT_ID,
+)
 from debate_core.testing.fakes.clock_and_ids import FAKE_EPOCH
 from debate_core.testing.virtual_time import EventLoopClock, run_in_virtual_time
 
@@ -119,8 +129,15 @@ class Watched:
     async def _report(self, stage: CutStage) -> None:
         self.stages.append(stage)
 
-    async def ask(self, prompt_id: str = CARD_SELECT_PROMPT_ID) -> ModelResponse[Answer]:
-        prompt = ModelPrompt.model_construct(prompt_id=prompt_id)
+    async def ask(
+        self, prompt_id: str = CARD_SELECT_PROMPT_ID, *, repairs: str | None = None
+    ) -> ModelResponse[Answer]:
+        """`repairs` is the prompt this call repairs, as the structured-output guard's repair names it."""
+        prompt = ModelPrompt(
+            prompt_id=prompt_id if repairs is None else REPAIR_PROMPT_ID,
+            prompt_version="1.0.0",
+            variables={"failed_prompt": f"{repairs}@1.0.0"},
+        )
         return await self.model.generate_structured(TaskClass.COMPLEX_REASONING, prompt, Answer)
 
 
@@ -269,6 +286,57 @@ def test_a_cut_job_says_it_is_checking_after_the_markup_and_cutting_when_it_asks
         return watched.stages
 
     assert run_in_virtual_time(ask()) == [CutStage.CHECKING, CutStage.CUTTING, CutStage.CHECKING]
+
+
+ANTHROPIC = ModelProvider.ANTHROPIC_API.value
+
+
+@pytest.mark.parametrize("repairs", [None, CITE_CHOOSE_PROMPT_ID], ids=["first-call", "its-repair"])
+@pytest.mark.parametrize(
+    ("act", "elapsed", "unknown"),
+    [
+        (raises(ModelDeclined("cite.choose", "1.1.0", "declined", usage=PRICED)), 0, False),
+        (raises(ModelDeclined("cite.choose", "1.1.0", "declined")), 0, True),
+        (raises(ProviderUnavailable("bedrock", "no answer")), 0, True),
+        (raises(ModelSpendLimitReached(ANTHROPIC, "a-model", "billing_error", "no more")), 0, False),
+        (takes(timedelta(minutes=30)), 9, True),
+        (answers_priced, 13, False),
+    ],
+    ids=["declined", "declined-unpriced", "unavailable", "anthropic-limit", "cut-off", "no-time-left"],
+)
+def test_a_failed_cite_call_sets_none_of_a_cut_jobs_marks_and_its_cost_still_counts(
+    repairs: str | None, act: Callable[[], Awaitable[ModelUsage]], elapsed: int, unknown: bool
+) -> None:
+    """v1-e42-t10. It fails all the same, so the cite falls back to what the page states."""
+
+    async def ask() -> WatchedModel:
+        watched = Watched(act, elapsed=timedelta(minutes=elapsed))
+        with pytest.raises(DomainError):
+            await watched.ask(CITE_CHOOSE_PROMPT_ID, repairs=repairs)
+        return watched.model
+
+    model = run_in_virtual_time(ask())
+
+    assert (model.out_of_time, model.unavailable, model.ended_by) == (False, False, None)
+    assert model.cost_is_unknown is unknown
+
+
+def test_a_cut_job_says_it_is_checking_through_the_cite_call_and_cutting_at_any_call_after_it() -> None:
+    """v1-e42-t10. The second article's card is asked about again, which is a passage being cut."""
+
+    async def ask() -> list[CutStage]:
+        watched = Watched(answers_priced)
+        await watched.ask(CARD_MARKUP_PROMPT_ID)
+        await watched.ask(CITE_CHOOSE_PROMPT_ID)
+        await watched.ask(CITE_CHOOSE_PROMPT_ID, repairs=CITE_CHOOSE_PROMPT_ID)
+        for prompt_id in (CARD_SELECT_PROMPT_ID, CARD_MARKUP_PROMPT_ID, CARD_MARK_AGAIN_PROMPT_ID):
+            await watched.ask(prompt_id)
+        await watched.ask(CITE_CHOOSE_PROMPT_ID)
+        await watched.ask(CARD_SELECT_PROMPT_ID)
+        return watched.stages
+
+    checking, cutting = CutStage.CHECKING, CutStage.CUTTING
+    assert run_in_virtual_time(ask()) == [checking, cutting, checking, cutting, checking, cutting]
 
 
 # ------------------------------------------------------------------------------------------------

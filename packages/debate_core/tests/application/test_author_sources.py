@@ -106,6 +106,7 @@ def cite(
     chooser: bool = True,
     provenance: ProvenanceMode = ProvenanceMode.PUBLISHER_RETRIEVED,
     pdf_text: str | None = None,
+    linked_pages: bool = True,
 ) -> tuple[CitationResolution, str]:
     """The cite, and the regions the model was shown. A refused answer is repaired with the same one."""
     router = ScriptedModelRouter([answer or {}] * 2)
@@ -120,6 +121,7 @@ def cite(
             page_metadata=PageMetadata(),
             chooser=CiteChooser(guard=guard) if chooser else None,
             cite_pages=FileCitePages(directory, fetcher=fetcher),
+            linked_pages=linked_pages,
         )
         stored = await world.articles.save(
             Article(article_id="01JT0DE0000000000000000003", canonical_url=url, title=url)
@@ -157,6 +159,20 @@ def test_a_page_read_once_is_kept_and_not_asked_for_again(tmp_path: Path) -> Non
     _, again = cite(tmp_path, fetcher, article(), may_fetch=False)
 
     assert (fetcher.asked, again) == ([HERS], first)
+
+
+def test_with_linked_pages_off_the_authors_own_page_is_neither_asked_for_nor_read_from_the_store(
+    tmp_path: Path,
+) -> None:
+    """v1-e42-t10. The page is saved first, by a cite that may read it."""
+    cite(tmp_path, Fetcher({HERS: HER_PAGE}), article())
+    fetcher = Fetcher({HERS: HER_PAGE})
+
+    _, regions = cite(tmp_path, fetcher, article(), linked_pages=False)
+
+    assert fetcher.asked == []
+    assert "Silt rose." in regions
+    assert HERS not in regions and "tides editor" not in regions
 
 
 @pytest.mark.parametrize(

@@ -278,8 +278,8 @@ def test_the_first_line_of_a_journey_says_what_it_is_held_to_by_devs_limits() ->
 def test_a_form_still_open_after_every_cut_names_each_kind_of_cut_that_is_given_back() -> None:
     """The third has been given back since v1-e42-t25."""
     assert journey.still_open(5) == (
-        "5 cuts were asked for and the form is still open. A joined card, a cut that failed at no cost, and a "
-        "cut with no card that reached its own spending limit, are given back"
+        "5 cuts were asked for and the form is still open. A joined card, a cut that failed at no cost, and "
+        "a cut with no card that reached its own spending limit, are given back"
     )
 
 

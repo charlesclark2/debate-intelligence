@@ -17,7 +17,7 @@ every block around them, and names the tasks that dev's tub and worker must hold
     card comes with a gap in its cite: nobody can save it until the operator fills the gap in. The coach
     opens the student's cut, the student takes it off their list, and the coach still sees it. Then the
     operator turns cutting off, and the student is refused.
-    **These are real cuts, and they cost money:** the first line printed says the most they can cost.
+    **These are real cuts, and they cost money:** the first line printed says what they are held to.
 ``record AUDIT_JSON WORKER_LOG_JSON --card-select VERSION [--card-select-typed VERSION]``
     Reads two files that `aws logs filter-log-events --output json` wrote, the audit log's and the cut
     worker's, over the time of one journey, and prints the table for
@@ -464,8 +464,7 @@ def run_journey(
     if closed is None:
         seen.not_seen(
             "the day's limit",
-            f"{len(cuts)} cuts were asked for and the form is still open. A joined card, and a cut that "
-            "failed at no cost, are given back",
+            still_open(len(cuts)),
         )
     else:
         seen.step(
@@ -1149,12 +1148,21 @@ def windows() -> Iterator[tuple[Callable[[], Window], Path]]:
 
 
 def what_it_can_cost() -> str:
-    """The most a run can cost, from the limits in the code."""
+    """What a run is held to, from the limits in the code."""
     return (
-        f"These are real cuts. Together they can cost at most {usd(DEV_CAPS.account_day_microusd)}: a cut "
+        f"These are real cuts. Together they are held to {usd(DEV_CAPS.account_day_microusd)}: a cut "
         f"starts only while its whole {usd(RESERVED_MICROUSD)} still fits in the account's "
-        f"{usd(DEV_CAPS.account_day_microusd)} a day. {DEV_CAPS.account_day_cuts} cuts cost about "
+        f"{usd(DEV_CAPS.account_day_microusd)} a day. One call could pass that, once, by using more than its "
+        f"measured bound. {DEV_CAPS.account_day_cuts} cuts cost about "
         f"${DEV_CAPS.account_day_cuts * 0.07:.2f} to ${DEV_CAPS.account_day_cuts * ADR_COST_PER_JOB_USD:.2f}."
+    )
+
+
+def still_open(cuts: int) -> str:
+    """Why the day's limit was not seen, with each kind of cut that leaves a place in the day."""
+    return (
+        f"{cuts} cuts were asked for and the form is still open. A joined card, a cut that failed at no "
+        "cost, and a cut with no card that reached its own spending limit, are given back"
     )
 
 

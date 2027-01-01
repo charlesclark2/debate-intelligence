@@ -388,6 +388,7 @@ class _Attempt:
             if not candidates:
                 complete = found.status is SearchStatus.COMPLETE
                 return CutFailure.NO_ARTICLE_FOUND if complete else CutFailure.SEARCH_UNAVAILABLE
+        money = pipeline.money if job.link is None else None
         articles = WatchedArticles(
             fetching=pipeline.fetching,
             cutting=pipeline.cutting,
@@ -398,6 +399,7 @@ class _Attempt:
             gave_no_text=self._gave_no_text,
             cutting_is_on=self._cutting_is_on,
             model_ended_it=lambda: self._ended_by() is not None,
+            enough_is_left=lambda: money is None or money.is_left(pipeline.spend.usd()),
         )
         report = await BatchCutService(fetching=articles, cutting=articles).cut(
             BatchCutRequest(
@@ -409,6 +411,7 @@ class _Attempt:
                 owner_id=WEB_CUT_OWNER_ID,
                 concurrency=1,
                 format_profile=pipeline.profile.name,
+                passes_over_too_dear=money is not None,
             )
         )
         self._walk = report
@@ -460,14 +463,20 @@ class _Attempt:
         ended_by = self._ended_by()
         if ended_by is not None:
             return ended_by
-        if report.stop_reason is BatchStopReason.BUDGET_EXCEEDED:
+        if report.stop_reason is BatchStopReason.BUDGET_EXCEEDED or articles.too_little_left:
             return CutFailure.LIMIT_REACHED
         if articles.out_of_time or any(model.out_of_time for model in self._models):
             return CutFailure.TOOK_TOO_LONG
         return None
 
     def _why_no_card(self, report: BatchReport, articles: WatchedArticles) -> CutFailure:
-        """Why a job that nothing stopped has no card."""
+        """Why a job that nothing stopped has no card.
+
+        One article passed over for its size answers for the whole job, whatever the others came to
+        (`v1-e42-t34`): the sentence had an article its money could not reach, so the cut is given back.
+        """
+        if any(entry.passed_over for entry in report.entries):
+            return CutFailure.LIMIT_REACHED
         if any(result.reason_codes == _THE_CITE_ALONE for result in report.unverified):
             return CutFailure.CITE_NOT_CONFIRMED
         if report.unverified:

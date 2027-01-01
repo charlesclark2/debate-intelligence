@@ -50,6 +50,7 @@ from debate_core.application.citation_service import CitationService
 from debate_core.application.cite_choice import cite_chooser
 from debate_core.application.claim_reading import ClaimReader
 from debate_core.application.cut_jobs.allowed_calls import ROUTED_CARD_PROMPTS, CardPromptsOnly
+from debate_core.application.cut_jobs.limits import MoneyForACard
 from debate_core.application.cut_jobs.record import CutJob
 from debate_core.application.cut_jobs.runner import CutJobRunner, CutPipeline, ModelNotSetUp
 from debate_core.application.cut_jobs.worker_settings import load_cut_worker_settings
@@ -120,10 +121,11 @@ from debate_core.integrations.local import (
     SqliteSearchRepository,
 )
 from debate_core.integrations.models.factory import RealRouterFactory, build_model_router
+from debate_core.integrations.models.least_for_a_card import least_for_a_card
 from debate_core.integrations.models.model_mode import ModelMode
 from debate_core.integrations.models.prompt_registry import DEFAULT_PROMPT_DIRECTORY, PromptRegistry
 from debate_core.integrations.models.routing_policy import RoutingPolicy
-from debate_core.integrations.models.usage import UsageLog, UsageRecord
+from debate_core.integrations.models.usage import PRICING_FILE_NAME, ModelPricing, UsageLog, UsageRecord
 from debate_core.integrations.page_blocks import PageTextPassageCheck
 from debate_core.integrations.page_metadata import PageMetadata
 from debate_core.integrations.page_pdf import SHORT_TEXT_CHARACTERS
@@ -316,6 +318,7 @@ class CutWorker:
         async with fetcher, aclosing(dois), aclosing(providers), anthropic or nullcontext():
             router = self._model_router(settings, registry, usage, budget, anthropic=anthropic)
             guard = StructuredOutputGuard(watch(router), registry)
+            chooser = cite_chooser(guard)
             yield CutPipeline(
                 topics=topics,
                 card_types=card_selection.offered_card_types(registry),
@@ -366,7 +369,7 @@ class CutWorker:
                         cite_pages=watch_pages(
                             FileCitePages(settings.storage.data_dir / CITE_PAGES_DIRECTORY, fetcher=fetcher)
                         ),
-                        chooser=cite_chooser(guard),
+                        chooser=chooser,
                         credentials_only=True,
                         linked_pages=False,
                     ),
@@ -381,6 +384,7 @@ class CutWorker:
                 short_text_characters=SHORT_TEXT_CHARACTERS,
                 spend=RunSpend(budget, ledger=usage, clock=clock, local_zone=usage.local_zone),
                 anthropic_usd=usage.claude_api_usd if self._calls_anthropic else None,
+                money=_money_for_a_card(settings, cite_version=chooser.prompt_version if chooser else None),
             )
 
     def _model_router(
@@ -485,6 +489,19 @@ def _extractor(settings: Settings) -> ContentTypeDispatcher:
             max_stream_bytes=limits.pdf_max_stream_bytes,
         ),
     )
+
+
+def _money_for_a_card(settings: Settings, *, cite_version: str | None) -> MoneyForACard | None:
+    """What a job's own limit must have left for one more article, by the routes and prices its calls have."""
+    models = settings.models
+    least = least_for_a_card(
+        RoutingPolicy.from_settings(settings),
+        ModelPricing.load(models.routing_file.parent / PRICING_FILE_NAME),
+        cite_version=cite_version,
+    )
+    if least is None or models.budget_usd_per_run is None:
+        return None
+    return MoneyForACard(limit_usd=models.budget_usd_per_run, least_usd=least)
 
 
 def _refuse_other_providers(policy: RoutingPolicy) -> None:

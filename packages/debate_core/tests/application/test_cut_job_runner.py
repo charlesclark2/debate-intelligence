@@ -948,8 +948,9 @@ async def test_a_cut_job_with_no_card_that_passed_one_article_over_ends_at_its_l
     assert (job.state, job.failure) == (CutState.FAILED, CutFailure.LIMIT_REACHED)
     assert stage.fetched == [url(name) for name in stage.pages], "every article was tried"
     tally = stage.jobs.team_day(DAY)[0]
-    unknown = job.cost.microusd is None
-    assert (tally.cuts, tally.committed_microusd) == (0, 750_000 if unknown else job.cost.microusd)
+    assert job.cost is not None
+    spent = 750_000 if job.cost.microusd is None else job.cost.microusd
+    assert (tally.cuts, tally.committed_microusd) == (0, spent)
 
 
 @pytest.mark.parametrize(

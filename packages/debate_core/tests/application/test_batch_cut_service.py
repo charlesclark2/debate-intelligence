@@ -19,7 +19,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
-from datetime import date
+from datetime import UTC, date, datetime
 from typing import Any, Final, cast
 
 import pytest
@@ -57,6 +57,7 @@ from debate_core.domain import AccessStatus, ArticleIdentifiers, ProvenanceMode,
 from debate_core.domain.model_contracts import ModelParams, ModelPrompt, ModelResponse, TaskClass
 from debate_core.domain.search import ExpandedQuery, QueryOrigin, SearchExpansion, WindowSource
 from debate_core.evidence.card_types import CardType
+from debate_core.testing.fakes.clock_and_ids import FixedClock
 
 pytestmark = pytest.mark.anyio
 
@@ -625,6 +626,7 @@ async def test_two_cuts_at_once_that_go_on_never_take_the_same_money() -> None:
         pricer=cast(Any, calls),
         ledger=calls,
         run=BudgetRun("run-under-test"),
+        clock=FixedClock(datetime(2026, 12, 31, 18, 0, tzinfo=UTC)),
     )
     run = batch(PAGES, guard)
 

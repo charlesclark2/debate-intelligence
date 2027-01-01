@@ -101,8 +101,8 @@ def test_a_sentences_cut_passes_over_an_article_too_long_and_gives_a_card_from_t
 def test_the_record_of_a_cut_that_passed_one_article_over_is_an_ordinary_ones(
     long_first: CutWorkerWorld,
 ) -> None:
-    """ac4. The table has the same attributes with the same values, but for the times and the cost, as for a
-    cut that had the PDF alone: so a tub of any age reads it as it reads that one."""
+    """ac4. But for its times and its claim, it is what a cut that found the PDF alone leaves: so it holds
+    nothing of the article passed over, and a tub of any age reads it as it reads that one."""
     assert run_again(long_first).state is CutState.DONE
     passed_over = item_of(long_first)
 
@@ -112,9 +112,7 @@ def test_the_record_of_a_cut_that_passed_one_article_over_is_an_ordinary_ones(
 
     assert passed_over.keys() == ordinary.keys()
     differ = {name for name in ordinary if passed_over[name] != ordinary[name]}
-    assert {name for name in differ if not name.endswith("_at") and name not in {"claim_id", "expires"}} == (
-        set()
-    ), "and nothing of the article passed over"
+    assert {name for name in differ if not name.endswith("_at")} <= {"claim_id"}
 
 
 @pytest.mark.parametrize(

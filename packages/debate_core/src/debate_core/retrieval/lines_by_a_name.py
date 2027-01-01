@@ -19,6 +19,8 @@ from __future__ import annotations
 
 import re
 from collections.abc import Collection, Sequence
+from functools import lru_cache
+from itertools import islice
 from typing import Final
 
 from debate_core.retrieval.author_names import natural_order
@@ -67,6 +69,7 @@ _NOT_ONE_PERSON: Final = re.compile(r"\s(?:and|&|with)\s|;|,\s*[A-Z]{2}\b|\d")
 """Two people, or an address: "Port Marsh, CA"."""
 _UNIVERSITY_OF: Final = re.compile(r"\s+(University of [A-Z].*)$")
 """The one institution that is never named after the person before it, as "Mara Quell School of Music" is."""
+_CAPITAL: Final = re.compile(r"\s*[A-Z]")
 _STAR: Final = re.compile(r"[*†]+")
 _A_YEAR_TO_COME: Final = re.compile(r"\s*\((?:expected|anticipated|class of)\b[^()]*\)", re.IGNORECASE)
 _MANY: Final = re.compile(rf"^(?:[\w&’'.-]+ ){{0,3}}?{ROLE}(?<=s)\b", re.IGNORECASE)
@@ -114,23 +117,32 @@ def posts_stand_above(
     the line under it is the next person's: the list opens with a post, or ends with a name.
     `surely`: both."""
 
-    def kind(line: str) -> str:
-        if is_a_name_line(line, names) or len(people_in_one_string(line, at_commas=True)) > 1:
-            return "name"
-        return "post" if _credential_on(line) else ""
+    known = tuple(names)
 
+    def kind(line: str) -> str:
+        return _kind(line, known)
+
+    if index + 1 == len(blocks) or kind(blocks[index + 1]) != "post":
+        return False
     first = last = index
     while first and index - first < _NEAR and kind(blocks[first - 1]):
         first -= 1
     while last + 1 < len(blocks) and last - index < _NEAR and kind(blocks[last + 1]):
         last += 1
-    if last == index or kind(blocks[index + 1]) != "post":
-        return False
     several = any(
         kind(line) == "name" and not same_person(line, blocks[index]) for line in blocks[first : last + 1]
     )
     signs = (several and kind(blocks[first]) == "post", kind(blocks[last]) == "name")
     return all(signs) if surely else any(signs)
+
+
+@lru_cache(maxsize=1024)
+def _kind(line: str, names: tuple[str, ...]) -> str:
+    """Whether `line` is a "name", or several, or a "post". Remembered, as each name on a page asks it of the
+    lines around it."""
+    if is_a_name_line(line, names) or len(people_in_one_string(line, at_commas=True)) > 1:
+        return "name"
+    return "post" if _credential_on(line) else ""
 
 
 def after_the_name(line: str, name: str, others: Sequence[str]) -> str:
@@ -152,10 +164,12 @@ def starred(blocks: Sequence[str], index: int, name: str, others: Sequence[str])
     star = _STAR.search(byline)
     if star is None or star.end() != len(byline.rstrip()) or len(byline) > _LONGEST_LINE:
         return ""
-    notes = [line for line in blocks if re.match(rf"{re.escape(star[0])}\s*[A-Z]", line)]
+    mark = star[0]
+    marked = (line for line in blocks if line.startswith(mark))
+    notes = list(islice((line for line in marked if _CAPITAL.match(line, len(mark)) is not None), 2))
     if len(notes) != 1:
         return ""
-    words = _A_YEAR_TO_COME.sub("", re.split(r"(?<=[a-z)])\.\s", notes[0][len(star[0]) :].strip())[0])
+    words = _A_YEAR_TO_COME.sub("", re.split(r"(?<=[a-z)])\.\s", notes[0][len(mark) :].strip())[0])
     several = len([other for other in others if _stands_in(byline, other)]) > 0
     if several and _MANY.match(words) is None:
         return ""

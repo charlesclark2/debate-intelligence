@@ -11,6 +11,7 @@ from collections.abc import Mapping, Sequence
 from typing import Final
 
 import pytest
+from tests.fixtures.citation.time_limit import within
 
 from debate_core.retrieval.author_notes import SourcePage, author_notes, bylined_names, read_page
 
@@ -335,3 +336,10 @@ def test_an_encyclopedias_author_block_names_the_author_of_an_entry_that_names_n
     assert bylined_names(page(*block), "Silt", unnamed=True) == (MARA,)
     assert bylined_names(page(*block), "Silt", unnamed=False) == ()
     assert bylined_names(page(*block[:3], "More entries"), "Silt", unnamed=True) == ()
+
+
+def test_a_page_of_thousands_of_names_does_not_stall_the_reading() -> None:
+    """Each name asks about the lines around it, and a star about every line of the page."""
+    long = page(*[f"{MARA}*"] * 4000)
+    with within(5):
+        assert said(long) == []

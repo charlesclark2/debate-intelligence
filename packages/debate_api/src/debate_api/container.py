@@ -36,7 +36,7 @@ reads to a directory of its own in the function's ephemeral storage, `/tmp/tub-i
 for a download's sources, and `s3:ListBucket` limited to the prefix `reports/landscape/` with
 `s3:GetObject` under it, for the landscape pages, and `dynamodb:UpdateItem` and `dynamodb:Query` on the three
 kinds of item that hold the counts of how the site is used, and what the three that hold debaters' feature
-requests need (`v1-e42-t31`). The Cognito
+requests need (`v1-e42-t31`) and the three that hold their reviews of the site (`v1-e42-t32`). The Cognito
 calls need no IAM grant: the token-authorized ones send the student's access token through an
 unsigned client, and the OAuth endpoints take the client secret.
 """
@@ -59,7 +59,7 @@ from debate_api.app_logging import configure_app_logging
 from debate_api.configuration import PilotConfiguration, parse_cookie_keys
 from debate_api.cutting import Cutting, may_cut
 from debate_api.landscape_markdown import render_bundle
-from debate_api.state import PilotServices, RequestServices, UsageServices
+from debate_api.state import PilotServices, RequestServices, ReviewServices, UsageServices
 from debate_core.application.card_download import CardDownloadService
 from debate_core.application.caselist.camp_metadata import load_camp_aliases
 from debate_core.application.cut_jobs.service import CutJobService
@@ -77,6 +77,8 @@ from debate_core.application.tub.account_page import AccountPageService
 from debate_core.application.tub.landscape_pages import TOPIC_ROWS_AT_ONCE, LandscapeShelf
 from debate_core.application.tub.landscape_topic_names import landscape_topic_names
 from debate_core.application.tub.request_pages import CoachsRequests, RequestSending
+from debate_core.application.tub.review_asking import ReviewAsking
+from debate_core.application.tub.review_pages import CoachsReviews, ReviewAnswering
 from debate_core.application.tub.sign_in import SignInService
 from debate_core.application.tub.usage_counting import UsageCounting
 from debate_core.application.tub.usage_page import SiteUsage
@@ -102,6 +104,7 @@ from debate_core.integrations.cut_jobs import (
 )
 from debate_core.integrations.cut_jobs.choice_files import ARGUMENT_TAXONOMY_FILE, CutChoiceFiles
 from debate_core.integrations.cut_jobs.feature_requests import DynamoDbFeatureRequests
+from debate_core.integrations.cut_jobs.reviews import DynamoDbReviewAsker, DynamoDbReviews
 from debate_core.integrations.cut_jobs.tub_activity import DynamoDbUsageCounts, build_activity_client
 from debate_core.integrations.docx_file_writer.base_template import load_base_template
 from debate_core.integrations.docx_file_writer.writer import DocxEvidenceFileWriter
@@ -222,6 +225,7 @@ def build_pilot_services(environ: Mapping[str, str]) -> PilotServices:
             )
         return source_stores[prefix]
 
+    counts = _usage_counts(configuration)
     return PilotServices(
         configuration=configuration,
         cookie_keys=cookie_keys,
@@ -267,19 +271,26 @@ def build_pilot_services(environ: Mapping[str, str]) -> PilotServices:
         clock=_now,
         seasons=seasons,
         cutting=_cutting(configuration, audit),
-        usage=_usage(configuration, audit),
+        usage=_usage(counts, audit),
         requests=_requests(configuration, audit),
+        reviews=_reviews(configuration, counts, audit),
     )
 
 
-def _usage(configuration: PilotConfiguration, audit: AuditSink) -> UsageServices | None:
-    """The counts of how the site is used, over the table the function was given, or None while it was given
-    none. The first connection is opened on a thread of its own while the app goes on starting."""
+def _usage_counts(configuration: PilotConfiguration) -> DynamoDbUsageCounts | None:
+    """The counts in the table the function was given, or None while it was given none."""
     if configuration.activity_table is None:
         return None
-    counts = DynamoDbUsageCounts(
+    return DynamoDbUsageCounts(
         partial(build_activity_client, region=configuration.region), table=configuration.activity_table
     )
+
+
+def _usage(counts: DynamoDbUsageCounts | None, audit: AuditSink) -> UsageServices | None:
+    """The counts of how the site is used, or None while there are none. The first connection is opened on a
+    thread of its own while the app goes on starting."""
+    if counts is None:
+        return None
     counting = UsageCounting(store=counts, clock=_now)
     counting.connect()
     return UsageServices(counting=counting, page=SiteUsage(counts=counts, audit=audit, clock=_now))
@@ -296,6 +307,24 @@ def _requests(configuration: PilotConfiguration, audit: AuditSink) -> RequestSer
     return RequestServices(
         sending=RequestSending(store=store, clock=_now),
         coachs=CoachsRequests(store=store, audit=audit, clock=_now),
+    )
+
+
+def _reviews(
+    configuration: PilotConfiguration, counts: DynamoDbUsageCounts | None, audit: AuditSink
+) -> ReviewServices | None:
+    """Debaters' reviews of the site, or None while the function was not told that it may keep them. Whether
+    to ask is read over the counts' own connection, which is open already, because a page waits for it."""
+    if configuration.activity_table is None or counts is None or not configuration.reviews:
+        return None
+    store = DynamoDbReviews(
+        partial(build_dynamodb_client, region=configuration.region), table=configuration.activity_table
+    )
+    asker = DynamoDbReviewAsker(counts, table=configuration.activity_table)
+    return ReviewServices(
+        asking=ReviewAsking(store=asker, days=counts, clock=_now),
+        answering=ReviewAnswering(store=store, clock=_now),
+        coachs=CoachsReviews(store=store, audit=audit, clock=_now),
     )
 
 

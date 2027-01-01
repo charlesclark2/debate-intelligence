@@ -49,6 +49,9 @@ CONCRETE_PATHS: Final = {
     "/cart/added": ["/cart/added"],
     "/feature-request": ["/feature-request"],
     "/feature-request/sent": ["/feature-request/sent"],
+    "/review": ["/review"],
+    "/review/not-now": ["/review/not-now"],
+    "/review/sent": ["/review/sent"],
     "/account": ["/account"],
     "/account/email": ["/account/email"],
     "/account/email/verify": ["/account/email/verify"],
@@ -101,6 +104,9 @@ CONCRETE_PATHS: Final = {
     ],
     "/coach/requests/{key}/delete": [
         "/coach/requests/20261230T180503250000Z-0123456789abcdef0123456789abcdef/delete"
+    ],
+    "/coach/reviews/{key}/delete": [
+        "/coach/reviews/20261230T180503250000Z-0123456789abcdef0123456789abcdef/delete"
     ],
     "/cut": ["/cut"],
     "/cut/{job_id}": ["/cut/0123456789abcdef0123456789abcdef"],

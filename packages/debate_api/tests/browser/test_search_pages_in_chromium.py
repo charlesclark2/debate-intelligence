@@ -249,8 +249,9 @@ class Pilot:
         headers = {name: value for name, value in request.headers.items() if name.lower() != "host"}
         # Chrome's network stack adds Sec-Fetch-Site after Playwright intercepts the request, so it is
         # never here. Chrome sends `same-origin` for a request whose Origin is the page's own, and the
-        # gate checks it on every POST (v1-e39-t07's sign-out); a request from another origin gets none.
-        if headers.get("origin") == self.origin:
+        # gate checks it on every POST (v1-e39-t07's sign-out); a request from another origin gets none. It
+        # sends it with a plain form of the page's own too, whose Referer is the page (v1-e42-t32).
+        if headers.get("origin") == self.origin or headers.get("referer", "").startswith(self.origin + "/"):
             headers["sec-fetch-site"] = "same-origin"
         answer = self.client.request(
             request.method,

@@ -34,7 +34,7 @@ With it:
   have one labelled copy filed under one of its forms, so both rows show `Rising costs`. The rows
   with a scenario go from 1 of 3 to 2 of 3.
 * **Dropped.** `economic collapse` is no scenario. Rank 1 (cluster 2, labelled only by `a1`'s copy
-  `d`) shows none. `a5`'s `economic collapse` was a named heading, so it is no longer a scenario
+  `d`) shows none, so the card above it in its block, `a1`'s copy `a`, names it (`v1-e32-t75`). `a5`'s `economic collapse` was a named heading, so it is no longer a scenario
   heading; `a5`'s other card (cluster 38) is tagged `U: ...`, which labels no role, so `a5` becomes
   a document with no scenario heading and no role label: 2 of 6 advantage documents (`a5`, `a6`), not
   1 of 6. `a1`'s heading is numbered: the team wrote `Scenario 1`, so it stays a scenario heading,

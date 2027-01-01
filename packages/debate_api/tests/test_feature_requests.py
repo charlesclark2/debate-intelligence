@@ -65,9 +65,9 @@ class Site:
             self.world.login.add_account(username, role)
         return cast(Session, self.world.use_session(self.world.session_for(username)))
 
-    def get(self, path: str, username: str = "the.coach") -> Any:
+    def get(self, path: str, username: str = "the.coach", **headers: str) -> Any:
         self.as_(username)
-        return self.world.browser.get(path)
+        return self.world.browser.get(path, headers=headers)
 
     def main(self, path: str, username: str = "the.coach") -> str:
         answer = self.get(path, username)

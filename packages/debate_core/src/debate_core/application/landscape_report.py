@@ -59,6 +59,11 @@ as top cards do, by teams then cluster id, up to N per position. Per kind, a doc
 holding a card counted for a position of that kind, and the report counts those holding an impact
 card among them, so it can say how many carry no labelled impact.
 
+A **framework card** (`v1-e32-t75`), whose tag says how to compare impacts or which ethics to judge by and
+which sits under no impact heading, is no impact card. Per position the report carries its most-read one,
+ranked as impact cards are, for a row of its own in report.md. It fills no chain role, is never the card
+above a row, and still counts in the position's rounds and teams and in its top cards.
+
 ## Advantages by affirmative (`v1-e32-t15`)
 
 Under each aff `v1-e32-t09` assigned rounds to, and each mechanism under it, the advantages those
@@ -82,15 +87,16 @@ side never does. Per DA and advantage:
 * **A row's internal link** is, per labelled copy, the nearest card above it in its file under the same
   position heading that is counted for the position and labelled an internal link; the row shows the
   tag the most teams' copies have, ties by tag. With none, and only then, the row carries the tag of
-  the card directly above a copy in its block when that card is not an impact card: the card above it
-  in the file, for report.md, never called an internal link.
+  the card directly above a copy in its block when that card is not an impact card or a framework
+  card: the card above it in the file, for report.md, never called an internal link.
 * **A row's link** (`v1-e32-t27`) is found as its internal link is, the nearest card above a labelled
   copy that is labelled a link, for report.md only.
-* **What names a row** (`v1-e32-t25`) is the first of its scenario, its internal link, its link, its own
-  tag and the card above it (:func:`~debate_core.arguments.landscape.link_chains.rank_name`). An internal
-  link, link or card above holding a word of a caselist school or team code is not kept on
-  the row, so impact_cards.csv never quotes one. Such a text the row reaches, its own tag included, is
-  counted and the next source names the row; a row nothing names is left out and counted.
+* **What names a row** (`v1-e32-t25`) is the first of its scenario, its internal link, its link and the
+  card above it (:func:`~debate_core.arguments.landscape.link_chains.rank_name`), never its own tag, which
+  the impact table already shows (`v1-e32-t75`). An internal link, link or card above holding a word of a
+  caselist school or team code is not kept on the row, so impact_cards.csv never quotes one. Such a text
+  the row reaches is counted and the next source names the row; a row nothing names is left out and
+  counted.
 * **Its link chain** is its most-read cluster per role, ranked as impact cards are, by the teams of the
   copies labelled with the role; the impact role is the impact section's first row.
 * **Its impact cards** are the counted cards whose roles hold its impact: `v1-e32-t10`'s impact cards,
@@ -109,8 +115,7 @@ word of a caselist school or team code keeps its rank, teams, cite and source, a
 the report counts those rows per table (:class:`~debate_core.domain.landscape_report.TableTagsWithheld`).
 The words are :func:`~debate_core.arguments.landscape.link_chains.caselist_words`, built once per report
 for every text it withholds, so no table and no lead-in holds a tournament's word back (the PM's ruling
-(b) of 2026-10-27). An impact row's own tag is left out after what names the row is read, so a withheld
-tag is still passed over and counted there.
+(b) of 2026-10-27). A Framework row's withheld tag is counted with the impact tables'.
 
 ## What never leaves this module
 
@@ -158,6 +163,7 @@ from debate_core.arguments.landscape.analytic_texts import (
     top_texts,
 )
 from debate_core.arguments.landscape.headings import NormalizedHeading
+from debate_core.arguments.landscape.impacts import is_framework_tag
 from debate_core.arguments.landscape.kritikal_aff import KritikalAffInputs
 from debate_core.arguments.landscape.link_chains import (
     CardScenario,
@@ -608,6 +614,10 @@ class LandscapeReportService:
         impact_cards, impact_withheld = _without_withheld_tags(
             [chains.with_lead_in(card) for card in impact_cards], words
         )
+        framework_cards, framework_withheld = _without_withheld_tags(
+            [card for stats in positions if stats.kind in IMPACT_KINDS for card in chains.framework(stats)],
+            words,
+        )
         chain_cards, chain_withheld = _without_withheld_tags(
             [card for stats in positions if stats.kind in IMPACT_KINDS for card in chains.chain(stats)], words
         )
@@ -673,6 +683,7 @@ class LandscapeReportService:
             },
             top_cards=tuple(top_cards),
             impact_cards=tuple(impact_cards),
+            framework_cards=tuple(framework_cards),
             impact_coverage=tuple(
                 _impact_coverage(kind, taxonomy, card_reads, labelled) for kind in IMPACT_KINDS
             ),
@@ -681,7 +692,9 @@ class LandscapeReportService:
                 chains.coverage(kind, positions, impact_cards, chain_cards) for kind in IMPACT_KINDS
             ),
             table_tags_withheld=TableTagsWithheld(
-                impact_cards=impact_withheld, chain_cards=chain_withheld, top_cards=top_withheld
+                impact_cards=impact_withheld + framework_withheld,
+                chain_cards=chain_withheld,
+                top_cards=top_withheld,
             ),
             unclassified=UnclassifiedSummary(
                 cards=cards,
@@ -1080,6 +1093,10 @@ class _LinkChains:
         """`v1-e32-t10`'s impact card, or under an advantage a card a harms heading labels (`v1-e32-t29`)."""
         return card is not None and ChainRole.IMPACT in self._roles(card, kind)
 
+    def _is_framework(self, card: LandscapeCard | None, kind: PositionKind) -> bool:
+        """A card whose tag says how to compare impacts, under no heading labelling one (`v1-e32-t75`)."""
+        return card is not None and is_framework_tag(card.tag) and not self._is_impact(card, kind)
+
     def _words(self, card: LandscapeCard, position: Position) -> CardScenario:
         """The card's scenario under `position`, named by `v1-e32-t14`'s words, its dropped forms skipped."""
         return card_scenario(
@@ -1122,6 +1139,15 @@ class _LinkChains:
             self._withheld[position_id] = len(withheld)
             self._shown[position_id] = {name: found for name, found in used.items() if name not in withheld}
         return self._shown[position_id]
+
+    def framework(self, stats: PositionStats) -> list[TopCard]:
+        """The position's most-read framework card, or none, ranked as its impact cards are."""
+        reads = {
+            key: rounds
+            for key, rounds in self._reads.get(stats.position_id, {}).items()
+            if self._is_framework(self._cards.get(key), stats.kind)
+        }
+        return _ranked(TopCard, stats.position_id, reads, self._cards, self._range, self._caselist, 1)
 
     def chain(self, stats: PositionStats) -> list[ChainCard]:
         """The position's most-read card for each role a team labelled, in role order."""
@@ -1185,7 +1211,6 @@ class _LinkChains:
                 LeadInSource.SCENARIO: shown,
                 LeadInSource.INTERNAL_LINK: labelled_internal,
                 LeadInSource.LINK: labelled_link,
-                LeadInSource.TAG: row.tag,
                 LeadInSource.CARD_ABOVE: card_above,
             },
             words,
@@ -1224,7 +1249,8 @@ class _LinkChains:
         return None
 
     def _card_above_tag(self, card: LandscapeCard, kind: PositionKind) -> str | None:
-        """The tag of the card directly above `card` in its block, unless that card is an impact card."""
+        """The tag of the card directly above `card` in its block, unless that card is an impact card or a
+        framework card."""
         number = self._place[(card.source_sha256, card.element_index)]
         if number == 0:
             return None
@@ -1232,7 +1258,7 @@ class _LinkChains:
         same_block = prior.headings == card.headings and all(
             prior.answers(index) == card.answers(index) for index in range(len(card.headings))
         )
-        if not same_block or self._is_impact(prior, kind):
+        if not same_block or self._is_impact(prior, kind) or self._is_framework(prior, kind):
             return None
         return prior.tag
 

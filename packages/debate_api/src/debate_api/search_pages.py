@@ -33,6 +33,12 @@ with nothing of what it was (:mod:`debate_api.usage_counts`). *Back to results* 
 search the student has had, so their links carry `again=1` and it is not counted a second time. The audit's
 own record has always counted both, and still does.
 
+## Asked to review the site (`v1-e42-t32`)
+
+At the bottom of the empty search page and of a page of results, a debater is now and then asked how well the
+site works for them. Whether this page does is :mod:`debate_api.reviews`'s to say, last of all, once the page
+has its results. A page that says something went wrong asks nobody.
+
 Every lease applies the suppression list the holder last read, so a removed card is gone from
 results, its page and its copy within five minutes (:class:`~debate_core.application.
 search_index_holder.ScreenedSearch`).
@@ -111,6 +117,7 @@ from pydantic import ValidationError
 from starlette.datastructures import QueryParams
 
 from debate_api.copy_card import copied_card
+from debate_api.reviews import review_asking
 from debate_api.state import PilotState, pilot_state
 from debate_api.usage_counts import count_use
 from debate_core.application.search_index_holder import (
@@ -120,6 +127,7 @@ from debate_core.application.search_index_holder import (
 )
 from debate_core.application.season_indexes import is_season, season_label
 from debate_core.application.tub.access_audit import AccessNotRecorded
+from debate_core.application.tub.reviews import LONGEST_REVIEW, Helped
 from debate_core.application.tub.sessions import Session
 from debate_core.application.tub.usage import UsageCount
 from debate_core.domain.caselist import Event, Side
@@ -368,6 +376,9 @@ def _render_search(
         side_caselist_only=SearchNotice.SIDE_CASELIST_CARDS_ONLY in notices,
         since_caselist_only=SearchNotice.FIRST_SEEN_CASELIST_CARDS_ONLY in notices,
         problem=problem,
+        asking=review_asking(request) if problem is None else None,
+        helped_choices=[(answer.value, answer.words) for answer in Helped],
+        longest_review=LONGEST_REVIEW,
     )
 
 

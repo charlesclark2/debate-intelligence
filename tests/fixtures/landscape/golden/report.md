@@ -29,9 +29,9 @@ How to read the numbers:
 * **New** means first disclosed after the previous snapshot.
 * A card under an `AT:` heading answers a position and never counts as reading it, and so does a card placed under a position in a round on the other side: a `Midterms DA` block in an affirmative file is the 2AC answering it.
 * Each position's 5 most-read cards are in `top_cards.csv`, where near-duplicate copies of a card count as one card.
-* **Impact cards**, under each advantage and DA, are up to 3 of its cards labelled as an impact, ranked by the teams reading them: a heading over the card says `impact` or `impacts` (not `no impact`, `impact defense` or `impact turn`) or `turns case`, or its tag opens with an impact word such as `extinction`, `existential` or `the impact`. Under an advantage, a heading saying `harms` or `harm` labels its impact too: debaters call that part of an advantage its impact. Only the labelled copies of a card count. An impact nobody labelled is not found, so each kind says how many of its documents carry no labelled impact. They are also in `impact_cards.csv`.
-* **What each impact runs through**, under its impact cards, names each rank by the first of these it has, marked with where the name came from: its **scenario**, heading words two or more teams use under the position (a `Scenario 1` heading's name, a named heading, or the words beside an impact or internal-link label, such as `Dome impact`), and where the coach has listed a position's scenarios only the coach's names, each with the teams of every heading listed under it; its **internal link**, the nearest card above it under the same position heading that a heading or its tag labels an internal link; its **link**, the nearest such card that a heading or its tag labels a link, never an answer such as `no link`, `link turn` or `non-unique`; the impact card's own **tag**; and the **card above** it, the card directly above it in its block when that is not an impact card itself: where it sits, not what it does. None is guessed. A rank with none of these is left out, and the position says how many were. A scenario name or a tag holding a word of a caselist school or team code is withheld, and the next one names the rank.
-* **The link chain** of each advantage and DA is its most-read card for each role a team labelled, by a heading under the position or the tag's first words: uniqueness (`U`, `UQ`), link, internal link (`IL`) and impact, and for an advantage inherency and solvency. An `AT:` heading, a heading naming two roles, and a card that answers the position or is read on the other side fill no role. A role no team labelled says so.
+* **Impact cards**, under each advantage and DA, are up to 3 of its cards labelled as an impact, ranked by the teams reading them: a heading over the card says `impact` or `impacts` (not `no impact`, `impact defense` or `impact turn`) or `turns case`, or its tag opens with an impact word such as `extinction`, `existential` or `the impact`. Under an advantage, a heading saying `harms` or `harm` labels its impact too: debaters call that part of an advantage its impact. Only the labelled copies of a card count. An impact nobody labelled is not found, so each kind says how many of its documents carry no labelled impact. They are also in `impact_cards.csv`. The **Framework** row, last in the table, is the most-read card under the position that says how to compare impacts or which ethics to judge by: it is not an impact, so it has no rank.
+* **What each impact runs through**, under its impact cards, names a rank by the first of these it has, marked with where the name came from: its **scenario**, heading words two or more teams use under the position (a `Scenario 1` heading's name, a named heading, or the words beside an impact or internal-link label, such as `Dome impact`), and where the coach has listed a position's scenarios only the coach's names, each with the teams of every heading listed under it; its **internal link**, the nearest card above it under the same position heading that a heading or its tag labels an internal link; its **link**, the nearest such card that a heading or its tag labels a link, never an answer such as `no link`, `link turn` or `non-unique`; and the **card above**: only the card that stands just before the impact in its block, which may not be its link. An impact or a framework card just before it names nothing. None is guessed. A rank with none of these is left out, since the table above already shows its tag, and each kind says how many were. A scenario name or a tag holding a word of a caselist school or team code is withheld, and the next one names the rank.
+* **The link chain** of each advantage and DA is its most-read card for each role a team labelled, by a heading under the position or the tag's first words: uniqueness (`U`, `UQ`), link, internal link (`IL`) and impact, and for an advantage inherency and solvency. An `AT:` heading, a heading naming two roles, a framework card, and a card that answers the position or is read on the other side fill no role. The roles no team labelled are on one line under the table.
 * **Tags left empty**: a tag holding a word of a caselist school or team code is withheld wherever the report quotes one. In the impact cards, the link chains, `top_cards.csv` and `impact_cards.csv` its cell is left empty and its row kept, with its rank, teams and cite: 0 in the impact cards, 0 in the link chains and 0 in `top_cards.csv`. A tournament's words are not withheld: they are as often the topic's own words, and name no team without a team code.
 * **Trends** compare this week's window with the previous one. A round counts in the week its file was first disclosed, whatever path it was later filed under, and a position's share is the teams that read it that week on its own side over the week's teams disclosing on that side: this week 4 on the affirmative and 4 on the negative, the previous 3 and 4. **NEW** is read for the first time on this topic; **RISING** and **FALLING** moved by at least 5 points with at least 3 teams reading it in one of the two weeks; everything else is **STEADY**. Every position's row is in `trends.csv`.
 
@@ -66,7 +66,7 @@ Advantage documents with no labelled impact: 3 of 6 (50.0%).
 Advantage documents with no scenario heading and no role label: 1 of 6 (16.7%).
 
 * Impact rows: 3; with a scenario two or more teams name: 1.
-* Ranks named by a scenario: 1; by an internal link: 0; by a link: 0; by the impact card's tag: 2; by the card above it: 0; left out: 0.
+* Ranks named by a scenario: 1; by an internal link: 0; by a link: 0; by the card above it: 0; left out: 2.
 * Scenario names withheld for holding a word of a caselist school or team code: 0.
 * Tags withheld for holding a word of a caselist school or team code: 0.
 * Positions with no labelled card, by role: uniqueness 2 of 2, link 2 of 2, internal link 1 of 2, impact 1 of 2, inherency 2 of 2, solvency 1 of 2.
@@ -82,19 +82,15 @@ Advantage documents with no scenario heading and no role label: 1 of 6 (16.7%).
 What each impact runs through:
 
 * Rank 1: economic collapse (scenario)
-* Rank 2: Bulk purchasing lowers drug prices (tag)
-* Rank 3: Extinction from a debt crisis (tag)
 
 Link chain:
 
 | Role | Teams | Tag | Cite |
 |---|---|---|---|
-| Uniqueness |  | no labelled card |  |
-| Link |  | no labelled card |  |
-| Internal link |  | no labelled card |  |
 | Impact | 1 | 2. Extinction from economic collapse | Okafor 25 |
-| Inherency |  | no labelled card |  |
 | Solvency | 1 | Single payer solves within a year | Reyes 25 |
+
+No labelled card: uniqueness, link, internal link, inherency.
 
 **Innovation advantage** (`innovation-advantage`): no labelled impact card.
 
@@ -102,12 +98,9 @@ Link chain:
 
 | Role | Teams | Tag | Cite |
 |---|---|---|---|
-| Uniqueness |  | no labelled card |  |
-| Link |  | no labelled card |  |
 | Internal link | 1 | Single payer frees capital for research | Moreau 25 |
-| Impact |  | no labelled card |  |
-| Inherency |  | no labelled card |  |
-| Solvency |  | no labelled card |  |
+
+No labelled card: uniqueness, link, impact, inherency, solvency.
 
 ### Theory
 
@@ -144,7 +137,7 @@ DA documents with no labelled impact: 2 of 6 (33.3%).
 DA documents with no scenario heading and no role label: 2 of 6 (33.3%).
 
 * Impact rows: 4; with a scenario two or more teams name: 1.
-* Ranks named by a scenario: 1; by an internal link: 0; by a link: 1; by the impact card's tag: 2; by the card above it: 0; left out: 0.
+* Ranks named by a scenario: 1; by an internal link: 0; by a link: 1; by the card above it: 0; left out: 2.
 * Scenario names withheld for holding a word of a caselist school or team code: 1.
 * Tags withheld for holding a word of a caselist school or team code: 0.
 * Positions with no labelled card, by role: uniqueness 3 of 4, link 2 of 4, internal link 3 of 4, impact 2 of 4.
@@ -160,7 +153,6 @@ DA documents with no scenario heading and no role label: 2 of 6 (33.3%).
 What each impact runs through:
 
 * Rank 1: Spending triggers a debt spiral (link)
-* Rank 2: Spending triggers a debt spiral (tag)
 * Rank 3: recession (scenario)
 
 Link chain:
@@ -178,10 +170,9 @@ Link chain:
 
 | Role | Teams | Tag | Cite |
 |---|---|---|---|
-| Uniqueness |  | no labelled card |  |
 | Link | 1 | The link: reform polls badly | Ward 26 |
-| Internal link |  | no labelled card |  |
-| Impact |  | no labelled card |  |
+
+No labelled card: uniqueness, internal link, impact.
 
 **Hospital closures DA** (`hospital-closures-da`)
 
@@ -189,29 +180,17 @@ Link chain:
 |---|---|---|---|---|
 | 1 | 1 | Rural hospitals close under single payer | Duarte 26 |  |
 
-What each impact runs through:
-
-* Rank 1: Rural hospitals close under single payer (tag)
-
 Link chain:
 
 | Role | Teams | Tag | Cite |
 |---|---|---|---|
-| Uniqueness |  | no labelled card |  |
-| Link |  | no labelled card |  |
-| Internal link |  | no labelled card |  |
 | Impact | 1 | Rural hospitals close under single payer | Duarte 26 |
+
+No labelled card: uniqueness, link, internal link.
 
 **Provider strikes DA** (`provider-strikes-da`): no labelled impact card.
 
-Link chain:
-
-| Role | Teams | Tag | Cite |
-|---|---|---|---|
-| Uniqueness |  | no labelled card |  |
-| Link |  | no labelled card |  |
-| Internal link |  | no labelled card |  |
-| Impact |  | no labelled card |  |
+No labelled card: uniqueness, link, internal link, impact.
 
 ### Counterplans
 

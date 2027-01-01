@@ -1,5 +1,5 @@
-// The Cut a card pages' own script (v1-e42-t04), loaded after app.js on those pages alone, so no other
-// page grows by it. app.js sends their forms, as it sends every POST, and does Copy card.
+// The Cut a card pages' own script (v1-e42-t04), loaded after app.js on those pages, and on a search page that
+// asks for a review (v1-e42-t32), so no other page grows by it. app.js sends their forms, as it sends every POST, and does Copy card.
 //
 // A running cut's page names its status path in [data-tub-cut-status]. The script asks it every three
 // seconds, shows what the cut is doing, and loads the page again when it is over, so the card itself is
@@ -101,6 +101,49 @@
     box.focus();
     event.preventDefault();
   });
+
+  // The box that asks a debater to review the site (v1-e42-t32). app.js sends both of its forms. A review that
+  // was kept puts the thank-you in the box's place. "Not now" and Escape close the box at once, whatever the
+  // answer: the server asked only once. Escape is left alone in a field outside the box, where it has a meaning
+  // of its own, and while a review is on its way. Nothing here moves the focus.
+  //
+  // The forms go out as plain ones, which work without this script. The field for words is off until this turns
+  // them into POSTs, so that no words are ever in an address.
+  const review = document.querySelector("[data-tub-review]");
+  if (review) {
+    const notNow = review.querySelector("[data-tub-review-not-now]");
+    const answer = review.querySelector("[data-tub-review-send]");
+    const send = answer.querySelector("button");
+    const words = review.querySelector("[data-tub-review-words]");
+    answer.method = "post";
+    notNow.method = "post";
+    words.hidden = false;
+    words.querySelector("textarea").disabled = false;
+    notNow.addEventListener("submit", () => {
+      review.hidden = true;
+    });
+    review.addEventListener("tub-refused", (event) => {
+      if (event.detail.sent === true) {
+        review.hidden = true;
+        document.querySelector("[data-tub-review-done]").textContent = event.detail.message;
+        event.preventDefault();
+      }
+    });
+    document.addEventListener("keydown", (event) => {
+      const field = event.target instanceof Element ? event.target.closest("input, select, textarea") : null;
+      if (
+        event.key === "Escape" &&
+        !event.isComposing &&
+        !event.defaultPrevented &&
+        !event.repeat &&
+        !review.hidden &&
+        !send.disabled &&
+        (!field || review.contains(field))
+      ) {
+        notNow.requestSubmit();
+      }
+    });
+  }
 
   // On the way down, so a "no" is heard before app.js would send the form.
   document.addEventListener(

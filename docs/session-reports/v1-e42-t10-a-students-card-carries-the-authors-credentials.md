@@ -6,19 +6,22 @@
 | Spec | [`plan_specs/v1/e42-student-web-card-cutting/t10-a-students-card-carries-the-authors-credentials.yaml`](../../plan_specs/v1/e42-student-web-card-cutting/t10-a-students-card-carries-the-authors-credentials.yaml) |
 | Epic / release | `v1-e42-student-web-card-cutting` / `v1.9` |
 | Branch | `task/v1-e42-t10-a-students-card-carries-the-authors-credentials` |
-| Session status | PARTIAL. Parts 1 and 2 of 5 are merged and part 3 is built. Part 4's replay fails one line of the pin's rule, so nothing is released or pinned. The Goal stays InProgress |
+| Session status | PARTIAL. Parts 1 to 3 of 5 and part 4's replay are merged. This change is part 4's release and pin of `cite.choose` 1.1.0, by the PM's ruling. Part 5 is the operator's and the coach's. The Goal stays InProgress |
 
 ## Summary
 
-**Part 3 is built, and part 4 stopped before the pin (2026-12-31).** The cut worker is wired to ask for the author's credentials, and the pages have the
-coach's words for them. The step runs only once a version of `cite.choose` is pinned.
+**`cite.choose` 1.1.0 is released and pinned (2026-12-31),** by the PM's ruling on my question from part 4. The replay's quals score is still 0.538, under the
+0.65 the rule asked for, and [cite-accuracy.md](../data/cite-accuracy.md#a-students-web-cut-v1-e42-t10) keeps that as a miss. See
+[The release and the pin](#the-release-and-the-pin).
 
-**The replay fails one line of the rule, so there is no release and no pin.** The way the web would use 1.1.0 scores 0.538 on quals, and the rule asks for at
-least 0.65. Every other line passes: the rise is clear of chance, no other field falls, and both counts are 0. Six of the 26 scored cards are never asked
-about, because the page confirms no author for them, and that alone caps the web at 0.769. The figures are in [Part 4](#part-4-the-replay-and-no-pin).
+**Nothing that runs changes at the merge.** Dev's web cuts gain the credentials at the next deploy of the tub and then the worker. The coach's prod command
+line gains the whole step with the next stable build after the promotion. See [who gains what](#what-changes-with-the-pin-and-for-whom).
 
-**Nobody's cards or pages change at this merge or at the next deploys.** There is [one question for the PM](#one-question-from-part-4), about that
-threshold. I recommended 0.65 from the coach's way of using the step, before the web's way had been measured.
+**Prod waits for the coach's sample.** The promotion runbook now starts with a check that says `STOP` until ten new cards have been read and recorded as
+passed.
+
+**Part 3 and part 4's replay were done on 2026-12-31 and are merged:** the worker is wired to the step and the pages have the coach's words. See
+[Part 3](#part-3-the-worker-and-the-pages) and [Part 4](#part-4-the-replay-and-no-pin).
 
 **Part 2 was built on 2026-12-31 and is merged:** the code the command line and the worker share. See [Part 2](#part-2-the-shared-code).
 
@@ -372,6 +375,8 @@ In `~/.debate-intelligence/t10-model-credentials/`, made by the site's own code 
 
 ## Part 4: the replay, and no pin
 
+**This section is how part 4 stood before the PM's ruling.** What came after is in [The release and the pin](#the-release-and-the-pin).
+
 **1.1.0 is not released or pinned.** `cite.choose` stays a draft, and `config/promoted.yaml`, `prompts/prompts.lock.json`, the constant and
 `test_promotion_manifest.py` are as they were.
 
@@ -425,6 +430,81 @@ points of room", and didn't work out that the web's rules cap it at 20 of 26, or
 2. **Keep 0.65 and don't pin.** Students keep cards with few credentials until something raises the score.
 3. **Ask about more cards.** Asking when no author is confirmed would show credentials beside an author the site only guessed. Reading linked pages needs a new
    policy sentence and the coach's approval. Both undo rulings of 2026-12-30.
+
+## The release and the pin
+
+### The PM's ruling on the pin, 2026-12-31
+
+Option 1. The 0.65 line no longer decides the pin, and stays a recorded miss at 0.538. The whole ruling is in the third [PM review](#pm-review) below. The
+brief asks for:
+
+1. The release of 1.1.0, shown to change no request.
+2. The pin under `high_volume`, with the constant in the same commit and the tied test.
+3. In cite-accuracy.md, dated: the miss, why it was pinned all the same, what guards prod, and that a later version must score at least 0.538 the web's way.
+   `--rule web` gets that level.
+4. The coach's sample in the runbook's promotion steps, so that it can't be overlooked.
+5. This report says what changes and for whom. A demand for a new report stops the work.
+
+### What was built
+
+* **The release and the pin are one commit, `4ed753e`.** It sets the prompt's status, its entry in the lock file, the pin and `PROMOTED_CITE_CHOOSE_VERSION`. It
+  also corrects the comments and tests that said none is promoted.
+* **The web rule's level is 0.538** in `tests/evals/cites/comparison.py`, and its docstring says that it is the pinned version's own score the web's way.
+* **The runbook's step is `cite_choose_sample`,** a read-only block. It compares the pins on `origin/dev` and `origin/main`. It says `STOP` until the sample's row
+  for dev's version says `Passed`. It is the first step of every promotion and comes again just before the merge.
+* **The constant is read through a small function (`33f9045`).** With a version pinned, the type check called the case of no pin impossible and failed. That case has to
+  stay, for when the pin is taken out. Nothing else about the step changed, and the file passes the type check with the pin and without it.
+* **`v1-e05-t26` is merged in.** Its new prices made one conflict, in `test_cut_job_anthropic.py`. The cite call there is now counted at the new price.
+
+### The release changes no request
+
+A recorded answer is found by the prompt's id, version, variables and schema, and the status isn't one of them. I also replayed the recorded answers before the
+release, after it, and again after merging `v1-e05-t26`. No model was called.
+
+| Replay | Score before and after | Difference between the reports |
+|---|---|---|
+| 30 golden cards, the web's way | 0.821 (quals 0.538) | Only the prompt's status and the commit |
+| 30 golden cards, the coach's way | 0.880 | The same |
+| The second set, 13 cards | 0.931 | The same |
+
+The folder of recorded answers holds 85 files before and after. The two golden cards that had no recorded answer the web's way still have none.
+
+**The promotion check asks for no report.** `compare_evals.py gate` between `origin/main` and this branch passes, and says "`cite.choose` (high_volume): not
+pinned → 1.1.0, gated by name only". So nothing automatic compares this prompt's scores, which is why the runbook's step matters.
+
+### What changes with the pin, and for whom
+
+| Who | When | What |
+|---|---|---|
+| Everybody | At the merge | Nothing that runs |
+| Students' web cuts in dev | After the next deploy of the tub and then the worker, with cutting off first and never on a Wednesday | A card whose page confirms an author and states no credentials gets the ones the article states, and nothing else from the model. Both of the coach's new sentences can show. About $0.008 more a card at the middle and $0.013 at the worst (estimated: the proposal's counts, plus the 10% that `v1-e05-t26` adds) |
+| The coach's command line on dev | Nothing | Dev's setting already asks for 1.1.0 |
+| The coach's command line on prod | The next stable build after the promotion | The step in full: author, date and credentials, and up to three linked pages. Until then prod asks nothing |
+| `find`, `search --auto-cut` and `daily` | With the command line they are part of | The same as `cut`, because they cite through the same code. `fetch` asks no model |
+| Students' web cuts in prod | After the coach's sample, the promotion, and prod's deploys of the tub and then the worker | The same as in dev |
+| The evals of card spans | Nothing | They don't ask for a cite |
+
+**Turning it off again** was tried. With `4ed753e` reverted, the worker and the command line ask nothing, Cut a card shows its old sentence, and 759 tests pass. I
+then undid the revert. A pull request lands on `dev` as one commit, though, so reverting that commit would also take out the runbook's step and the sample's record.
+The runbook says to take out the release and the pin and keep the record.
+
+### How it was tested
+
+* **Neither half passes alone:** the pin without the constant fails 1 test, the constant without the pin 3, and the pin without the release 1.
+* **The web rule** failed first at 0.538 under the old level. Now 0.538 passes and 0.537 fails.
+* **The runbook's step** runs in the operator's shell, zsh, with a made-up version. Three planted faults were caught: `STOP` printed as `OK`, a `Failed` row that passes, and
+  a zsh quirk that made my first version say `OK` when it couldn't read the pins. The first two were caught on the final wording as well.
+
+### Questions for the PM
+
+None of them holds up the merge.
+
+1. **Should all ten cards of the sample be web cuts?** On the command line a role can come from the author's own page, which the article doesn't state, so a right card
+   would fail. The command line also doesn't say that a model wrote it. **I recommend yes.** The runbook has your words, at least five, and says that all ten may be.
+2. **Should the promotion pull request's template also name the step?** It is in `.github`, outside this task's packages, so I left it. **I recommend a one-line task**
+   before the next promotion.
+3. **Is it right that the cards are taken in the order they were cut, and none is swapped?** I added that, so that nobody can pick the sample, and that only counts are
+   recorded. **I recommend keeping both.**
 
 ## The proposal
 
@@ -759,21 +839,31 @@ will need its own recording and its own move of the pin.
 
 | Node | Status | Notes |
 |---|---|---|
-| The one build node | PARTIAL | Parts 1 to 3 of 5 are built. Part 4's replay is done, with no pin. Part 5 is the operator's, and waits for a pin |
+| The one build node | PARTIAL | Parts 1 to 4 of 5 are built, and 1.1.0 is released and pinned. Part 5 is the operator's and the coach's |
 
 ## Acceptance criteria
 
 | Criterion | Status | Evidence |
 |---|---|---|
 | ac1: the proposal is ruled on | PASS | Accepted with changes on 2026-12-30: see [the rulings](#the-pms-rulings-2026-12-30) |
-| ac2: a web card carries the credentials, and the harvested cite when the step fails | PASS, with the step turned on in the test | `test_cut_job_credentials.py`, through the worker's own job, shown failing first. No web card gets them until a version is pinned |
-| ac3: no cut passes $0.75, and each added page obeys the worker's rules | PASS, with the step turned on in the test | The same file: near the limit the step makes two calls, one or none, and the job never passes $0.75. No page is added: linked pages are off, and a test holds that none is asked for |
-| ac4: the page's words, and one dev web cut | NOT RUN | The words, the line for a card with none and the Word file pass their tests. The dev web cut is the operator's, and can't have the credentials before a pin |
+| ac2: a web card carries the credentials, and the harvested cite when the step fails | PASS | `test_cut_job_credentials.py`, through the worker's own job, shown failing first. The version it uses is now the pinned one |
+| ac3: no cut passes $0.75, and each added page obeys the worker's rules | PASS | The same file, at `v1-e05-t26`'s prices: near the limit the step makes two calls, one or none, and the job never passes $0.75. No page is added: linked pages are off, and a test holds that none is asked for |
+| ac4: the page's words, and one dev web cut | NOT RUN | The words, the line for a card with none and the Word file pass their tests. The dev web cut is the operator's. It can have the credentials after the next deploy of the tub and then the worker |
 | ac5: an arXiv link carries the abstract page's cite | NOT RUN here | Built by `v1-e42-t33`, whose Goal is still InProgress for the operator's check. Left out of this task by the brief |
 
 The Goal stays InProgress, so this merges as partial.
 
 ## Files changed
+
+**The release and the pin:**
+
+* `prompts/cite/choose@1.1.0.md`, `prompts/prompts.lock.json`, `config/promoted.yaml`.
+* `debate_core`: `application/cite_choice.py`, and words only in `application/settings.py` and `application/cut_jobs/page_words.py`.
+* `debate_workers`: a docstring in `container.py`.
+* The eval: `tests/evals/cites/comparison.py`, and a docstring in `scripts/run_cite_eval.py`.
+* Tests: `test_promotion_manifest.py`, `test_cite_choose_version_setting.py`, `test_cut_command.py`, `test_cut_job_worker.py`, `test_cut_job_anthropic.py`,
+  `test_cut_job_parity.py`, `test_cut_job_credentials.py` (a docstring), `test_cite_comparison.py`, `tests/scripts/test_promotion_cite_sample.py` (new).
+* Documents: ADR-0021, `docs/data/cite-accuracy.md`, the runbooks `dev-to-main-promotion.md`, `prompt-promotion.md` and `cut-worker.md`, and this report.
 
 **Parts 3 and 4:**
 
@@ -811,11 +901,38 @@ The Goal stays InProgress, so this merges as partial.
 | Part 1: 6 (18 cases) | 0 | About 0.5 (measured) |
 | Part 2: 15 (46 cases), and 2 more cases of existing tests | 2 | About 15 on a very busy Mac, run one after another (measured) |
 | Parts 3 and 4: 9 (19 cases), and more cases of 5 existing tests | 0 | About 15 on a very busy Mac, run one after another (measured) |
+| The release and the pin: 2 (5 cases), and more cases of existing tests | 2 | About 1 (measured) |
+
+The two removed with the pin were replaced. One held that a cut with no version set asks no model. The other held the constant to the pin, which the tied prompts' test
+now does.
 
 The two removed in part 2 were replaced. One held that a configuration error at the call ends the cut, which ruling 4 changes. The other held that the pin
 is absent, which the test of the constant and the pin now covers.
 
 ## Checks
+
+**The release and the pin:**
+
+| Check | Result |
+|---|---|
+| `uv run scripts/validate_specs.py`, `check_links.py`, `check_command_blocks.py --base origin/dev` | OK |
+| `ruff check .`, `ruff format --check .` | OK |
+| `pyright`, the whole project | 0 errors, after `33f9045`. It found 1 error before that |
+| `lint-imports`, `scripts/check_thin_handlers.py` | 24 kept, 0 broken; OK |
+| `compare_evals.py gate`, from `origin/main` to this branch | Passes, and asks for no report |
+| The affected set, once: `.venv/bin/python scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` | **Stopped at its 600-second limit** on a busy Mac, at 69% of the first pass. No test had failed. It never reached the slow tests. The selection was 673 files, because `settings.py` changed |
+| The changed test files and every file that names the changed code, by name: 51 files | 2,931 passed |
+| The slow tests of 11 of the 12 selected files that have them, by name | 110 passed, 1 skipped (LibreOffice isn't installed here) |
+| After `33f9045`: the tests of the step, the worker, `cut`, the manifest, the runbooks and `tests/docs` | 754 passed |
+| The smoke tests of `cut`, `find` and `daily`, by name, because the pin reaches those commands | 20 passed, before `v1-e05-t26` was merged in |
+
+**Left to the pull request's CI,** which must be green before the merge: the rest of the affected set, the slow tests in
+`tests/scripts/test_affected_tests_planted_breaks.py`, `tests/smoke`, and the command line's `bucket_mode` tests. No file in the last two changed. The change to
+`settings.py` makes CI run every test.
+
+The two browser files that failed once in the last part, `test_cut_page_in_chromium.py` and `test_web_cut_dev_journey.py`, passed at the first try.
+
+`origin/dev` has since gained only the refreshed `ROADMAP.md` and docs index, which merge with no conflict (checked, not merged).
 
 **Parts 3 and 4:**
 
@@ -883,7 +1000,8 @@ other slow tests), `tests/smoke`, and the command line's `bucket_mode` tests. Th
 None in parts 1 and 2. The spec on `dev` now has the rulings and the wider package list. In parts 3 and 4:
 
 * **`tests/scripts/test_tub_cut_runbook.py` isn't in the spec's packages.** It holds the test of the runbook's check, which ruling 6 changes.
-* **There is no release and no pin,** by ruling 9, because the quals score is below 0.65.
+* **Part 4 stopped before the pin,** by ruling 9, because the quals score is below 0.65. The PM then ruled for the pin.
+* **`tests/scripts/test_promotion_cite_sample.py` isn't in the spec's packages either.** It runs the runbook's new step, as the brief's fourth item needs.
 
 ## Decisions and assumptions
 
@@ -906,7 +1024,9 @@ None in parts 1 and 2. The spec on `dev` now has the rulings and the wider packa
 
 ## Operator follow-ups
 
-* **Part 5 waits for a pin:** the dev web cut with credentials, and the coach's sample of ten.
+* **Part 5:** after the merge, dev's tub and then its worker are deployed by [the runbook's order](../runbooks/cut-worker.md#the-order-of-the-deploys), when the PM
+  says so. Then one dev web cut with credentials closes ac4, and the coach reads the ten cards.
+* **Before the next promotion,** the coach approves the new words of the data-use policy and of the Students and AI page, and they are on `dev`.
 * **The coach** can open the three sample pages. The words on them are the ones approved on 2026-12-31.
 * Parts 2 to 4 need no deploy of their own. They go out with the next one, by the runbook's order.
 * **From part 1:** the coach has approved the four sample pages.

@@ -53,6 +53,11 @@ def tags(*pairs: tuple[str, str]) -> str:
             id="a post and its institution",
         ),
         pytest.param((MARA, "Port Industry Reporter"), "Mara Quell, Port Industry Reporter", id="a beat"),
+        pytest.param(
+            (MARA, "Professor of Hydrology", "<h2>Institute for Tide Policy</h2>"),
+            "Mara Quell, Professor of Hydrology",
+            id="up to the next heading",
+        ),
         pytest.param(("(2012) Mara Quell", "Tide College"), "Mara Quell, Tide College", id="after a year"),
         pytest.param(
             (MARA, "1Department of Hydrology, Harbor University, Port Marsh", TOBIN, "2Tide College"),
@@ -117,7 +122,7 @@ def test_a_line_that_may_be_somebody_elses_is_nobodys(lines: tuple[str, ...]) ->
             id="each name with its own",
         ),
         pytest.param(
-            tags(("author", MARA), ("author", TOBIN), ("author_institution", "Tide College")),
+            tags(("author", TOBIN), ("author", MARA), ("author_institution", "Tide College")),
             (),
             [],
             id="names first, and one institution after them",
@@ -187,9 +192,14 @@ def test_the_outlets_own_description_is_not_the_authors(description: str) -> Non
             (f"<h1>{MARA}</h1>", TOBIN, "I am a student at Tide College."), [], id="another's words"
         ),
         pytest.param(
-            ("<h1>Our writers</h1>", MARA, "Silt", "I am a student at Tide College."),
+            ("<h1>Our writers</h1>", "I am a student at Tide College.", MARA),
             [],
             id="a page that is not headed by the name",
+        ),
+        pytest.param(
+            (f"<h1>{MARA}</h1>", "Silt.", "is a professor at Tide College.", "was an editor at Harbor News."),
+            [],
+            id="two bios without a name",
         ),
         pytest.param(
             (f"<h1>{MARA}</h1>", "I am a student and work with Dana Pike, dean of Tide College."),

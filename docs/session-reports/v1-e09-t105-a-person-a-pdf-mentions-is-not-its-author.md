@@ -198,9 +198,17 @@ None.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2027-01-01
 
-**Notes:**
+**Notes:** Accepted, complete, at 1384b9b with one small fix by the PM on top, "A PDF whose cover is a picture keeps its title, dates and DOI". This is the second review; the first asked for one fix to part 3.
+
+- **The fix asked for is right.** A heading inside a report no longer names its author. The PM drew reports again with a cover, or a cover that is a picture, and a later page whose heading stands over a name and a post: messages, letters, a board, a team, "Who We Are Today" and "How We Count the Silt". None names anybody, in larger type than the cover's either. The work's own title there still names its author.
+- **The three ways it is narrower than ruled are accepted.** Each can only cost an author, never name a wrong one.
+- **The PM's fix.** A first page without words made the new check fail on a later page. The reader then dropped everything the file had given it: its title, dates and DOI. The row "after a cover that is a picture" passed all the same, because no author came back. One condition in `title_page_authors.py` and one test, which failed first. It only turns that failure into "no author", so no source that was read before reads differently.
+- **Tests.** Joined with dev 0fc915b4 and the fix, 2,148 tests in and around what changed pass. The PM took out eleven rules one at a time, the three of the first review among them, and a test failed each time. The affected set is the session's own run, before the PM's fix. Pull request CI covers the rest and must be green before the merge.
+- **Still possible:** on a first page, a heading outside the short list over a name and a post is taken for the title. No stored source has one. It stays as a known limit.
+- **EC61D9 merges as it is.** Its four authors are right. A role's word inside a work's title goes to v1-e09-t103, before its recording.
+- No deploy of its own: the next dev build and the cut worker's next image carry it.

@@ -18,6 +18,7 @@ from __future__ import annotations
 import functools
 import io
 import json
+import logging
 import os
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -178,6 +179,7 @@ class StubbedBedrock:
         request_id: str = REQUEST_ID,
         input_tokens: int = 120,
         output_tokens: int = 18,
+        cached: Mapping[str, int] | None = None,
     ) -> None:
         response = {
             "output": {"message": {"role": "assistant", "content": content}},
@@ -186,6 +188,7 @@ class StubbedBedrock:
                 "inputTokens": input_tokens,
                 "outputTokens": output_tokens,
                 "totalTokens": input_tokens + output_tokens,
+                **(cached or {}),
             },
             "metrics": {"latencyMs": 850},
             "ResponseMetadata": {"RequestId": request_id, "HTTPStatusCode": 200},
@@ -665,6 +668,82 @@ async def test_structured_output_reports_usage_from_the_response(stubbed: Stubbe
 
     assert (usage.input_tokens, usage.output_tokens) == (321, 45)
     assert usage.latency_ms >= 0
+
+
+@pytest.mark.parametrize(
+    ("cached", "counted"),
+    [
+        ({"cacheReadInputTokens": 900, "cacheWriteInputTokens": 50}, 1_050),
+        ({"cacheReadInputTokens": 900}, 1_000),
+        ({"cacheWriteInputTokens": 50}, 150),
+    ],
+    ids=["read-and-written", "read", "written"],
+)
+async def test_structured_output_counts_cached_tokens_as_input(
+    cached: dict[str, int], counted: int, stubbed: StubbedBedrock
+) -> None:
+    """Bedrock's `inputTokens` leaves them out, so a cached prompt would be logged as nearly free."""
+    stubbed.add_answer(input_tokens=100, output_tokens=45, cached=cached)
+
+    usage = (await choose(stubbed.router())).usage
+
+    assert (usage.input_tokens, usage.output_tokens) == (counted, 45)
+
+
+async def test_structured_output_with_no_input_count_has_none_whatever_its_cache_reports() -> None:
+    """The cached tokens alone would look like the whole count. The Stubber refuses such a response."""
+
+    class Uncounted:
+        def converse(self, **_: Any) -> dict[str, Any]:
+            message = {"role": "assistant", "content": [tool_use(TOOL, ANSWER)]}
+            usage = {"cacheReadInputTokens": 900, "outputTokens": 18}
+            return {"output": {"message": message}, "stopReason": "tool_use", "usage": usage}
+
+    router = BedrockModelRouter(
+        routing_policy(),
+        render_prompt=render_for_tests,
+        client_factory=lambda region, timeout: Uncounted(),  # pyright: ignore[reportArgumentType]
+    )
+
+    assert (await choose(router)).usage.input_tokens is None
+
+
+async def test_structured_output_warns_once_for_each_model_that_reports_cached_tokens(
+    stubbed: StubbedBedrock, caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Once in a process, whichever router answers, and with no word of the request."""
+    monkeypatch.setattr("debate_core.integrations.models.cached_tokens._WARNED", set[str]())
+    for _ in range(3):
+        stubbed.add_answer(cached={"cacheReadInputTokens": 900, "cacheWriteInputTokens": 50})
+
+    await choose(stubbed.router())
+    await choose(stubbed.router())
+    await choose(stubbed.router(), TaskClass.DEEP_AUDIT)
+
+    said = [record.getMessage() for record in caplog.records if record.levelno >= logging.WARNING]
+    assert said == [
+        f"{model} reported cached tokens, which no call here asks for: 900 read and 50 written, "
+        "counted as input at the input price"
+        for model in ("provider-model-high-volume", "provider-model-deep-audit")
+    ]
+
+
+@pytest.mark.parametrize(
+    "cached", [None, {"cacheReadInputTokens": 0, "cacheWriteInputTokens": 0}], ids=["missing", "zero"]
+)
+async def test_structured_output_with_no_cached_tokens_is_counted_as_before_and_warns_of_nothing(
+    cached: dict[str, int] | None,
+    stubbed: StubbedBedrock,
+    caplog: pytest.LogCaptureFixture,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("debate_core.integrations.models.cached_tokens._WARNED", set[str]())
+    stubbed.add_answer(input_tokens=321, output_tokens=45, cached=cached)
+
+    usage = (await choose(stubbed.router())).usage
+
+    assert (usage.input_tokens, usage.output_tokens) == (321, 45)
+    assert [record for record in caplog.records if record.levelno >= logging.WARNING] == []
 
 
 async def test_structured_output_reports_model_profile_region_and_request_id(stubbed: StubbedBedrock) -> None:

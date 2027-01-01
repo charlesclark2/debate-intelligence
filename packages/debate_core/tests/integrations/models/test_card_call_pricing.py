@@ -2,7 +2,7 @@
 
 Every text here is made up. The sizes are the measured ones: the longest golden card's requests and an
 article of about 204,000 characters, by their counts alone. Every expected figure is worked out beside it
-from the committed prices, $0.003 and $0.015 per 1,000 of Sonnet 4.6's tokens.
+from the committed prices, $0.0033 and $0.0165 per 1,000 of Sonnet 4.6's tokens.
 """
 
 from __future__ import annotations
@@ -54,9 +54,12 @@ CARD = TaskClass.COMPLEX_REASONING
 SELECT, MARKUP = ("card.select", "1.1.0"), ("card.markup", "2.0.0")
 SENTENCE = "The cost of the plan is the part of it that the council has not been told about. "
 PROBLEM = OutputProblem(loc=("passages",), type="missing", msg="Field required")
-ANSWER_USD = 16_384 * 0.015 / 1000
-INPUT_USD = 0.003 / 1000
+ANSWER_USD = 16_384 * 0.0165 / 1000
+INPUT_USD = 0.0033 / 1000
 A_CUTS_LIMIT = 0.75
+SEARCH_USD = 0.05346
+"""The dearest search before a card's first call: $0.0486 of Haiku 4.5 at its price before v1-e05-t26, and
+10% more."""
 
 
 @pytest.fixture
@@ -331,22 +334,28 @@ def of_size(prompt_of: tuple[str, str], *, total: int, unlike: int, repaired: bo
 @pytest.mark.parametrize(
     ("total", "unlike", "repaired", "spent", "needs"),
     [
-        (139_087, 5_411, False, 0.0486, 0.469),
-        (151_000, 11_140, True, 0.0486 + 0.1156, 0.608),
-        (212_266, 115, False, 0.0486, 0.535),
-        (224_179, 5_844, True, 0.0486 + 0.1562, 0.715),
+        (139_087, 5_411, False, SEARCH_USD, 0.516),
+        (151_000, 11_140, True, SEARCH_USD + 0.12716, 0.669),
+        (212_266, 115, False, SEARCH_USD, 0.589),
+        (191_913, 5_844, True, SEARCH_USD + 0.171145, 0.749),
     ],
     ids=[
         "the-longest-golden-card",
         "the-longest-golden-cards-repair",
         "about-204000-characters",
-        "about-204000-characters-repaired",
+        "about-172000-characters-repaired",
     ],
 )
 async def test_a_very_long_articles_card_call_fits_a_web_cuts_limit(
     total: int, unlike: int, repaired: bool, spent: float, needs: float
 ) -> None:
-    """`spent` is the dearest search, then the first answer at what it really cost."""
+    """`spent` is the dearest search, then the first answer at what it really cost.
+
+    The last is just under the longest whose repair still fits: a first request of 180,000 bytes, which
+    really used 48,792 tokens in and 614 out, $0.1610136 and $0.010131. The guard counts 6,000 tokens for its
+    repair's wording, 65,125 for 186,069 bytes of English at 0.35 and 5,844 for the rest, $0.254, then
+    $0.270 of answer.
+    """
     prompt = of_size(SELECT, total=total, unlike=unlike, repaired=repaired)
     ceiling = pricer().structured_ceiling(CARD, prompt, None)
     router = Answering()
@@ -355,6 +364,21 @@ async def test_a_very_long_articles_card_call_fits_a_web_cuts_limit(
 
     assert router.calls == 1
     assert ceiling.usd is not None and spent + ceiling.usd == pytest.approx(needs, abs=0.002)
+
+
+async def test_a_204000_character_articles_repair_no_longer_fits_a_web_cuts_limit() -> None:
+    """Its first answer really cost $0.17182. The guard counts 6,000 + 76,418 + 5,844 tokens for the repair,
+    $0.291, and $0.270 of answer: $0.787 with the search, over $0.75 (`v1-e05-t26`)."""
+    prompt = of_size(SELECT, total=224_179, unlike=5_844, repaired=True)
+    spent = SEARCH_USD + 0.17182
+    ceiling = pricer().structured_ceiling(CARD, prompt, None)
+    router = Answering()
+
+    with pytest.raises(BudgetExceededError):
+        await guarding(router, spent=spent).generate_structured(CARD, prompt, ContractPassage)
+
+    assert router.calls == 0
+    assert ceiling.usd is not None and spent + ceiling.usd == pytest.approx(0.787, abs=0.002)
 
 
 async def test_a_card_call_whose_measured_bound_does_not_fit_is_still_refused() -> None:

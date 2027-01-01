@@ -213,10 +213,10 @@ def test_a_cut_near_its_limit_never_passes_it_for_its_credentials(
     """ac3. The card's own calls leave `left` millionths of a dollar of the $0.75. The cite call and its
     repair each bill all the answer they may write, and a call that might not fit is not sent."""
     world.bedrock.cite = REFUSED
-    marking = 435_000 - left
+    marking = 403_500 - left
     world.bedrock.billed = {
         "card.select": (105_000, 0),
-        "card.markup": (marking // 3, 0),
+        "card.markup": (marking * 10 // 33, 0),
         "cite.choose": (7_000, 2_048),
     }
 
@@ -226,6 +226,6 @@ def test_a_cut_near_its_limit_never_passes_it_for_its_credentials(
     assert card.citation.author_credentials.value is None
     assert len(cite_calls(world)) == calls
     assert job.cost is not None and job.cost.microusd is not None
-    spent = RESERVED_MICROUSD - left + calls * 17_240
+    spent = RESERVED_MICROUSD - left + calls * 18_964
     assert job.cost.microusd == pytest.approx(spent, abs=3)
     assert job.cost.microusd <= RESERVED_MICROUSD

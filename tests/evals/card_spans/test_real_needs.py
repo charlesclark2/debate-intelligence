@@ -87,7 +87,7 @@ class PricedRouter(ScriptedModelRouter):
     ) -> ModelResponse[OutputT]:
         response = await super().generate_structured(task_class, prompt, schema, params)
         return response.model_copy(
-            update={"usage": ModelUsage(input_tokens=333_333, output_tokens=0, latency_ms=1.0)}
+            update={"usage": ModelUsage(input_tokens=303_030, output_tokens=0, latency_ms=1.0)}
         )
 
 

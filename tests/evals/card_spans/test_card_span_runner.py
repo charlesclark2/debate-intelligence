@@ -33,7 +33,9 @@ from tests.evals.card_spans.invented_corpus import (
     PINNED_VERSIONS,
     REPO_ROOT,
     InventedWorld,
+    as_priced_when_recorded,
     build_invented_world,
+    dollars_of,
     record_versions,
 )
 from tests.evals.card_spans.metrics import snapshots
@@ -371,6 +373,32 @@ def test_a_replay_says_whether_it_reproduces_the_recording(
     recorded.write_text(json.dumps(report), encoding="utf-8")
     assert harness.main(world.cli_arguments("--split", "all")) == 2
     assert "does not reproduce the recording" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("saved", ["the committed report", "the recording"])
+def test_a_plain_replay_keeps_the_dollars_of_the_report_it_reproduces(
+    world: InventedWorld, capsys: pytest.CaptureFixture[str], saved: str
+) -> None:
+    """A price changes; what a run cost on its day does not, and the report says both (v1-e05-t26)."""
+    assert harness.main(world.cli_arguments("--split", "all")) == 0
+    committed = world.reports / f"{STEM}.json"
+    today = json.loads(committed.read_text(encoding="utf-8"))
+    recorded = world.detail / STEM / harness.RECORD_REPORT_NAME
+    (committed if saved == "the committed report" else recorded).write_text(
+        json.dumps(as_priced_when_recorded(today)), encoding="utf-8"
+    )
+    if saved == "the recording":
+        committed.unlink()
+    capsys.readouterr()
+
+    assert harness.main(world.cli_arguments("--split", "all")) == 0
+    written = json.loads(committed.read_text(encoding="utf-8"))
+    assert dollars_of(written) == [1.0, 2.0, 3.0, 6.0]
+    assert written["totals"]["input_tokens"] == today["totals"]["input_tokens"]
+    assert "6.0 USD" in committed.with_suffix(".md").read_text(encoding="utf-8")
+    [said] = [line for line in capsys.readouterr().out.splitlines() if "today's prices" in line]
+    assert "$6.0000" in said
+    assert f"${today['totals']['cost_usd']:.4f}" in said
 
 
 # --------------------------------------------------------------------------------------------

@@ -79,6 +79,7 @@ from debate_core.domain.model_contracts import (
 )
 from debate_core.integrations.bedrock.failures import PROVIDER, is_retried, translate_bedrock_error
 from debate_core.integrations.bedrock.prompt_rendering import PromptRenderer, refuse_unregistered_prompt
+from debate_core.integrations.models.cached_tokens import cached_input_tokens
 from debate_core.integrations.models.received_answer import hand_over_answer
 from debate_core.integrations.models.routing_policy import RoutingPolicy
 
@@ -302,12 +303,7 @@ class BedrockModelRouter:
         request = converse_request(route, rendered.user, rendered.system, schema)
         invoked_at = self._now()
         response, latency_ms = await self._send(route, task_class, "converse", request)
-        reported = response.get("usage", {})
-        usage = ModelUsage(
-            input_tokens=reported.get("inputTokens"),
-            output_tokens=reported.get("outputTokens"),
-            latency_ms=latency_ms,
-        )
+        usage = _usage_of(response, route, latency_ms)
         output = _structured_output(response, schema, prompt, route, usage)
         return ModelResponse[schema](
             output=output,
@@ -421,6 +417,26 @@ class BedrockModelRouter:
 # --------------------------------------------------------------------------------------------
 # Reading responses
 # --------------------------------------------------------------------------------------------
+
+
+def _usage_of(response: Mapping[str, Any], route: ResolvedRoute, latency_ms: float) -> ModelUsage:
+    """The call's tokens: every input token, cached or not, and every output token.
+
+    Converse's `inputTokens` leaves out the tokens read from or written to a prompt cache. A response with
+    no `inputTokens` has no input count, whatever else it reports.
+    """
+    reported = response.get("usage", {})
+    cached = cached_input_tokens(
+        route.model_id,
+        read=reported.get("cacheReadInputTokens"),
+        written=reported.get("cacheWriteInputTokens"),
+    )
+    plain = reported.get("inputTokens")
+    return ModelUsage(
+        input_tokens=None if plain is None else plain + cached,
+        output_tokens=reported.get("outputTokens"),
+        latency_ms=latency_ms,
+    )
 
 
 def _structured_output[OutputT: BaseModel](

@@ -34,6 +34,23 @@ not change and none was edited. A report that has it must reproduce it like any 
 over no report without it. `--as-recorded REPORT --score-again-into FOLDER` writes the replay with the new figure
 into a folder outside the checkout, for a report that reproduces.
 
+## Dollars are not compared (v1-e05-t26, 2026-12-31)
+
+* **Why.** A report's `cost_usd` is its tokens at the prices of the day it was made. A replay works its own out at
+  today's prices, so the two differ once a price changes. `reproduces` leaves every `cost_usd` out, in each card's
+  row, in the totals and in any nested block. Every other figure must match, each card's input and output tokens
+  included. The same holds for a replay of a `--cuts-only` recording.
+* **A report keeps its dollars.** What a replay writes when it reproduces a recording or a committed report, a plain
+  replay's report and `--score-again-into` included, carries that report's dollars and not today's. A replay that
+  reproduces neither is another measurement, and is priced at today's.
+* **What the command says.** When the totals differ, one line gives both: the recorded dollars, and the same tokens at
+  today's prices.
+* **Reports made before 2026-12-31 hold Claude's costs on Bedrock about 10% low.** They were priced at AWS's global
+  price, and our routes pay the regional one. Costs on the Claude API were right. So two reports from either side of
+  that day are compared by tokens, not by dollars.
+* **One rule reads dollars.** `tests/evals/card_spans/markup_choice_rule.py` breaks a tie by the dollars a card cost.
+  Give it reports from one side of that day only.
+
 ## Reason 1: the markup repairs' schema (13 reports, v1-e09-t23)
 
 * **The schema is in the key.** A `model.repair` call carries the failed answer's whole JSON schema

@@ -2,10 +2,13 @@
 # (v1-e05-t07-usage-telemetry). Every model_id in config/model_routing.*.yaml has an entry here;
 # test_usage.py fails a routing file whose model is missing, or a price that is not set.
 #
-# Prices are USD, read by the operator off the provider's own pricing page, never written from memory
-# and never in code. Each entry is keyed by the model id its routes name, so its page is the one that
-# provider bills by (v1-e05-t23):
-#   anthropic.* / amazon.* / cohere.*   the AWS Bedrock pricing page, us-east-1 on-demand,
+# Prices are USD, read off the provider's own page or price list, never written from memory and never in
+# code. Each entry is keyed by the model id its routes name, so its page is the one that provider bills
+# by (v1-e05-t23):
+#   anthropic.*                         AWS's public price list for us-east-1, service
+#                                       AmazonBedrockFoundationModels, which needs no sign-in,
+#                                       https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrockFoundationModels/current/us-east-1/index.json
+#   amazon.* / cohere.*                 the AWS Bedrock pricing page, us-east-1 on-demand,
 #                                       https://aws.amazon.com/bedrock/pricing/
 #   claude-* (bare ids)                 the Claude pricing page, for routes on provider anthropic_api
 #                                       (the first-party Claude API) and claude_platform_aws (Claude
@@ -24,12 +27,22 @@
 #                                                        one query covering up to 100 documents)
 # A price that is set needs `as_of` (the day it was read) and `source` (the page's URL) beside it.
 #
-# Every Bedrock price below is set, as read by the operator from that page and committed by the PM: on
-# 2026-10-26, and on 2026-10-27 for Claude Haiku 4.5 and Sonnet 4.6, which dev routes to while the
-# account's 5.5 quotas are held at zero (v1-e05-t13; the page gives them per million tokens, $1.00 and
-# $5.00, and $3.00 and $15.00). When a page's prices change, read them again and change `as_of` with
-# them. A model with no price costs null, with a warning, and a run with a budget limit refuses its
-# calls (fail closed: an unpriced call is not a free one). Replay and the fake router cost nothing.
+# The anthropic.* prices are AWS's regional ones, 10% above its global ones (v1-e05-t26). Our Bedrock
+# routes name a `us.` inference profile, and AWS charges a call through one the regional price. A route
+# moved to a global profile needs another price here. They were read on 2026-12-31 from the list
+# published on 2026-12-22, standard on-demand tier, per million tokens, input and output:
+#   Sonnet 4.6   $3.30 and $16.50        Sonnet 5.5   $2.20 and $11.00
+#   Haiku 4.5    $1.10 and $5.50         Opus 5.5     $4.40 and $22.00
+#   Haiku 5.5    $0.11 and $0.55; for a long prompt $0.55 and $2.75, which price the whole call. The list
+#                does not say how long. AWS's page for the model does: over 100,000 tokens,
+#                https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-anthropic-claude-haiku-5-5.html
+# Until that day these entries held the global prices, so a usage line written before it gives a Claude
+# call on Bedrock a cost about 10% low. Those lines are not rewritten.
+#
+# Titan's and Cohere's were read by the operator from the pricing page on 2026-10-26. When a price
+# changes, read it again and change `as_of` with it. A model with no price costs null, with a warning,
+# and a run with a budget limit refuses its calls (fail closed: an unpriced call is not a free one).
+# Replay and the fake router cost nothing.
 #
 # The Claude entries (claude-*) were read by the coach off the Claude pricing page above on
 # 2026-12-11 (v1-e05-t23 ac4), per million tokens: Claude Sonnet 5.5 $2 input and $10 output; Claude
@@ -64,34 +77,38 @@ models:
     source: https://platform.claude.com/docs/en/about-claude/pricing
 
   anthropic.claude-haiku-5-5:
-    input_usd_per_1k_tokens: 0.0001
-    output_usd_per_1k_tokens: 0.0005
-    as_of: 2026-10-26
-    source: https://aws.amazon.com/bedrock/pricing/
+    input_usd_per_1k_tokens: 0.00011
+    output_usd_per_1k_tokens: 0.00055
+    long_prompt:
+      above_input_tokens: 100000
+      input_usd_per_1k_tokens: 0.00055
+      output_usd_per_1k_tokens: 0.00275
+    as_of: 2026-12-31
+    source: https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrockFoundationModels/current/us-east-1/index.json
 
   anthropic.claude-sonnet-5-5:
-    input_usd_per_1k_tokens: 0.002
-    output_usd_per_1k_tokens: 0.01
-    as_of: 2026-10-26
-    source: https://aws.amazon.com/bedrock/pricing/
+    input_usd_per_1k_tokens: 0.0022
+    output_usd_per_1k_tokens: 0.011
+    as_of: 2026-12-31
+    source: https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrockFoundationModels/current/us-east-1/index.json
 
   anthropic.claude-opus-5-5:
-    input_usd_per_1k_tokens: 0.004
-    output_usd_per_1k_tokens: 0.02
-    as_of: 2026-10-26
-    source: https://aws.amazon.com/bedrock/pricing/
+    input_usd_per_1k_tokens: 0.0044
+    output_usd_per_1k_tokens: 0.022
+    as_of: 2026-12-31
+    source: https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrockFoundationModels/current/us-east-1/index.json
 
   anthropic.claude-haiku-4-5-20251001-v1:0:
-    input_usd_per_1k_tokens: 0.001
-    output_usd_per_1k_tokens: 0.005
-    as_of: 2026-10-27
-    source: https://aws.amazon.com/bedrock/pricing/
+    input_usd_per_1k_tokens: 0.0011
+    output_usd_per_1k_tokens: 0.0055
+    as_of: 2026-12-31
+    source: https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrockFoundationModels/current/us-east-1/index.json
 
   anthropic.claude-sonnet-4-6:
-    input_usd_per_1k_tokens: 0.003
-    output_usd_per_1k_tokens: 0.015
-    as_of: 2026-10-27
-    source: https://aws.amazon.com/bedrock/pricing/
+    input_usd_per_1k_tokens: 0.0033
+    output_usd_per_1k_tokens: 0.0165
+    as_of: 2026-12-31
+    source: https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrockFoundationModels/current/us-east-1/index.json
 
   amazon.titan-embed-text-v2:0:
     input_usd_per_1k_tokens: 0.00002

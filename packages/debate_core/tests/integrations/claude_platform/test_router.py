@@ -514,6 +514,25 @@ async def test_a_valid_answer_is_the_schemas_instance_with_its_route_usage_and_r
     assert (response.prompt_id, response.prompt_version) == (PROMPT.prompt_id, PROMPT.prompt_version)
 
 
+async def test_cached_tokens_are_warned_of_once_for_a_model(
+    make_router: MakeRouter, caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A write is billed above the input price it is counted at, so the log must say it happened."""
+    monkeypatch.setattr("debate_core.integrations.models.cached_tokens._WARNED", set[str]())
+    usage = {"input_tokens": 120, "output_tokens": 30, "cache_creation_input_tokens": 3}
+    api = MessagesApi([message(usage=usage), message(usage=usage)])
+    router = make_router(api)
+
+    await choose(router, TaskClass.DEEP_AUDIT)
+    await choose(router, TaskClass.DEEP_AUDIT)
+
+    said = [record.getMessage() for record in caplog.records if record.levelno >= logging.WARNING]
+    assert said == [
+        "claude-model-c reported cached tokens, which no call here asks for: 0 read and 3 written, "
+        "counted as input at the input price"
+    ]
+
+
 async def test_the_answer_is_handed_to_record_mode_before_it_is_validated(make_router: MakeRouter) -> None:
     refused = {"paragraph_id": "four", "start_offset": 10, "end_offset": 90}
     api = MessagesApi([message(answer=refused)])

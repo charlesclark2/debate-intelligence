@@ -83,7 +83,7 @@ def test_a_recording_names_each_changed_case_its_calls_and_its_cost(
 
     said = capsys.readouterr().out.splitlines()
     assert "changed: b: author score 1.000, 1.000 before, verified" in said
-    assert said[-1].startswith("SUCCESS: 1 call(s), $0.0050, ")
+    assert said[-1].startswith("SUCCESS: 1 call(s), $0.0055, ")
     assert said[-1].endswith("1 changed case(s): b")
 
 

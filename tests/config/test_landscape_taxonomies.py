@@ -28,8 +28,8 @@
 * **generic-k reads as the coach wrote it** (`v1-e32-t53`): its description is pinned to his wording of
   2026-11-08, so a change to it shows here before it reaches the model stage.
 * **Nothing else is in the directory** but the release lock (`released.yaml`, `v1-e32-t08`, checked
-  in `test_landscape_released_ids.py`) and the coach's file of AI summaries (`position_summaries.yaml`,
-  `v1-e32-t70`), so the seeding CSV and the review queue, which hold real
+  in `test_landscape_released_ids.py`), the coach's file of AI summaries (`position_summaries.yaml`,
+  `v1-e32-t70`) and the switch of AI roles (`card_roles.yaml`, `v1-e32-t76`), so the seeding CSV and the review queue, which hold real
   headings, cannot be committed beside the files by mistake.
 
 No caselist slug or topic id is written here: the files are found by reading the directory.
@@ -52,6 +52,7 @@ from debate_core.arguments.landscape.plan_text import ResolutionalPlanWords
 from debate_core.domain.caselist import Event
 from debate_core.domain.landscape import Position, PositionKind, Taxonomy
 from debate_core.domain.landscape_classification import OverrideRules
+from debate_core.integrations.landscape.card_role_rules import CARD_ROLES_FILE, load_card_role_rules
 from debate_core.integrations.landscape.position_summary_rules import (
     POSITION_SUMMARIES_FILE,
     load_summary_rules,
@@ -356,6 +357,7 @@ def test_the_directory_holds_only_the_topic_map_taxonomies_overrides_plan_texts_
         TOPICS_FILE,
         RELEASED_FILE,
         POSITION_SUMMARIES_FILE,
+        CARD_ROLES_FILE,
         *(f"{TAXONOMY_DIRECTORY}/{path.name}" for path in TAXONOMY_FILES),
         *(f"{OVERRIDE_DIRECTORY}/{path.name}" for path in OVERRIDE_FILES),
         *(f"{PLAN_TEXT_DIRECTORY}/{path.name}" for path in PLAN_TEXT_FILES),
@@ -364,6 +366,9 @@ def test_the_directory_holds_only_the_topic_map_taxonomies_overrides_plan_texts_
         *(f"{PLAN_MECHANISM_DIRECTORY}/{path.name}" for path in PLAN_MECHANISM_FILES),
     ]
     assert found == sorted(allowed)
+    # Off for both events until the coach's picks accept a model for one: turning it on is a ruling.
+    rules = load_card_role_rules(CONFIG)
+    assert [rules.accepted_for(event) for event in (Event.POLICY, Event.LD)] == [None, None]
 
 
 # ------------------------------------------------------------------------------------------------

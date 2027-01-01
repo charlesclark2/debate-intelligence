@@ -374,19 +374,21 @@ the dry run again. It prints `0 bucket version(s) and 0 local file(s) to delete`
 bundles. The newest bundle of an aged-out caselist is republished without its school views only if
 the PM wants it, as after a removal. Note the two counts for [Step 10](#step-10--record-the-counts).
 
-**Then the saved summaries of positions** (`v1-e32-t70`). A model's summary of a position is printed in
-`schools.md`, and this Mac keeps it to print again. It is kept as long as those views are, and never
+**Then the saved summaries of positions** (`v1-e32-t70`) **and roles of cards** (`v1-e32-t76`). A model's
+summary of a position is printed in `schools.md`, and the role it chose for a card in `report.md`. This Mac
+keeps both to print again. They are kept as long as those views are, and never
 for a backfile. This deletes, for each caselist that is a backfile or has no landscape bundle dated in
 the window, here or in the bucket:
 
-* its saved file, `<data dir>/landscape/position_summaries/<caselist>.jsonl`, and what an interrupted
-  write left beside it;
+* its saved files, `<data dir>/landscape/position_summaries/<caselist>.jsonl` and
+  `card_roles/<caselist>.jsonl`, and what an interrupted write left beside them;
 * the cassettes of the summaries' prompt that name it, their retries' among them. Its other cassettes
   stay: they go only with a purged season ([Step 4](#step-4--a-caselist-the-inventory-marks-purge)).
 
-It also deletes the coach's test, `<data dir>/landscape/position_summary_test/`, whatever its season,
-since it was finished long before. Count the coach's marks first if they are not counted, and delete
-`position-summary-marks.csv` from the Downloads folder. Without `delete` in the last line's `MODE` it
+It also deletes the coach's tests, `<data dir>/landscape/position_summary_test/` and `card_role_test/`,
+whatever their season, since they were finished long before. Count the coach's marks first if they are not
+counted, and delete `position-summary-marks.csv` and the `card-role-picks-page-` files from the Downloads
+folder. Without `delete` in the last line's `MODE` it
 only counts.
 
 **Operator command** (expected runtime seconds; reads only)
@@ -409,7 +411,7 @@ bundles = [one["Key"].split("/")[2:4] for one in listing.get("Versions", [])]
 bundles += [[path.parent.name, path.name] for path in reports.glob("*/*") if path.is_dir()]
 kept = {caselist for caselist, day in bundles if date.fromisoformat(day) >= window} - backfiles
 
-saved = sorted((landscape / "position_summaries").glob("*"))
+saved = sorted(path for of in ("position_summaries", "card_roles") for path in (landscape / of).glob("*"))
 gone = [path for path in saved if path.name.endswith(".incoming") or path.name.split(".")[0] not in kept]
 cassettes = []
 for path in sorted((landscape / "model-cassettes").glob("*/*.json")):
@@ -419,16 +421,16 @@ for path in sorted((landscape / "model-cassettes").glob("*/*.json")):
     if asked.split("@")[0] == "landscape.position_summary":
         cassettes.append((path, set(recorded.get("caselists") or [])))
 gone_cassettes = [path for path, named in cassettes if not named or named - kept]
-test = landscape / "position_summary_test"
+tests = [one for name in ("position_summary_test", "card_role_test") if (one := landscape / name).exists()]
 if deleting:
     for path in gone + gone_cassettes:
         path.unlink()
-    if test.exists():
+    for test in tests:
         shutil.rmtree(test)
 verb = "deleted" if deleting else "would delete"
 print(f"{verb} {len(gone)} saved file(s), and kept {len(saved) - len(gone)}")
 print(f"{verb} {len(gone_cassettes)} cassette(s), and kept {len(cassettes) - len(gone_cassettes)}")
-print("the coach's test: " + ("none" if not test.exists() and not deleting else verb))
+print("the coach's tests: " + (f"{verb} {len(tests)}" if tests else "none"))
 SUMMARIES
   python3 -I "$PURGE/position-summaries.py" "$PURGE/settings.json" "$VIEWS/versions.json" "$WINDOW_START" "$MODE"
 fi
@@ -436,7 +438,7 @@ fi
 Success looks like three lines of counts. A traceback means a file there is not what this runbook
 knows, and nothing was deleted: tell the PM. **Then delete**: paste the block again with `MODE=delete`
 as its first line. **The check:** the block as it is, with `MODE=count`, then says `would delete 0`
-twice and `the coach's test: none`.
+twice and `the coach's tests: none`.
 
 ## Step 3 — The inventory: what each store holds, by season
 

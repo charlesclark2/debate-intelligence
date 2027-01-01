@@ -181,9 +181,16 @@ Each environment: **the apply first, then the tub.** Not on a Wednesday. The wor
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2027-01-01
 
-**Notes:**
+**Notes:** Accepted, as a partial. Every criterion passes. The applies, the deploys and dev's check are left, and they are the operator's.
+
+- **Read:** the whole change at 5ff443c, and the word changes at f860d52. The code is the same in both. The policy, the guide and the runbook say what the coach reported of the school's answer, and nothing on prod waits for it any more. No fault found.
+- **Tests:** joined with dev at 97e850eb and with `v1-e42-t34`, 2,022 passed: the files this task changed, `tests/docs`, `tests/specs` and the runbook's checks. At 5ff443c, the review box's 9 browser tests passed, and 9 planted faults were all caught.
+- **Left to CI, which must be green before the merge:** the rest of the affected set, `tests/smoke`, the `bucket_mode` tests and the site's own checks.
+- **The spec's "No answer has come yet":** the next PM batch adds a dated note. It doesn't change what was built.
+- **The dates in question 6:** they stand as the coach reported them. The coach is asked about the date of the talk, and if it changes, a PM batch corrects the policy and the runbook. The merge doesn't wait on it.
+- **When it merges:** after the full deploy of 2027-01-01 has fixed its commit at block 1, because this task changes the cloud settings. From then until dev's apply, `tub users remove` from a newer checkout refuses in dev.

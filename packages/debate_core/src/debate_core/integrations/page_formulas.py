@@ -541,6 +541,12 @@ _A_UNIT_OR_A_LETTER_OF_A_SUM: Final = re.compile(
 """What a 2 after it is a power of, though a word may end so: "90 km", "E = mc"."""
 
 
+_OPENS_A_FRACTION: Final = re.compile(rf"\s*[{SLASH}]\s*\d")
+"""What follows the 1 of "1/2 of the water" on a page that raises it alone."""
+_INSIDE_A_SENTENCE: Final = re.compile(r"[\w,;:(]\s+\Z")
+"""A space after a word. The 1 of "used 1H spectra" touches only what follows it, so it is no mark."""
+
+
 def _may_be_notes(raised: Sequence[_Raised]) -> Iterator[RaisedNumber]:
     """The raised numbers that no rule reads as powers, and whether one may still be one."""
     reading = RaisedReading(raised)
@@ -549,7 +555,9 @@ def _may_be_notes(raised: Sequence[_Raised]) -> Iterator[RaisedNumber]:
         if not numbers or one.has_a_lowered_number or reading.is_a_power(at):
             continue
         if not one.is_marked and (
-            after in {After.NUMBER, After.TEN, After.SUM, After.SYMBOL}
+            _OPENS_A_FRACTION.match(one.following) is not None
+            or (_INSIDE_A_SENTENCE.search(one.line) is not None and one.following[:1].isalpha())
+            or after in {After.NUMBER, After.TEN, After.SUM, After.SYMBOL}
             or is_a_unit(one)
             or _A_UNIT_OR_A_LETTER_OF_A_SUM.search(one.line) is not None
         ):

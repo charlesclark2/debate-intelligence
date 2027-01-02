@@ -24,8 +24,9 @@ _LONGEST_HEADING: Final = 15
 """Words. A longer bold line with no full stop may still be a sentence."""
 _SHORTEST_SENTENCE: Final = 5
 _ENDS_LIKE_A_SENTENCE: Final = re.compile(r"[.!?;:,\u2026][\"'\u201d\u2019)\]]*\Z")
-_ENDS_A_SENTENCE: Final = re.compile(r"[.!?\u2026][\"'\u201d\u2019)\]]*[\s\d,\[\]]*\Z")
-"""With the numbers of its notes after it, or not."""
+_ENDS_A_SENTENCE: Final = re.compile(r"[.!?\u2026][\"'\u201d\u2019)\]]*[\s\d,\[\]\u2801-\u28ff]*\Z")
+"""With the marks of its notes after it or not, and with what stands for one that came out
+(:mod:`~debate_core.integrations.page_places`)."""
 
 
 @dataclass(slots=True)

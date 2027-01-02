@@ -174,7 +174,7 @@ from debate_core.retrieval.extraction import (
     UnsupportedContentType,
     document_kind,
 )
-from debate_core.retrieval.fetch_types import FetchResult
+from debate_core.retrieval.fetch_types import FetchResult, RobotsDisallowed, RobotsRefusalReason
 
 __all__ = [
     "USER_TEXT_CONTENT_TYPE",
@@ -281,6 +281,8 @@ class RetrievalOutcome:
     """Where the page says its PDF is, when the article is in one and the page declares an address."""
     unreadable_document: DocumentKind | None = None
     """What the document was, when one arrived and the extractor could not read it."""
+    robots_refusal: RobotsRefusalReason | None = None
+    """Which of three cases a ROBOTS_DISALLOWED page is. Not stored: the article keeps the status alone."""
 
     def __post_init__(self) -> None:
         if (
@@ -433,6 +435,9 @@ class ArticleService:
                     fetch_url=target,
                     final_url=fetched.final_url,
                     unreadable_document=_unreadable_document(fetched, extraction),
+                    robots_refusal=(
+                        fetched.error.reason if isinstance(fetched.error, RobotsDisallowed) else None
+                    ),
                 ),
             )
 

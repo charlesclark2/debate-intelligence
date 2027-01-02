@@ -76,8 +76,9 @@ spec:
       description: >-
         The report gives each page's weight and height before and after for the newest
         report of each event, and the coach has approved pictures at both widths.
+        (Met 2027-01-01: the coach approved all of the pages and their nine new wordings.)
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

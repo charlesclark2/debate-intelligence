@@ -77,6 +77,11 @@ def test_closing_the_window_loses_no_answer_and_finish_ends_the_command(tmp_path
         assert page.locator("legend").all_inner_texts() == [QUESTION] * 3
         link = page.locator("li a").first
         assert (link.get_attribute("target"), link.get_attribute("rel")) == ("_blank", "noopener noreferrer")
+        root = page.url.split("/", 3)[:3]
+        assert page.request.get("/".join(root) + "/").status == 404, (
+            "only the address that was opened has the page"
+        )
+        assert page.request.get(page.url, headers={"Host": "made-up.example"}).status == 404
         assert not [one for one in Axe().run(page).response["violations"]]
         answer(page, 0, "Yes")
         answer(page, 1, "The page is gone")

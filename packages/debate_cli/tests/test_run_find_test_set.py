@@ -24,7 +24,7 @@ from typing import Any, Final
 import httpx
 import pytest
 from pydantic import BaseModel
-from tests.evals.find_set.find_run import NEEDED_TASKS, FindRun, Outcome, load_outcomes
+from tests.evals.find_set.find_run import NEEDED_TASKS, FindRun, Outcome, load_outcomes, pins_of
 from tests.evals.find_set.hand_check import HandCheck
 from tests.evals.find_set.invented_set import MARKS, saved_search, sentences_file
 from tests.evals.find_set.private_folder import PrivateFolder
@@ -230,7 +230,7 @@ def test_the_run_cuts_each_sentence_once_with_the_webs_stop_and_its_page_holds_c
     assert (world.folder / "find-run/cards/01.docx").exists()
     assert not (world.folder / "find-run/cards/04.docx").exists()
     assert not [path for path in kept if path.name.startswith(".store-")]
-    assert not (world.data / "debate.sqlite3").exists(), "dev's own store is not touched"
+    assert {path.name for path in world.data.iterdir()} == {"usage"}, "dev's own store is not touched"
 
     before = (list(world.sites.asked), list(world.answers.needs))
     assert world.execute()[1][-1] == "FINISHED: 15 of 15 finds"
@@ -304,23 +304,24 @@ def test_the_limit_holds_over_every_paste_and_no_finished_sentence_is_paid_for_t
         return await asked(request)
 
     world.sites.handle_async_request = killed  # type: ignore[method-assign]
-    code, printed = world.execute("--max-cost", "1.5")
+    code, printed = world.execute("--max-cost", "0.8")
     assert (code, printed[-1].startswith("STOP: stopped by hand.")) == (130, True)
     first = sum(call["estimated_cost_usd"] for call in usage_records(world.data))
     assert first > 0 and world.outcomes() == sorted(ORDER[:3])
 
     world.sites.handle_async_request = asked  # type: ignore[method-assign]
-    code, printed = world.execute("--max-cost", "1.5")
+    code, printed = world.execute("--max-cost", "0.8")
 
     spent = sum(call["estimated_cost_usd"] for call in usage_records(world.data))
     assert code == 1 and printed[-1].startswith("STOPPED AT THE LIMIT: ")
-    assert first < spent <= 1.5
+    assert first < spent <= 0.8
+    assert world.file("run.json")["refused_under_usd"] == 0.8
     done = world.outcomes()
     assert 3 < len(done) < 15
     runs = Counter(row["number"] for row in world.file("spend.json")["runs"])
     assert {runs[number] for number in done} <= {1, 2} and [runs[n] for n in ORDER[:3]] == [1, 1, 1]
     calls = len(usage_records(world.data))
-    assert world.execute("--max-cost", "1.5")[1][-1].startswith("STOPPED AT THE LIMIT: ")
+    assert world.execute("--max-cost", "0.8")[1][-1].startswith("STOPPED AT THE LIMIT: ")
     assert len(usage_records(world.data)) == calls, "a third paste asks nothing"
 
 
@@ -334,14 +335,20 @@ def test_a_call_whose_price_never_came_counts_as_the_most_it_can_cost(world: Wor
     assert row["unseen_usd"] > 0.05
     world.answers.before = lambda: None
 
-    less_than_two = str(row["unseen_usd"] * 1.9)
-    for _ in range(2):
-        code, printed = world.execute("--max-cost", less_than_two)
+    code, printed = world.execute("--max-cost", str(row["unseen_usd"] * 1.9))
 
-        assert (code, world.outcomes(), world.answers.needs) == (1, [], [])
-        assert printed[-1].startswith("STOPPED AT THE LIMIT: 0 of 15")
+    assert (code, world.outcomes(), world.answers.needs) == (1, [], [])
+    assert printed[-1].startswith("STOPPED AT THE LIMIT: 0 of 15")
 
-    assert world.execute()[1][-1] == "FINISHED: 15 of 15 finds", "a higher limit goes on"
+
+def test_a_run_that_its_limit_refused_goes_on_only_under_a_higher_one(world: World) -> None:
+    """A long article's call can be refused while there is still room for a short one's."""
+    about = {"commit": "c", "tasks": {}, "pins": pins_of(load_settings()), "refused_under_usd": 1.5}
+    PrivateFolder(world.folder / "find-run").write_json("run.json", about)
+
+    assert world.execute("--max-cost", "1.5")[1][-1].startswith("STOPPED AT THE LIMIT: 0 of 15")
+    assert world.sites.asked == []
+    assert world.execute("--max-cost", "2")[1][-1] == "FINISHED: 15 of 15 finds"
 
 
 @pytest.mark.parametrize("what", ["a model", "the network"])
@@ -428,9 +435,9 @@ def test_the_run_refuses_to_start(
     if breaks is not None:
         breaks(world)
 
-    code, printed = world.execute(*options)
-
-    assert code == 2 and said in printed[-1], printed
+    for how in ("--dry-run", "--execute"):
+        code, printed = world.run("run", how, *options)
+        assert code == 2 and said in printed[-1], printed
     assert (world.sites.asked, world.answers.needs) == ([], [])
 
 

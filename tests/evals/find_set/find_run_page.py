@@ -139,7 +139,8 @@ def page_of(
         f"- **Settings:** {'; '.join(f'{name}: {value}' for name, value in about['pins'].items())}.",
         f"- **Prompts, and in how many finds:** {_versions(everything, 'prompts')}.",
         f"- **Models, and in how many finds:** {_versions(everything, 'models')}.",
-        f"- **It cost ${spent_usd:.2f}** in all, finds that were cut again included.",
+        f"- **It cost ${spent_usd:.2f}** in all, finds that were cut again included. "
+        "A call whose price never came counts as the most it could cost.",
         "- Held-out sentences are in the totals of their event and are shown nowhere else.",
         "",
         "## Where the articles ended",

@@ -243,6 +243,28 @@ def test_when_dev_cannot_be_read_prods_spending_is_given_all_the_same(
 
 
 # ------------------------------------------------------------------------------------------------
+# The coach's switch
+# ------------------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("switch", ["off", "unreadable"])
+def test_the_switch_changes_no_figure_or_record_of_the_spending_page_and_an_unread_one_is_not_called_off(
+    world: World, switch: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    world.cut(ONE, "zephyrine.one")
+    while_on = world.page()
+    world.jobs.on = False
+    world.jobs.failing = {"is_on"} if switch == "unreadable" else set()
+
+    page = world.page()
+
+    assert not while_on.cutting_is_off
+    assert page == replace(while_on, cutting_is_off=switch == "off")
+    assert world.records == [AuditRecord(NOW, AuditAction.CUT_SPENDING_VIEWED, Role.COACH, COACH)] * 2
+    assert len(caplog.records) == (switch == "unreadable") and "told to fail" not in caplog.text
+
+
+# ------------------------------------------------------------------------------------------------
 # What is read, and that it is recorded first
 # ------------------------------------------------------------------------------------------------
 
@@ -276,8 +298,9 @@ def test_the_spending_of_the_whole_team_and_a_full_month_reads_each_days_tally_o
         "jobs_of": 8,
         "read": 8,
         "cards_counted": 1,
+        "is_on": 1,
     }
-    assert len(world.jobs.calls + world.dev.calls) == 298
+    assert len(world.jobs.calls + world.dev.calls) == 299
 
 
 def test_opening_the_spending_page_is_recorded_with_no_figure_or_name_and_not_given_when_it_cannot_be(

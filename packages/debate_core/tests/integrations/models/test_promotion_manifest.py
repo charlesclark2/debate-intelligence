@@ -24,6 +24,7 @@ from debate_core.application.card_selection import (
     CARD_SELECT_TYPED_VERSION,
     CARD_SELECT_VERSION,
 )
+from debate_core.application.cite_choice import CITE_CHOOSE_PROMPT_ID, PROMOTED_CITE_CHOOSE_VERSION
 from debate_core.application.claim_reading import CLAIM_PROMPT_ID, CLAIM_PROMPT_VERSION
 from debate_core.application.landscape_block_stage import CLASSIFY_BLOCK_PROMPT_ID, CLASSIFY_BLOCK_VERSION
 from debate_core.application.landscape_model_stage import (
@@ -345,12 +346,16 @@ def test_a_prompt_both_pinned_and_listed_for_evaluation_only_is_refused() -> Non
         parse(INVENTED + "evaluation_only: [search.expand]\n")
 
 
-def test_the_committed_list_is_the_three_steps_an_evaluation_records(committed: PromotionManifest) -> None:
+def test_the_committed_list_is_the_steps_an_evaluation_records_and_the_landscapes_ai_lines(
+    committed: PromotionManifest,
+) -> None:
     """Each name here is a prompt no production call may send, so adding one is a ruling."""
     assert committed.evaluation_only == {
         "card.extend",
         "card.trim",
         "card.select_again",
+        "landscape.card_role",
+        "landscape.position_summary",
     }
 
 
@@ -571,6 +576,7 @@ def test_the_committed_manifest_agrees_with_the_committed_lock_and_prod_routing_
         (CLASSIFY_BLOCK_PROMPT_ID, CLASSIFY_BLOCK_VERSION),
         (EXPAND_PROMPT_ID, EXPAND_PROMPT_VERSION),
         (CLAIM_PROMPT_ID, CLAIM_PROMPT_VERSION),
+        (CITE_CHOOSE_PROMPT_ID, PROMOTED_CITE_CHOOSE_VERSION),
     ],
 )
 def test_every_call_site_sends_the_version_the_manifest_promotes(
@@ -600,6 +606,7 @@ def test_every_prompt_the_manifest_pins_has_a_call_site_constant_tied_to_it(
         CLASSIFY_BLOCK_PROMPT_ID,
         EXPAND_PROMPT_ID,
         CLAIM_PROMPT_ID,
+        CITE_CHOOSE_PROMPT_ID,
     }
 
     assert set(committed.pins) == tied

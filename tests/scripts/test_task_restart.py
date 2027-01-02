@@ -527,6 +527,54 @@ def test_start_force_refuses_when_the_prerequisite_check_itself_fails(repo: Task
 
 
 # --------------------------------------------------------------------------------------
+# A task number may have three digits. E09 passed t99 on 2026-12-30, and until then `scripts/task`
+# took such an id for no task at all.
+# --------------------------------------------------------------------------------------
+
+THREE_DIGITS = "v1-e99-t100-the-hundredth-task"
+
+
+def merge_into_dev(repo: TaskRepo, task: str) -> None:
+    """Put the task branch's files on origin/dev as one new commit, as GitHub's squash merge does."""
+    repo.git("merge", "--quiet", "--squash", f"task/{task}")
+    repo.git("commit", "--quiet", "-m", f"{task}: merged")
+    repo.git("push", "--quiet", "origin", "dev")
+
+
+def test_a_task_with_a_three_digit_number_goes_from_start_to_finish_and_back(repo: TaskRepo) -> None:
+    push_task(repo, THREE_DIGITS, FINISHED)
+    accepted = (FIXTURES / "first_session_accepted.md").read_text().replace(PARTLY_MERGED, THREE_DIGITS)
+
+    started = repo.run("start", THREE_DIGITS)
+    assert started.returncode == 0, started.stderr
+    commit_report(repo, THREE_DIGITS, accepted, "The session's work, reviewed")
+    opened = repo.run("pr", THREE_DIGITS, "--partial")
+    assert opened.returncode == 0, opened.stderr
+    assert f"--head task/{THREE_DIGITS}" in repo.log.read_text()
+    merge_into_dev(repo, THREE_DIGITS)
+    finished = repo.run("finish", THREE_DIGITS, "--partial")
+    assert finished.returncode == 0, finished.stderr
+    assert_nothing_created(repo, THREE_DIGITS)
+    assert not repo.has_remote_branch(THREE_DIGITS)
+
+    # start and resume find the spec on dev by its file name, which has the three digits too.
+    refused = repo.run("start", THREE_DIGITS)
+    assert f"scripts/task resume {THREE_DIGITS}" in refused.stderr
+    resumed = repo.run("resume", THREE_DIGITS)
+    assert resumed.returncode == 0, resumed.stderr
+    assert repo.worktree(THREE_DIGITS).is_dir()
+
+
+@pytest.mark.parametrize("number", ["t1", "t1000", "t10a"])
+def test_a_name_without_two_or_three_digits_is_refused(repo: TaskRepo, number: str) -> None:
+    result = repo.run("start", f"v1-e99-{number}-some-task")
+
+    assert result.returncode == 1
+    assert "is not a task name" in result.stderr
+    assert repo.registered_worktrees() == [repo.main]
+
+
+# --------------------------------------------------------------------------------------
 # ac3: the last verdict in the report decides.
 # --------------------------------------------------------------------------------------
 

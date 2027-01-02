@@ -14,8 +14,10 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Final
 
+from debate_core.application import cite_choice
 from debate_core.application.budget import BUDGET_MONTH_ZONE
 from debate_core.application.cite_answers import MAY_BE_NONE, AnswerProblem, CiteAnswers
+from debate_core.application.cut_jobs.finished_card import NoCredentials
 from debate_core.application.cut_jobs.model_company import ModelCompany
 from debate_core.application.cut_jobs.record import CutStage, CutState, KeptBack
 from debate_core.application.cut_jobs.spending import (
@@ -45,10 +47,12 @@ __all__ = [
     "kept_back_words",
     "long_card_words",
     "missing_text_words",
+    "no_credentials_words",
     "own_limits_words",
     "progress_words",
     "short_text_words",
     "what_removing_leaves",
+    "what_the_ai_does",
     "where_the_text_goes",
 ]
 
@@ -78,9 +82,10 @@ _SIGNS: Final = {
 }
 """What a card may have, but not as its page shows it."""
 
+_CREDENTIALS: Final = "author_credentials"
 _CITE_PARTS: Final = {
     "authors": "the author",
-    "author_credentials": "the author's credentials",
+    _CREDENTIALS: "the author's credentials",
     "title": "the title",
     "publication": "the publication",
     "published_at": "the date",
@@ -266,13 +271,43 @@ def joined_card_words(joins_distant_parts: bool | None, why: KeptBack | None) ->
     return ()
 
 
-def cite_check_words(unconfirmed: Sequence[str]) -> str | None:
-    """Which parts of the cite to check, by :attr:`FinishedCard.unconfirmed`; None when all are confirmed."""
-    if not unconfirmed:
+def what_the_ai_does() -> str:
+    """Said on the form. The coach's words of 2026-12-31 while `cite.choose` is promoted, which is when the
+    worker asks a model for credentials (`v1-e42-t10`); without a pin, only what it then does."""
+    if cite_choice.PROMOTED_CITE_CHOOSE_VERSION is None:
+        return "An AI model chooses the passage and writes the tag."
+    return (
+        "An AI model chooses the passage, writes the tag, and looks in the article for the author's "
+        "credentials."
+    )
+
+
+def cite_check_words(unconfirmed: Sequence[str], *, model_wrote_credentials: bool = False) -> str | None:
+    """Which parts of the cite to check, by :attr:`FinishedCard.unconfirmed`; None when all are confirmed.
+    Credentials a model wrote have a sentence of their own, the coach's of 2026-12-31 (`v1-e42-t10`)."""
+    said: list[str] = []
+    if others := [name for name in unconfirmed if not (model_wrote_credentials and name == _CREDENTIALS)]:
+        them = "it" if len(others) == 1 and others[0] != _CREDENTIALS else "them"
+        said.append(f"Check {_parts(others)}. This site could not confirm {them}.")
+    if len(others) < len(unconfirmed):
+        said.append(
+            "Check the author's credentials in the article. An AI model wrote them, and this site could not "
+            "confirm them."
+        )
+    return " ".join(said) or None
+
+
+def no_credentials_words(lacking: NoCredentials | None) -> str | None:
+    """That the site found no credentials for an author, by :attr:`FinishedCard.no_credentials`: the coach's
+    words of 2026-12-30. "Found none" is true of every such card. That the article gives none might not be."""
+    if lacking is None:
         return None
-    parts = _listed([_CITE_PARTS[name] for name in unconfirmed])
-    them = "it" if len(unconfirmed) == 1 and unconfirmed[0] != "author_credentials" else "them"
-    return f"Check {parts}. This site could not confirm {them}."
+    whom, them = {
+        NoCredentials.THE_AUTHOR: ("the author", "the author"),
+        NoCredentials.THE_AUTHORS: ("the authors", "the authors"),
+        NoCredentials.SOME_AUTHORS: ("some of the authors", "the authors"),
+    }[lacking]
+    return f"This site found no credentials for {whom}. Look for them in the article, or look {them} up."
 
 
 def gap_card_words(answers: CiteAnswers | None, *, is_kept_back: bool) -> str:

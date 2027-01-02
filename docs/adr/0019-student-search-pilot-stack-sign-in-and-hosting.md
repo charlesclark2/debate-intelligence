@@ -85,7 +85,9 @@ This record covers release v1.7 and its two environments. It decides the pilot o
    image follows that declaration; it does not state a version of its own. Its settings:
    - **Architecture:** `arm64`, so the operator's Apple-silicon Mac builds the image without
      emulation.
-   - **Memory:** 2,048 MB.
+   - **Memory:** 2,048 MB. **Amended 2027-01-01 (PM ruling 1 A, `v1-e39-t44`): 4,096 MB**, in dev and prod,
+     because Lambda gives a function network bandwidth in step with its memory, and the first search after
+     a cold start waits for the network; the working is in (c) 7 and 8.
    - **Ephemeral storage:** 4,096 MB, sized in [(c)](#c-the-index-one-sqlite-fts5-file-fetched-at-cold-start).
      **Amended 2026-12-21 (PM ruling Q6 A, `v1-e39-t37`): 10,240 MB**, Lambda's maximum, so that a
      weekly swap fits with an earlier season's index held; the working is in (c) 6.
@@ -339,6 +341,42 @@ This record covers release v1.7 and its two environments. It decides the pilot o
    measures that before format 5 is published (ruling Q3). Threads are not added (ruling Q4) unless
    dev's format 5 round measures over 8 s with the cold start, or the index grows at 80 MB a week.
 
+   **Measured 2027-01-01 (PM ruling, `v1-e39-t35`): 7.27 s, where about 5.0 s was estimated.** That is
+   prod's first round on format 5
+   ([the figures](../data/evidence-search-pilot.md#the-first-search-after-a-cold-start)), on a search half
+   of 574,865,408 SQLite and 393,212,847 zstd bytes: 2.50 s of cold start, 4.54 s of index load and 0.23 s
+   for the query and the rest. It is under 8 s today, and it reaches 8 s at about 0.67 GB of the search
+   half, near the end of January 2027 at the last two weeks' growth, not in June. So the aim of ruling Q1
+   is missed, and what to change next, threads and the function's memory among it, is `v1-e39-t44`'s
+   proposal.
+
+   **Amended 2027-01-01 (PM rulings 1 A, 2 A, 4 A and 6 A, `v1-e39-t44`): four connections, 4,096 MB, and a
+   corrected estimate.**
+   - **Why the estimate was 2.3 s too low.** It scaled the wait for the bucket from a round in which slow
+     unpacking hid it: bytes arrive while the function works, so each chunk was already there. Since format 5
+     the function is the faster of the two, and waits for the network. One connection to the bucket brings a
+     2,048 MB function about 86 MB/s.
+   - **The corrected method.** A load takes the longer of two things, plus 0.06 s: the function's own work
+     (2.87 ms per MB of SQLite to unzstd, 1.41 to write it, and 2.55 per MB of the object to receive and hash),
+     and the object's size divided by what its connections deliver. It is within 3% of every round that logged
+     its parts.
+   - **What the function does now.** It reads the object in pieces of 8 MiB over four connections and takes them
+     in order. Hashing and writing each have a thread of their own beside the one that decompresses. Every
+     check is as before, and made before the file is opened: the object's sha256, both sizes and zstd's own
+     checksum. Each later piece is asked for with `If-Match` and the first answer's entity tag, never by
+     version, so the role is unchanged. The card half and an earlier season's index are fetched the same way.
+     A download that fails ends all its threads before the request is answered, and leaves no file.
+   - **The cold start:** the function's AWS clients share one session, and those that neither sign-in nor
+     search needs are built on first use. About 0.4 s less, an estimate.
+   - **Estimates, until dev's round measures them:** at prod's size of 2027-01-01, a load of about 2.7 s and a
+     first search of about 5.0 s with the cold start. 8 s is reached at about 1.24 GB of the search half:
+     2027-07-17 at 23 MB a week, the rate the aim is judged at, and 2027-05-28 at 31. The aim is
+     June 20, 2027, the end of the season.
+   - **Not enough, and back to the PM:** dev's round over 6.0 s with the cold start, or the object arriving
+     at under 130 MB/s, which the app log now gives.
+   - **The next step is 5,120 MB**, if the index grows faster than that. It needs the larger quota in 8 and is
+     estimated to reach 8 s at about 1.54 GB, on 2027-08-03 at 31 MB a week. Its ruled least speed is 160 MB/s.
+
    `v1-e39-t04` records the init duration from the function's `REPORT` lines, and `v1-e39-t02`
    records the index size.
 8. **Why that is acceptable on a Chromebook.** The wait is on the server: the Chromebook only waits
@@ -356,6 +394,20 @@ This record covers release v1.7 and its two environments. It decides the pilot o
    *(Note 2026-12-25, `v1-e39-t36`.)* The weekly run's warning now follows that note: it is given past
    **800,000,000 compressed bytes, both halves together**, no longer 400,000,000. The quota is already
    raised, so past that size the concern is how long the first search waits (7).
+   *(Corrected 2027-01-01, `v1-e39-t44`.)* **The quota is a cap, and the function's memory sets its share
+   below it.** AWS gives [625 Mbps at 2,048 MB, rising to 3,000 at
+   10,240](https://aws.amazon.com/about-aws/whats-new/2026/08/aws-lambda-network-bandwidth/) (read 2027-01-01),
+   so a 2,048 MB function never had the 1,250 the two notes above suppose. On a straight line between the two:
+
+   | Memory | Mbps, all connections together | MB/s | Within a quota of 1,250 Mbps |
+   |---|---:|---:|---|
+   | 2,048 MB | 625 | 78 | Yes |
+   | 3,072 MB | 922 | 115 | Yes |
+   | **4,096 MB** | 1,219 | 152 | Yes, with 31 to spare |
+   | 5,120 MB | 1,516 | 189 | **No**: held to 156 MB/s until the quota is raised |
+   | 10,240 MB | 3,000 | 375 | No |
+
+   A quota of 3,000 Mbps, which is free, was requested on 2027-01-01 (PM ruling 3 A) and is pending.
 
 *(PM note 2026-11-12, `v1-e39-t18`.)* The backfile seasons are not in this index. Each earlier
 season has an index of its own, published to its own pointer
@@ -512,6 +564,12 @@ no live managed login session behind it.
 - **Its `Origin` must equal the pilot's origin,** and `Sec-Fetch-Site` must be `same-origin`.
 - **GET never changes state.** Recording a card-page view in the audit log is a record, not a
   state change.
+- **One exception, for the box that asks a student to review the site** (`v1-e42-t32`, 2026-12-31). The box has to
+  work without JavaScript, and a plain form's POST is refused at the origin. So `GET /review` keeps an answer and
+  `GET /review/not-now` puts the question off. Each needs the asking's own random id, which is on one page only, goes
+  with that student's account and is good for one answer. `GET /review` and `GET /review/not-now` also need
+  `Sec-Fetch-Site: same-origin`. The worst a forged one could do is answer or put off one question. The optional words
+  are never sent this way, so none is in an address: that field is off until the script has made the form a POST.
 - **The OAuth `state` parameter** guards the callback, and PKCE binds the code to the browser that
   asked for it.
 - **The body-hash rule in (a) 3** means a request that did not come from the pilot's own script
@@ -648,6 +706,22 @@ storage line is now 9.5 GB and $0.0035, still under the 0.01 in the table. The m
 $4.81 in a 30-day month for one function, if all 10 of its environments ran without a pause:
 2,592,000 s × 10 × 6 GB × $0.0000000309.
 
+**Amended 2027-01-01 (`v1-e39-t44`): measured use in place of the assumption, and 4,096 MB.** The operator read
+30 days of both functions to 2027-01-01:
+
+| Function | Requests | Running time | GB-s at 2,048 MB | GB-s at 4,096 MB | At $0.0000166667 per GB-s |
+|---|---:|---:|---:|---:|---|
+| `debate-dev-tub` | 6,728 | 3,122,488 ms | 6,245 | 12,490 | $0.10, then $0.21 |
+| `debate-prod-tub` | 2,350 | 892,696 ms | 1,785 | 3,571 | $0.03, then $0.06 |
+| **Both** | 9,078 | 4,015,184 ms | 8,030 | 16,061 | **$0.13, then $0.27** |
+
+So 4,096 MB adds about $0.13 a month at today's use, and nothing is billed while the account stays within
+Lambda's free 400,000 GB-s a month, of which this is 4%. Both figures are upper bounds: the price is the x86
+one ([AWS's page](https://aws.amazon.com/lambda/pricing/), read 2027-01-01), and the running time is taken as
+unchanged though a load gets shorter. The running time leaves out cold starts, which are billed too: 300 of
+them a month at 2.5 s would add 3,000 GB-s. 5,120 MB would be 20,076 GB-s, $0.33. Four connections make about
+50 reads of the bucket a load where there was one, well under a cent a month.
+
 ### Where the code goes
 
 - **`debate_core.domain` and `debate_core.application`.** Pure search logic, safe queries and
@@ -696,6 +770,59 @@ published landscape bundles, so the role gained `reports/landscape/*` in its `Ge
 listing limited to that prefix. It was applied in dev on 2026-10-25, after the PM read the plan
 (`0 to add, 1 to change, 0 to destroy`), and `simulate-principal-policy` showed every other listing,
 `parsed/`, versions and writes still denied.
+
+**Amended 2026-12-30 (PM, `v1-e42-t30`, data-use policy 1.35): how the site is used.** The tub counts each
+student's sign-ins, searches, and cards opened, added to the cart, copied and downloaded, and the coach has a
+page of the counts. They are in a table of their own, `debate-<env>-tub-activity`: numbers by day for each
+account, a username with the day of the last sign-in, and the team's by month with no name. The role gained
+`dynamodb:UpdateItem` and `dynamodb:Query` on that table, limited to the partitions `USAGE#DAYS`,
+`USAGE#DEBATERS` and `USAGE#TEAM`. It may not scan it or delete from it, and it still may not read the audit
+log, which names cards. `TubAccounts` gained `dynamodb:DeleteItem` and `dynamodb:UpdateItem` on the first two
+partitions, answering with nothing, for `tub users remove`. The cut worker, which can read all of the table of
+cuts (ADR-0021), gets nothing here.
+
+- **A count is written before the page is sent,** because Lambda may freeze the function once it has answered.
+  A page waits at most 0.25 seconds for it and a sign-in 1 second. After an error, or two slow writes in a
+  row, nothing is counted for a minute.
+- **The coach opening the page is an audited view:** `usage-counts-viewed`, written before the page is sent,
+  with the coach's subject and role and nothing more.
+- **Kept:** a student's counts for 90 days, the team's for 400, each ended by the table's own expiry. There is
+  no backup, stream or index of the table. Removing an account erases its counts at once. A mark with its
+  opaque id and no count stays for two days, so that a session still open can't start counting it again.
+
+**Amended 2026-12-30 (PM, `v1-e42-t31`, data-use policy 1.37): the tub may delete, and only a feature request.** A
+student sends the coach up to five requests a day from a form, and a coach reads, marks and deletes them on the site.
+They are in the same table as the counts, under partition keys of their own. The role gained `dynamodb:Query`,
+`PutItem`, `UpdateItem` and `DeleteItem` on `REQUESTS`, which holds the words; `PutItem` and `DeleteItem` on
+`REQUESTS#OF#<account>`, which finds an account's and holds no words; and `UpdateItem` on `REQUESTS#DAYS`, which counts
+a day's. **This is the tub's only delete:** the counts, the cuts and their files stay out of its reach, and it still
+scans nothing. `TubAccounts` may find and delete a removed account's requests and mark its day, and can read no request.
+The cut worker gets nothing here.
+
+- **The coach's three actions are audited** before the page is sent or the item is touched: `feature-requests-viewed`,
+  `feature-request-marked-done` and `feature-request-deleted`. The last two name the request by an opaque id. No record
+  and no log holds a request's words.
+- **Kept:** one year, by the table's own expiry, or until a coach deletes it. Removing an account erases its requests.
+  A mark with its opaque id and no words stays for two days, so that a session still open can't send another.
+- **Nothing goes out.** The site has no address of GitHub and no key for it. Posting a request there is a later part of
+  the same task.
+
+**Amended 2026-12-31 (PM, `v1-e42-t32`, data-use policy 1.39): the tub may also delete a debater's review of the site.** A
+student who has used the site on three days is asked how it works for them, at most once in 30 days, and a coach reads and
+deletes the answers. They are in the same table, under partition keys of their own. The role gained `dynamodb:Query`, `PutItem`
+and `DeleteItem` on `REVIEWS`, which holds the words; `PutItem` and `DeleteItem` on `REVIEWS#OF#<account>`, which finds an
+account's and holds no words; and `Query` and `UpdateItem` on `REVIEWS#ASKED`, which holds when each account was last asked.
+Requests and reviews are the tub's only deletes, and it still scans nothing. `TubAccounts` may find and delete a removed
+account's reviews and replace its record of being asked, and can read no review. The cut worker gets nothing here.
+
+- **The server decides who is asked.** The three days are the days of use that `v1-e42-t30` already counts; there is no second
+  record of them. The asking is written before the page goes out, on the condition that none is there from the last 30 days. So two
+  tabs can't both ask. A look that fails or takes over 0.25 seconds shows no box.
+- **The box is answered without JavaScript too,** by the one exception in [CSRF](#csrf) above.
+- **The coach's two actions are audited** before the page is sent or the item is touched: `reviews-viewed` and
+  `review-deleted`, which names the review by an opaque id. No record and no log holds a review's words.
+- **Kept:** one year, by the table's own expiry, or until a coach deletes the review. Removing an account erases its reviews and
+  the record of when it was asked. A mark with its opaque id and no words stays for two days.
 
 It holds no Cognito permission: the self-service calls are authorized by the user's access token,
 and the token endpoint by the client secret. The evidence buckets' Block Public Access settings and

@@ -288,45 +288,57 @@ def record(**fields: Any) -> UsageRecord:
 
 BEDROCK_PRICING_PAGE = "https://aws.amazon.com/bedrock/pricing/"
 
-READ_2026_10_26 = date(2026, 10, 26)
-"""The day the operator read the first prices off the AWS Bedrock pricing page (v1-e05-t07)."""
+READ_FROM_THE_PRICING_PAGE = {"as_of": date(2026, 10, 26), "source": BEDROCK_PRICING_PAGE}
+"""Titan's and Cohere's, read by the operator (v1-e05-t07)."""
 
-READ_2026_10_27 = date(2026, 10, 27)
-"""The day the operator read Haiku 4.5's and Sonnet 4.6's, for dev's fallback routes (v1-e05-t13)."""
+READ_FROM_THE_PRICE_LIST = {
+    "as_of": date(2026, 12, 31),
+    "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrockFoundationModels"
+    "/current/us-east-1/index.json",
+}
+"""Every Claude model's on Bedrock, from AWS's public price list for us-east-1 (v1-e05-t26)."""
 
 COMMITTED_PRICES = {
-    # Read by the operator off the AWS Bedrock pricing page (us-east-1, on-demand), on the day beside each.
+    # AWS's regional prices, which a `us.` profile pays (v1-e05-t26). $0.11 and $0.55 per million tokens, and
+    # $0.55 and $2.75 for a long prompt.
     "anthropic.claude-haiku-5-5": {
-        "input_usd_per_1k_tokens": 0.0001,
-        "output_usd_per_1k_tokens": 0.0005,
-        "as_of": READ_2026_10_26,
+        "input_usd_per_1k_tokens": 0.00011,
+        "output_usd_per_1k_tokens": 0.00055,
+        "long_prompt": {
+            "above_input_tokens": 100_000,
+            "input_usd_per_1k_tokens": 0.00055,
+            "output_usd_per_1k_tokens": 0.00275,
+        },
+        **READ_FROM_THE_PRICE_LIST,
     },
+    # $2.20 and $11.00 per million tokens.
     "anthropic.claude-sonnet-5-5": {
-        "input_usd_per_1k_tokens": 0.002,
-        "output_usd_per_1k_tokens": 0.01,
-        "as_of": READ_2026_10_26,
+        "input_usd_per_1k_tokens": 0.0022,
+        "output_usd_per_1k_tokens": 0.011,
+        **READ_FROM_THE_PRICE_LIST,
     },
+    # $4.40 and $22.00 per million tokens.
     "anthropic.claude-opus-5-5": {
-        "input_usd_per_1k_tokens": 0.004,
-        "output_usd_per_1k_tokens": 0.02,
-        "as_of": READ_2026_10_26,
+        "input_usd_per_1k_tokens": 0.0044,
+        "output_usd_per_1k_tokens": 0.022,
+        **READ_FROM_THE_PRICE_LIST,
     },
-    # $1.00 and $5.00 per million tokens.
+    # $1.10 and $5.50 per million tokens.
     "anthropic.claude-haiku-4-5-20251001-v1:0": {
-        "input_usd_per_1k_tokens": 0.001,
-        "output_usd_per_1k_tokens": 0.005,
-        "as_of": READ_2026_10_27,
+        "input_usd_per_1k_tokens": 0.0011,
+        "output_usd_per_1k_tokens": 0.0055,
+        **READ_FROM_THE_PRICE_LIST,
     },
-    # $3.00 and $15.00 per million tokens.
+    # $3.30 and $16.50 per million tokens.
     "anthropic.claude-sonnet-4-6": {
-        "input_usd_per_1k_tokens": 0.003,
-        "output_usd_per_1k_tokens": 0.015,
-        "as_of": READ_2026_10_27,
+        "input_usd_per_1k_tokens": 0.0033,
+        "output_usd_per_1k_tokens": 0.0165,
+        **READ_FROM_THE_PRICE_LIST,
     },
-    "amazon.titan-embed-text-v2:0": {"input_usd_per_1k_tokens": 0.00002, "as_of": READ_2026_10_26},
-    "cohere.rerank-v3-5:0": {"usd_per_1k_search_units": 2.0, "as_of": READ_2026_10_26},
+    "amazon.titan-embed-text-v2:0": {"input_usd_per_1k_tokens": 0.00002, **READ_FROM_THE_PRICING_PAGE},
+    "cohere.rerank-v3-5:0": {"usd_per_1k_search_units": 2.0, **READ_FROM_THE_PRICING_PAGE},
 }
-"""The prices the PM committed, written out by hand from the PM's table; every other price is unset."""
+"""The prices the PM committed, written out by hand from the PM's tables; every other price is unset."""
 
 ROUTED_MODELS = {
     "model_routing.dev.yaml": {
@@ -386,7 +398,7 @@ def test_pricing_every_committed_price_is_set_and_well_formed() -> None:
             "usd_per_1k_search_units": None,
             "long_prompt": None,
         }
-        assert entry.model_dump() == unset | prices | {"source": BEDROCK_PRICING_PAGE}, model_id
+        assert entry.model_dump() == unset | prices, model_id
 
 
 def test_pricing_claude_sonnet_5_6_is_priced_from_the_claude_page_with_no_long_prompt_tier() -> None:
@@ -411,16 +423,18 @@ def test_pricing_claude_sonnet_5_6_is_priced_from_the_claude_page_with_no_long_p
 def test_pricing_the_committed_prices_price_each_kind_of_call() -> None:
     committed = ModelPricing.load(COMMITTED_PRICING)
 
-    # Haiku: 2000 in at $0.0001/1K = $0.0002, 400 out at $0.0005/1K = $0.0002.
-    assert committed.structured_cost("anthropic.claude-haiku-5-5", 2000, 400) == pytest.approx(0.0004)
-    # Opus: 2000 in at $0.004/1K = $0.008, 400 out at $0.02/1K = $0.008.
-    assert committed.structured_cost("anthropic.claude-opus-5-5", 2000, 400) == pytest.approx(0.016)
-    # Haiku 4.5: 2000 in at $0.001/1K = $0.002, 400 out at $0.005/1K = $0.002.
+    # Haiku: 2000 in at $0.00011/1K = $0.00022, 400 out at $0.00055/1K = $0.00022.
+    assert committed.structured_cost("anthropic.claude-haiku-5-5", 2000, 400) == pytest.approx(0.00044)
+    # A long prompt: 200,000 in at $0.00055/1K = $0.11, 400 out at $0.00275/1K = $0.0011.
+    assert committed.structured_cost("anthropic.claude-haiku-5-5", 200_000, 400) == pytest.approx(0.1111)
+    # Opus: 2000 in at $0.0044/1K = $0.0088, 400 out at $0.022/1K = $0.0088.
+    assert committed.structured_cost("anthropic.claude-opus-5-5", 2000, 400) == pytest.approx(0.0176)
+    # Haiku 4.5: 2000 in at $0.0011/1K = $0.0022, 400 out at $0.0055/1K = $0.0022.
     assert committed.structured_cost("anthropic.claude-haiku-4-5-20251001-v1:0", 2000, 400) == pytest.approx(
-        0.004
+        0.0044
     )
-    # Sonnet 4.6: 2000 in at $0.003/1K = $0.006, 400 out at $0.015/1K = $0.006.
-    assert committed.structured_cost("anthropic.claude-sonnet-4-6", 2000, 400) == pytest.approx(0.012)
+    # Sonnet 4.6: 2000 in at $0.0033/1K = $0.0066, 400 out at $0.0165/1K = $0.0066.
+    assert committed.structured_cost("anthropic.claude-sonnet-4-6", 2000, 400) == pytest.approx(0.0132)
     # Titan: 1500 tokens at $0.00002/1K = $0.00003.
     assert committed.embedding_cost("amazon.titan-embed-text-v2:0", 1500) == pytest.approx(0.00003)
     # Cohere: 250 documents are 3 search units at $2.00/1K = $0.006.

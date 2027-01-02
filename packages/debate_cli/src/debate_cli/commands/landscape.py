@@ -37,10 +37,11 @@ sentence, :meth:`~debate_core.application.landscape_staleness.FailedSyncRun.sent
 `staleness.failed_run` holds the run id and the failed stages' names or the error's class, as the hook
 holds them: never a stage's reason or the error's message, which can name a school or a path.
 
-## The school view's pages against the page budget
+## The landscape pages against the page budget
 
-Every run measures each page the search pilot will cut from `schools.md` (`v1-e32-t57`): the view's
-front page, each school, each team and each position, as its body's bytes and a 28,672-byte frame for
+Every run measures each page the search pilot will cut from `schools.md` (`v1-e32-t57`), the view's
+front page, each school, each team and each position, and from `report.md` (`v1-e39-t43`), each part's
+list and each argument, as its body's bytes and a 28,672-byte frame for
 the site's header, script and stylesheet. The `PAGES:` line says that none reaches ADR-0019's 153,600
 bytes, with the largest page's and the largest position page's bytes, or names each page that does, for
 the terminal. `--json`'s `pages` holds the budget, the frame, the pages measured, each page over the
@@ -130,6 +131,25 @@ publishing nothing), a live run the data-use policy does not yet allow, a publis
   the data-use policy records its open question 4 as answered (the E32 gate). A run that holds cards
   back over the limit exits `1` after caching what it asked, so the next run asks about the rest.
   `--json`'s `classification.model` counts what was asked, held back, refused and spent in tokens.
+
+## `--position-summaries`
+
+The one or two sentences a model wrote of a position, printed in `schools.md` alone, above the position's
+table (`v1-e32-t70`). `saved`, the default, prints the summaries this machine saved that still pass today's
+checks, and calls no model. `live` first asks Claude Sonnet 4.6 on Amazon Bedrock for the ones missing, for
+at most $1.50 a report. It is refused until `config/landscape/position_summaries.yaml` accepts the prompt
+version and model, which the coach's reading of 20 decides (`landscape summary-test`). Whatever stops the
+asking, the report is made with the summaries it has. `--json`'s `position_summaries` counts what was asked,
+dropped and printed, never a sentence.
+
+## `--card-roles`
+
+The role of a card no team labelled, chosen by a model and marked `Sorted by AI` wherever it shows
+(`v1-e32-t76`). `saved`, the default, uses the answers this machine saved that still stand, and calls no
+model. `live` first asks Claude on Amazon Bedrock about the cards with none, for at most $4 a report. It is
+refused until `config/landscape/card_roles.yaml` accepts a prompt version and model for the caselist's event,
+which the coach's picks decide (`landscape role-test`). Whatever stops the asking, the report is made with the
+answers it has. `--json`'s `card_roles` counts cards, never a tag.
 
 ## `landscape evaluate`
 
@@ -251,6 +271,7 @@ from debate_cli.exit_codes import ExitCode
 from debate_cli.options.bucket_environment import CONFIRM_PROD_FLAG, SYNCABLE_ENVIRONMENTS
 from debate_cli.options.budget import MaxCost, with_max_cost
 from debate_cli.options.landscape_config import landscape_config_dir
+from debate_cli.options.model_use import policy_refusal
 from debate_cli.options.snapshot_date import parse_snapshot_date
 from debate_cli.output import CliOutput, CommandFailure, JsonValue, OutputMode
 from debate_core.application.analytic_texts import AnalyticTextCounts
@@ -271,8 +292,6 @@ from debate_core.application.landscape_model_evaluation import (
 from debate_core.application.landscape_model_stage import (
     CLASSIFICATION_TASK_CLASS,
     DEFAULT_MAX_MODEL_ITEMS,
-    POLICY_QUESTION,
-    model_use_gate,
 )
 from debate_core.application.landscape_report import CIRCUIT_WIDE_FILES, SCHOOL_VIEW_FILES
 from debate_core.application.landscape_restored_copy import (
@@ -282,6 +301,7 @@ from debate_core.application.landscape_restored_copy import (
     restored_copy_refusal,
     unmarked_copy_refusal,
 )
+from debate_core.application.landscape_role_stage import ROLES_CAP_USD, RoleMode, RoleRun
 from debate_core.application.landscape_run import (
     LandscapeModelMode,
     LandscapeRequestRefused,
@@ -290,6 +310,7 @@ from debate_core.application.landscape_run import (
     PublishRefusal,
 )
 from debate_core.application.landscape_staleness import FailedSyncRun
+from debate_core.application.landscape_summary_stage import REPORT_CAP_USD, SummaryMode, SummaryRun
 from debate_core.application.plan_texts import PlanTextCounts
 from debate_core.application.settings import Environment, Settings, find_repository_root
 from debate_core.arguments.landscape.evaluation_breakdown import (
@@ -318,8 +339,8 @@ from debate_core.domain.landscape_classification import Stance
 from debate_core.domain.landscape_pages import (
     PAGE_FRAME_ALLOWANCE,
     LandscapePage,
+    LandscapePageSizes,
     PageSize,
-    SchoolViewPageSizes,
 )
 from debate_core.domain.landscape_trends import LandscapeTrends, TrendLabel
 from debate_core.domain.model_contracts import TaskClass
@@ -331,15 +352,16 @@ __all__ = [
     "SCAN_NOTICE",
     "SCHOOL_VIEW",
     "EvaluationMode",
+    "ReportSummaries",
     "breakdown_summary",
+    "card_roles_summary",
     "evaluate",
     "evaluation_summary",
     "report",
     "run_summary",
     "sample_check_summary",
+    "summaries_summary",
 ]
-
-POLICY_FILE: Final = Path("docs") / "policies" / "caselist-data-use.md"
 
 SCAN_NOTICE: Final = (
     "scan.hits quote report lines that may name a school or a team code. For this terminal only: "
@@ -365,6 +387,20 @@ REPORT_HELP: Final = (
     f"School view, naming schools and team codes: {', '.join(SCHOOL_VIEW_FILES)}."
 )
 """`--help`'s text, from t04's lists; :func:`report`'s docstring is set to it."""
+
+
+class ReportRoles(StrEnum):
+    """`--card-roles` for `landscape report` (`v1-e32-t76`)."""
+
+    SAVED = "saved"
+    LIVE = "live"
+
+
+class ReportSummaries(StrEnum):
+    """`--position-summaries` for `landscape report` (`v1-e32-t70`)."""
+
+    SAVED = "saved"
+    LIVE = "live"
 
 
 def report(
@@ -441,6 +477,24 @@ def report(
             "landscape's own state stays in the data directory. Required to publish in bucket mode.",
         ),
     ] = None,
+    position_summaries: Annotated[
+        ReportSummaries,
+        typer.Option(
+            "--position-summaries",
+            help="saved: print the positions' saved AI summaries that still pass, and call no model. live: "
+            f"first ask a model for the ones missing, for at most ${REPORT_CAP_USD:.2f} (refused until the "
+            "coach's reading has passed).",
+        ),
+    ] = ReportSummaries.SAVED,
+    card_roles: Annotated[
+        ReportRoles,
+        typer.Option(
+            "--card-roles",
+            help="saved: use the saved AI roles of cards no team labelled, and call no model. live: first "
+            f"ask a model about the cards with none, for at most ${ROLES_CAP_USD:.2f} (refused until "
+            "the coach's picks have passed it).",
+        ),
+    ] = ReportRoles.SAVED,
     json_output: Annotated[
         bool, typer.Option("--json", help="Write one machine-readable JSON object to stdout.")
     ] = False,
@@ -453,8 +507,10 @@ def report(
     refusal = _environment_refusal(
         settings, publish=publish, writing=publish and not dry_run, confirmed=confirm_prod
     ) or _copy_refusal(settings, copy, publish=publish, dry_run=dry_run)
-    if refusal is None and model_mode is LandscapeModelMode.LIVE and not dry_run:
-        refusal = _policy_refusal()
+    asking = position_summaries is ReportSummaries.LIVE
+    sorting = card_roles is ReportRoles.LIVE
+    if refusal is None and (model_mode is LandscapeModelMode.LIVE or asking or sorting) and not dry_run:
+        refusal = policy_refusal(find_repository_root())
     if refusal is not None:
         _end(cli, ctx, refusal)
     request = LandscapeRunRequest(
@@ -466,9 +522,16 @@ def report(
         accept_scan_hits=accept_scan_hits,
         model_mode=model_mode,
         max_model_items=max_model_items,
+        position_summaries=SummaryMode(position_summaries.value),
+        card_roles=RoleMode(card_roles.value),
     )
     service = cli.services.landscape_hand_report(
-        config_dir=landscape_config_dir(config_dir), with_bucket=publish, restored_copy=copy
+        config_dir=landscape_config_dir(config_dir),
+        with_bucket=publish,
+        restored_copy=copy,
+        ask_for_summaries=asking,
+        ask_for_roles=sorting,
+        dry_run=dry_run,
     )
     try:
         result = (
@@ -670,7 +733,7 @@ def _evaluate_first_sample(
     refusal = (
         (_BREAKDOWN_RECORDS_NOTHING if breakdown and recording else None)
         or _route_refusal(route)
-        or (_policy_refusal() if recording else None)
+        or (policy_refusal(find_repository_root()) if recording else None)
     )
     if refusal is not None:
         _end(cli, ctx, refusal)
@@ -728,7 +791,7 @@ def _evaluate_blocks(
     refusal = (
         (None if alone else _BLOCKS_FIRST_SAMPLE_ALONE)
         or _route_refusal(route)
-        or (_policy_refusal() if recording else None)
+        or (policy_refusal(find_repository_root()) if recording else None)
     )
     if refusal is not None:
         _end(cli, ctx, refusal)
@@ -1411,24 +1474,6 @@ def _end(cli: CliContext, ctx: typer.Context, failure: CommandFailure) -> NoRetu
     raise typer.Exit(code=failure.exit_code)
 
 
-def _policy_refusal() -> CommandFailure | None:
-    """A live model run waits on the data-use policy's open question 4: refused while it is open."""
-    root = find_repository_root()
-    policy = root / POLICY_FILE if root is not None else None
-    reason = model_use_gate(
-        policy.read_text(encoding="utf-8") if policy is not None and policy.is_file() else None
-    )
-    if reason is None:
-        return None
-    return CommandFailure(
-        code="MODEL_USE_NOT_YET_ALLOWED",
-        message=reason,
-        exit_code=ExitCode.DOMAIN_FAILURE,
-        details={"policy": str(POLICY_FILE), "open_question": POLICY_QUESTION},
-        hint="Use --model-mode replay or none until the policy records the answer.",
-    )
-
-
 def _outside_a_checkout(out: Path | None) -> Path | None:
     """`--out`, refused inside a checkout: a report holds real tags and cites, never committed."""
     if out is None:
@@ -1573,7 +1618,12 @@ def _publish_failure(
         f"Read each hit's line above. If none names a team, run again with --accept-scan-hits "
         f"{scan.digest}; the report is written locally at {result.directory}."
     )
-    if result.dry_run:
+    if any(hit.never_accepted for hit in scan.pending):
+        hint = (
+            "A hit is in a position's AI summary, which no digest accepts. Tell the PM a summary was held, "
+            "without the line."
+        )
+    elif result.dry_run:
         command = _publish_command(ctx, scan.digest)
         details = {**payload, "publish_command": command}
         hint = (
@@ -1761,6 +1811,8 @@ def run_summary(
                 {"file": one.file, "term": one.term, "lines": one.lines} for one in result.scan.exempted
             ],
         },
+        "position_summaries": summaries_summary(result.summaries),
+        "card_roles": card_roles_summary(result.card_roles),
         "pages": _pages_json(result.pages),
         "publish": None
         if publish is None
@@ -1875,6 +1927,8 @@ def _display(result: LandscapeRunResult, settings: Settings) -> str:
         f"{len(result.schools.rows)} row(s).",
         _staleness_line(result),
         *_pages_lines(result.pages),
+        *_card_roles_lines(result.card_roles),
+        *_summaries_lines(result.summaries),
         *_bundle_lines(result),
     ]
     scan = result.scan
@@ -1915,7 +1969,79 @@ def _display(result: LandscapeRunResult, settings: Settings) -> str:
     return "\n".join(lines)
 
 
-def _pages_json(sizes: SchoolViewPageSizes) -> dict[str, JsonValue]:
+def card_roles_summary(roles: RoleRun | None) -> dict[str, JsonValue] | None:
+    """The counts of cards sorted by a model (`v1-e32-t76`): numbers only, never a position or a tag."""
+    if roles is None:
+        return None
+    counts = roles.counts
+    return {
+        "cards": counts.cards,
+        "beyond_the_cap": counts.beyond_the_cap,
+        "to_ask": counts.to_ask,
+        "cards_naming_someone": counts.cards_naming_someone,
+        "asked": counts.asked,
+        "refused": counts.refused,
+        "calls": counts.calls,
+        "stopped_by": counts.stopped_by.value if counts.stopped_by is not None else None,
+        "given": counts.given,
+        "unlike_tags": counts.unlike_tags,
+        "labelled_cards": counts.labelled_cards,
+        "tied_cards": counts.tied_cards,
+    }
+
+
+def _card_roles_lines(roles: RoleRun | None) -> list[str]:
+    """One line when the run used or asked for a role; none otherwise."""
+    if roles is None or roles.material is None:
+        return []
+    counts = roles.counts
+    stopped = f"; asking stopped: {counts.stopped_by.value}" if counts.stopped_by is not None else ""
+    return [
+        f"Cards sorted by AI: {counts.given} of {counts.cards} have a role, {counts.to_ask} to ask, "
+        f"{counts.asked} asked ({counts.calls} model calls); {counts.labelled_cards} took most teams' label, "
+        f"{counts.tied_cards} tied{stopped}."
+    ]
+
+
+def summaries_summary(summaries: SummaryRun | None) -> dict[str, JsonValue] | None:
+    """The position summaries' counts (`v1-e32-t70`): numbers only, never a position or a sentence."""
+    if summaries is None:
+        return None
+    counts, material = summaries.counts, summaries.material
+    return {
+        "printed": counts.printed,
+        "dropped_for_a_name": counts.dropped_for_a_name,
+        "to_ask": counts.to_ask,
+        "prompts_naming_someone": counts.prompts_naming_someone,
+        "asked": counts.asked,
+        "calls": counts.calls,
+        "outcomes": dict(counts.outcomes),
+        "stopped_by": counts.stopped_by.value if counts.stopped_by is not None else None,
+        "positions": None
+        if material is None
+        else {
+            "read": material.read,
+            "left_out": material.left_out,
+            "under_the_minimum": material.under_minimum,
+            "over_the_minimum": len(material.positions),
+        },
+        "words_taken_out": material.words_taken_out if material is not None else None,
+    }
+
+
+def _summaries_lines(summaries: SummaryRun | None) -> list[str]:
+    """One line when the run printed, dropped or asked for a summary; none otherwise."""
+    if summaries is None or summaries.material is None:
+        return []
+    counts = summaries.counts
+    stopped = f"; asking stopped: {counts.stopped_by.value}" if counts.stopped_by is not None else ""
+    return [
+        f"Position summaries: {counts.printed} printed, {counts.to_ask} to ask, {counts.asked} asked "
+        f"({counts.calls} model calls), {counts.dropped_for_a_name} dropped for a name{stopped}."
+    ]
+
+
+def _pages_json(sizes: LandscapePageSizes) -> dict[str, JsonValue]:
     """`data.pages` (`v1-e32-t57`): the budget, the frame allowance, how many pages were measured, each
     page over the budget by kind, heading and bytes, and the largest page's and position page's bytes."""
     largest, position = sizes.largest, sizes.largest_position
@@ -1932,7 +2058,7 @@ def _pages_json(sizes: SchoolViewPageSizes) -> dict[str, JsonValue]:
     }
 
 
-def _pages_lines(sizes: SchoolViewPageSizes) -> list[str]:
+def _pages_lines(sizes: LandscapePageSizes) -> list[str]:
     """The `PAGES:` line, then each page over the budget by name, for a terminal (`v1-e32-t57`)."""
     measured = f"ADR-0019's {sizes.budget:,} bytes (a page's body and a {PAGE_FRAME_ALLOWANCE:,}-byte frame)"
     over = sizes.over_budget
@@ -1940,9 +2066,9 @@ def _pages_lines(sizes: SchoolViewPageSizes) -> list[str]:
         largest, position = sizes.largest, sizes.largest_position
         most = "" if largest is None else f"; the largest is {_page_kind(largest)} at {largest.bytes:,} bytes"
         positions = "" if position is None else f", the largest position page {position.bytes:,} bytes"
-        return [f"PAGES: none of {len(sizes.pages)} school-view pages reaches {measured}{most}{positions}."]
+        return [f"PAGES: none of {len(sizes.pages)} landscape pages reaches {measured}{most}{positions}."]
     return [
-        f"PAGES: {len(over)} of {len(sizes.pages)} school-view pages reach {measured}, named below; "
+        f"PAGES: {len(over)} of {len(sizes.pages)} landscape pages reach {measured}, named below; "
         "nothing is refused for it.",
         *(f"  {_page_name(page)}: {page.bytes:,} bytes" for page in over),
     ]

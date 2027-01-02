@@ -160,7 +160,7 @@ from debate_core.application.aff_assignment import AffAssignmentService
 from debate_core.application.analytic_texts import AnalyticTextService
 from debate_core.application.article_fetch import ArticleFetch, Closeable
 from debate_core.application.article_service import ArticleService
-from debate_core.application.batch_cut_service import BatchCutService, SpendTally
+from debate_core.application.batch_cut_service import BatchCutService, ReadingLimits, SpendTally
 from debate_core.application.budget import BudgetRun, CalendarMonth, RunSpend, UnreadableUsageLog
 from debate_core.application.card_selection import CardSelector
 from debate_core.application.card_service import CardService
@@ -272,6 +272,7 @@ from debate_core.application.file_build_service import FileBuildService
 from debate_core.application.file_publish_service import FilePublishService
 from debate_core.application.file_quality_service import FileQualityService
 from debate_core.application.file_suggest_service import FileSuggestService
+from debate_core.application.find_meter import MeasuredModel, cost_of_a_call
 from debate_core.application.landscape_block_stage import CLASSIFY_BLOCK_PROMPT_ID, BlockClassificationStage
 from debate_core.application.landscape_copy import LandscapeCopySave, LandscapeCopyUpload
 from debate_core.application.landscape_model_evaluation import LandscapeModelEvaluationService
@@ -281,8 +282,34 @@ from debate_core.application.landscape_model_stage import (
     ModelClassificationStage,
     ParsedStoreCardTexts,
 )
+from debate_core.application.landscape_role_stage import (
+    CARD_ROLE_PROMPT_ID,
+    CARD_ROLE_TASK_CLASS,
+    ROLES_CAP_USD,
+    CardRoleStage,
+    RoleWriter,
+)
+from debate_core.application.landscape_role_trial import (
+    CARD_ROLE_TEST_DIRECTORY,
+    ROLE_TEST_RUN_ID,
+    RoleTest,
+    SortingModel,
+)
 from debate_core.application.landscape_run import LandscapeModelMode, LandscapeRunService
 from debate_core.application.landscape_scan import ScanAcceptanceLog
+from debate_core.application.landscape_summary_stage import (
+    POSITION_SUMMARY_MODEL_ID,
+    POSITION_SUMMARY_PROMPT_ID,
+    REPORT_CAP_USD,
+    PositionSummaryStage,
+    SummaryWriter,
+)
+from debate_core.application.landscape_summary_trial import (
+    SUMMARY_TEST_DIRECTORY,
+    SUMMARY_TEST_RUN_ID,
+    TEST_CAP_USD,
+    SummaryTest,
+)
 from debate_core.application.month_spending import (
     AwsBillReader,
     MonthNotice,
@@ -356,7 +383,7 @@ if TYPE_CHECKING:  # pragma: no cover - imported for the type checker only; see 
         OpenEvMetadataReimportInBucket,
     )
     from debate_core.application.caselist_login import ScheduledLogin, SecretText, TabroomPasswordSecret
-    from debate_core.application.cite_choice import CiteChooser
+    from debate_core.application.ports.taxonomy_repository import TaxonomyRepository
     from debate_core.application.ports.tub import AccountDirectory, AuditSink
     from debate_core.domain.model_contracts import (
         EmbeddingResponse,
@@ -554,13 +581,29 @@ class BatchCutting:
     client and the citation service's Crossref client.
     """
 
-    def __init__(self, *, service: BatchCutService, fetching: ArticleFetch, cutting: CardCutting) -> None:
+    def __init__(
+        self,
+        *,
+        service: BatchCutService,
+        fetching: ArticleFetch,
+        cutting: CardCutting,
+        matching: ArticleMatchingStage,
+        short_text_characters: int,
+    ) -> None:
         self.service = service
+        self.matching = matching
+        """Matches a result past the ones the search keeps to its Article, when the walk reaches it."""
+        self.short_text_characters = short_text_characters
+        """A page whose saved text is shorter is not a whole article (v1-e43-t13)."""
         self.export = cutting.export
         self.profiles = cutting.profiles
         """The format profiles a bundle can be written in, by name."""
         self._fetching = fetching
         self._cutting = cutting
+
+    def limits(self, articles_read: int) -> ReadingLimits:
+        """`find`'s and `search --auto-cut`'s limits, for a search that keeps `articles_read` results."""
+        return ReadingLimits(articles_read=articles_read, short_text_characters=self.short_text_characters)
 
     async def __aenter__(self) -> Self:
         return self
@@ -689,32 +732,6 @@ def _card_select_typed_version(settings: Settings, registry: PromptRegistry) -> 
             field="models.card_select_typed_version",
         )
     return configured
-
-
-def _cite_chooser(
-    settings: Settings, registry: PromptRegistry, guard: StructuredOutputGuard
-) -> CiteChooser | None:
-    """The cite.choose step `cut` asks for a cite (`v1-e09-t20`): only when dev's
-    `models.cite_choose_version` is set, at that version, a draft included; otherwise None, and every cite
-    is the harvested one, as prod's always is (its settings refuse the version).
-
-    A version no prompt file registers is refused here, before anything is fetched or asked.
-    """
-    from debate_core.application.cite_choice import CITE_CHOOSE_PROMPT_ID, CiteChooser
-    from debate_core.integrations.models.errors import UnknownPromptError
-
-    configured = settings.models.cite_choose_version
-    if configured is None:
-        return None
-    try:
-        registry.get(CITE_CHOOSE_PROMPT_ID, configured)
-    except UnknownPromptError as error:
-        raise ConfigurationError(
-            f"invalid configuration: models.cite_choose_version names {CITE_CHOOSE_PROMPT_ID}@{configured}, "
-            f"which no prompt file registers: {error}",
-            field="models.cite_choose_version",
-        ) from error
-    return CiteChooser(guard=guard, prompt_version=configured)
 
 
 def _card_markup_version(settings: Settings, registry: PromptRegistry) -> str:
@@ -1056,8 +1073,15 @@ class ServiceContainer:
     a command actually asks for it, so `debate-research --help` and `--version` stay instant.
     """
 
-    def __init__(self, *, settings_loader: Callable[[], Settings] | None = None) -> None:
+    def __init__(
+        self,
+        *,
+        settings_loader: Callable[[], Settings] | None = None,
+        on_long_download_wait: Callable[[], None] | None = None,
+    ) -> None:
         self._settings_loader = settings_loader
+        # Every S3 store below is given it: what a stopped command says while it waits (v1-e32-t74).
+        self._on_long_download_wait = on_long_download_wait
         self._instances: dict[str, object] = {}
         self._paid_call_made = False
 
@@ -1213,6 +1237,8 @@ class ServiceContainer:
         with_bucket: bool,
         restored_copy: Path | None = None,
         model_stage_allowed: bool = True,
+        summary_writer: SummaryWriter | None = None,
+        role_writers: Callable[[str], RoleWriter] | None = None,
     ) -> LandscapeRunService:
         """Build one caselist's landscape report over this machine's stores (`v1-e32-t05`).
 
@@ -1246,6 +1272,12 @@ class ServiceContainer:
         **No model stage** (`v1-e40-t19`): with `model_stage_allowed` False the run is built with none,
         so a request for `replay` or `live` is refused before anything is read. The weekly run's stage is
         built so, and asks for `none`.
+
+        **The position summaries** (`v1-e32-t70`): the saved ones are the data directory's, never the
+        copy's. Without `summary_writer` a run prints those that pass and can ask for none.
+
+        **The roles of cards no team labelled** (`v1-e32-t76`): the saved ones are the data directory's too.
+        Without `role_writers`, which gives what asks a model by its id, a run can ask for none.
         """
         from debate_core.integrations.docx_parser import DebateDocxParser
         from debate_core.integrations.landscape.analytic_text_store import LocalAnalyticTextStore
@@ -1322,6 +1354,206 @@ class ServiceContainer:
                 parsed_store=LocalParsedStore(cards_dir),
                 suppression=suppression,
             ),
+            summaries=self._position_summary_stage(taxonomies, config_dir, summary_writer),
+            card_roles=self._card_role_stage(config_dir, role_writers),
+        )
+
+    def _card_role_stage(
+        self, config_dir: Path, writer_for: Callable[[str], RoleWriter] | None
+    ) -> CardRoleStage:
+        from debate_core.integrations.landscape.card_role_rules import load_card_role_rules
+        from debate_core.integrations.landscape.card_role_store import LocalCardRoleStore
+
+        return CardRoleStage(
+            store=LocalCardRoleStore(self.settings.storage.data_dir),
+            rules=load_card_role_rules(config_dir),
+            today=lambda: self.clock()().date(),
+            writer_for=writer_for,
+        )
+
+    def _card_role_writer(
+        self,
+        model_id: str,
+        mode: ModelMode,
+        *,
+        cap_usd: float,
+        run: BudgetRun,
+        cassette_dir: Path | None = None,
+    ) -> RoleWriter:
+        """What the roles of cards are asked through (`v1-e32-t76`): `model_id` on Amazon Bedrock and nothing
+        else, whichever of the prompt's own class and `complex_reasoning` the routing file sends to it.
+
+        Its calls are held to `cap_usd` as `run`. In `record` mode the stage reads back each cassette a call
+        writes to `cassette_dir`, a retry's among them.
+        """
+        from debate_cli.options.budget import with_max_cost
+        from debate_core.integrations.models.model_mode import ModelMode
+        from debate_core.integrations.models.routing_policy import RoutingPolicy
+        from debate_core.integrations.models.usage import PRICING_FILE_NAME, ModelPricing
+
+        settings = with_max_cost(self.settings, cap_usd)
+        policy = RoutingPolicy.from_settings(settings)
+        routed = {
+            (one.provider, one.model_id): stand_in
+            for stand_in in (TaskClass.COMPLEX_REASONING, None)
+            for one in (policy.route_for(stand_in or CARD_ROLE_TASK_CLASS),)
+        }
+        price = ModelPricing.load(settings.models.routing_file.parent / PRICING_FILE_NAME).price_for(model_id)
+        rates = price.token_rates(None) if price is not None else None
+        if (ModelProvider.BEDROCK, model_id) not in routed or rates is None:
+            raise ConfigurationError(
+                f"the routing file must send {CARD_ROLE_TASK_CLASS.value} or "
+                f"{TaskClass.COMPLEX_REASONING.value} to {model_id} on Amazon Bedrock, with a price, before "
+                "that model may sort cards",
+                field="models.routing_file",
+            )
+        cassettes = cassette_dir or self._landscape_cassette_dir()
+        written = (cassettes / CARD_ROLE_PROMPT_ID, cassettes / REPAIR_PROMPT_ID)
+        return RoleWriter(
+            guard=self._landscape_guard(
+                mode,
+                cassette_dir=cassette_dir,
+                route=routed[ModelProvider.BEDROCK, model_id],
+                settings=settings,
+                run=run,
+            ),
+            model_id=model_id,
+            usd_per_1k=rates,
+            cassette_texts=(
+                (
+                    lambda: {
+                        str(path): path.read_text("utf-8") for one in written for path in one.glob("*.json")
+                    }
+                )
+                if mode is ModelMode.RECORD
+                else None
+            ),
+        )
+
+    def card_role_test(
+        self, *, config_dir: Path, cap_usd: float | None = None, restored_copy: Path | None = None
+    ) -> RoleTest:
+        """The tests of a model that sorts cards (`v1-e32-t76`), over this machine's reports.
+
+        Without `cap_usd` the router holds no model, so nothing can be sent. Every recording is one budget
+        run, so its cap holds over both models and over a recording run again after a stop. The cassettes are
+        in the test's own directory, one folder a model, and go when it does.
+        """
+        from debate_core.integrations.landscape.classification_store import LANDSCAPE_DIRECTORY
+        from debate_core.integrations.models.model_mode import ModelMode
+
+        directory = self.settings.storage.data_dir / LANDSCAPE_DIRECTORY / CARD_ROLE_TEST_DIRECTORY
+        names = {one.model_id: one.value for one in SortingModel}
+        return RoleTest(
+            runner=self.landscape_run(
+                config_dir=config_dir,
+                with_bucket=False,
+                restored_copy=restored_copy,
+                model_stage_allowed=False,
+            ),
+            writer_for=lambda model_id: self._card_role_writer(
+                model_id,
+                ModelMode.REPLAY if cap_usd is None else ModelMode.RECORD,
+                cap_usd=cap_usd or 0.0,
+                run=BudgetRun(ROLE_TEST_RUN_ID),
+                cassette_dir=directory / f"cassettes-{names[model_id]}",
+            ),
+            directory=directory,
+        )
+
+    def _position_summary_stage(
+        self, taxonomies: TaxonomyRepository, config_dir: Path, writer: SummaryWriter | None
+    ) -> PositionSummaryStage:
+        from debate_core.integrations.landscape.position_summary_rules import load_summary_rules
+        from debate_core.integrations.landscape.position_summary_store import LocalPositionSummaryStore
+
+        return PositionSummaryStage(
+            store=LocalPositionSummaryStore(self.settings.storage.data_dir),
+            rules=load_summary_rules(config_dir, taxonomies),
+            today=lambda: self.clock()().date(),
+            writer=writer,
+        )
+
+    def _position_summary_writer(self, mode: ModelMode, *, cap_usd: float, run: BudgetRun) -> SummaryWriter:
+        """What the summaries of positions are asked through (`v1-e32-t70`): Claude Sonnet 4.6 on Amazon
+        Bedrock and nothing else, on the prompt's own route (the PM's ruling of 2026-12-30).
+
+        Its calls are held to `cap_usd` as `run`, apart from the command's other model calls. In `record` mode
+        the stage also reads back each cassette a call writes, a retry's among them.
+        """
+        from debate_cli.options.budget import with_max_cost
+        from debate_core.integrations.models.model_mode import ModelMode
+        from debate_core.integrations.models.routing_policy import RoutingPolicy
+        from debate_core.integrations.models.usage import PRICING_FILE_NAME, ModelPricing
+
+        settings = with_max_cost(self.settings, cap_usd)
+        guard = self._landscape_guard(mode, cassette_dir=None, route=None, settings=settings, run=run)
+        policy = RoutingPolicy.from_settings(settings)
+        route = policy.prompt_routes.get(POSITION_SUMMARY_PROMPT_ID)
+        if route is None or (route.provider, route.model_id) != (
+            ModelProvider.BEDROCK,
+            POSITION_SUMMARY_MODEL_ID,
+        ):
+            raise ConfigurationError(
+                f"the routing file must send {POSITION_SUMMARY_PROMPT_ID} to {POSITION_SUMMARY_MODEL_ID} on "
+                "Amazon Bedrock, on a route of its own",
+                field="models.routing_file",
+            )
+        price = ModelPricing.load(settings.models.routing_file.parent / PRICING_FILE_NAME).price_for(
+            route.model_id
+        )
+        rates = price.token_rates(None) if price is not None else None
+        if rates is None or route.max_tokens is None:
+            raise ConfigurationError(
+                f"{POSITION_SUMMARY_PROMPT_ID}'s route has no price or no max_tokens, so its cost has no "
+                "ceiling",
+                field="models.routing_file",
+            )
+        cassettes = self._landscape_cassette_dir()
+        written = (cassettes / POSITION_SUMMARY_PROMPT_ID, cassettes / REPAIR_PROMPT_ID)
+        return SummaryWriter(
+            guard=guard,
+            model_id=route.model_id,
+            usd_per_1k=rates,
+            max_tokens=route.max_tokens,
+            cassette_texts=(
+                (
+                    lambda: {
+                        str(path): path.read_text("utf-8") for one in written for path in one.glob("*.json")
+                    }
+                )
+                if mode is ModelMode.RECORD
+                else None
+            ),
+        )
+
+    def position_summary_test(
+        self, *, config_dir: Path, record: bool, restored_copy: Path | None = None
+    ) -> SummaryTest:
+        """The coach's test of the summaries (`v1-e32-t70` ac5) over this machine's reports.
+
+        Without `record` the router holds no model, so nothing can be sent. Every recording of the test is
+        one budget run, so its cap holds over a recording run again after a stop.
+        """
+        from debate_core.integrations.landscape.classification_store import LANDSCAPE_DIRECTORY
+        from debate_core.integrations.landscape.yaml_taxonomy_repository import YamlTaxonomyRepository
+        from debate_core.integrations.models.model_mode import ModelMode
+
+        writer = self._position_summary_writer(
+            ModelMode.RECORD if record else ModelMode.REPLAY,
+            cap_usd=TEST_CAP_USD,
+            run=BudgetRun(SUMMARY_TEST_RUN_ID),
+        )
+        return SummaryTest(
+            runner=self.landscape_run(
+                config_dir=config_dir,
+                with_bucket=False,
+                restored_copy=restored_copy,
+                model_stage_allowed=False,
+            ),
+            stage=self._position_summary_stage(YamlTaxonomyRepository.load(config_dir), config_dir, writer),
+            writer=writer,
+            directory=self.settings.storage.data_dir / LANDSCAPE_DIRECTORY / SUMMARY_TEST_DIRECTORY,
         )
 
     def landscape_evaluation(
@@ -1419,12 +1651,46 @@ class ServiceContainer:
         )
 
     def landscape_hand_report(
-        self, *, config_dir: Path, with_bucket: bool, restored_copy: Path | None = None
+        self,
+        *,
+        config_dir: Path,
+        with_bucket: bool,
+        restored_copy: Path | None = None,
+        ask_for_summaries: bool = False,
+        ask_for_roles: bool = False,
+        dry_run: bool = False,
     ) -> HandReport:
         """`landscape report`'s run: over the bucket's landscape state when it reads a restored copy in
-        bucket mode (the PM's ruling of 2026-11-25, 6), and otherwise :meth:`landscape_run` alone."""
+        bucket mode (the PM's ruling of 2026-11-25, 6), and otherwise :meth:`landscape_run` alone. With
+        `ask_for_summaries`, the run can ask a model for positions' summaries, and with `ask_for_roles` for
+        the roles of cards (`v1-e32-t76`), each under its own cap; with `dry_run` too, through a router that
+        holds no model, since a dry run only counts them."""
+        from debate_core.integrations.models.model_mode import ModelMode
+
+        role_run = BudgetRun()
         runner = self.landscape_run(
-            config_dir=config_dir, with_bucket=with_bucket, restored_copy=restored_copy
+            config_dir=config_dir,
+            with_bucket=with_bucket,
+            restored_copy=restored_copy,
+            summary_writer=(
+                self._position_summary_writer(
+                    ModelMode.REPLAY if dry_run else ModelMode.LIVE, cap_usd=REPORT_CAP_USD, run=BudgetRun()
+                )
+                if ask_for_summaries
+                else None
+            ),
+            role_writers=(
+                (
+                    lambda model_id: self._card_role_writer(
+                        model_id,
+                        ModelMode.REPLAY if dry_run else ModelMode.LIVE,
+                        cap_usd=ROLES_CAP_USD,
+                        run=role_run,
+                    )
+                )
+                if ask_for_roles
+                else None
+            ),
         )
         over_the_bucket = restored_copy is not None and self._in_bucket_mode
         return HandReport(runner=runner, state=self.landscape_bucket_state() if over_the_bucket else None)
@@ -1499,14 +1765,22 @@ class ServiceContainer:
         )
 
     def _landscape_guard(
-        self, mode: ModelMode, *, cassette_dir: Path | None, route: TaskClass | None
+        self,
+        mode: ModelMode,
+        *,
+        cassette_dir: Path | None,
+        route: TaskClass | None,
+        settings: Settings | None = None,
+        run: BudgetRun | None = None,
     ) -> StructuredOutputGuard:
-        """The structured-output guard the landscape's stages ask through, over the router for `mode`."""
+        """The structured-output guard the landscape's stages ask through, over the router for `mode`.
+
+        `settings` and `run` are the command's own unless a stage has a cost cap of its own."""
         from debate_core.integrations.models.factory import build_model_router
         from debate_core.integrations.models.model_mode import ModelMode
         from debate_core.integrations.models.prompt_registry import DEFAULT_PROMPT_DIRECTORY, PromptRegistry
 
-        settings = self.settings
+        settings = settings or self.settings
         root = find_repository_root()
         if root is None or not (root / DEFAULT_PROMPT_DIRECTORY).is_dir():
             raise ConfigurationError(
@@ -1528,7 +1802,7 @@ class ServiceContainer:
             real_router=real_router,
             repository_root=root,
             clock=_PortClock(self.clock()),
-            run=self.budget_run(),
+            run=run or self.budget_run(),
             usage_log=self.usage_log(),
             cassette_dir=cassette_dir or self._landscape_cassette_dir(route),
             stand_ins={CLASSIFICATION_TASK_CLASS: route} if route is not None else None,
@@ -1580,12 +1854,13 @@ class ServiceContainer:
         container = self
 
         class _TallyingUsageLog(UsageLog):
-            """The usage log, which also tells the spend tally what each call it records cost."""
+            """The usage log, which also tells the spend tally, and a find's meter, what each call cost."""
 
             def append(self, record: UsageRecord) -> Path:
                 container._paid_call_made = True
                 written = super().append(record)
                 tally.record(record.estimated_cost_usd)
+                cost_of_a_call(record.estimated_cost_usd)
                 return written
 
         return _TallyingUsageLog.for_data_dir(self.settings.storage.data_dir)
@@ -2067,8 +2342,9 @@ class ServiceContainer:
         load, and a `models.card_select_version` (`v1-e09-t16`), `models.card_markup_version`
         (`v1-e09-t13`), `models.card_mark_again_version` (`v1-e09-t58`),
         `models.card_select_again_version` (`v1-e09-t73`) or `models.cite_choose_version` (`v1-e09-t20`) no
-        prompt file registers. With the last set (dev only), the cite is put to `cite.choose` through the
-        same guard and router as the card's own calls.
+        prompt file registers. The cite is put to `cite.choose`, through the same guard and router as the
+        card's own calls, when :func:`~debate_core.application.cite_choice.cite_chooser` gives a version:
+        dev's setting, or the promoted one.
 
         Crossref's transport is the network in every real run. A test registers its own under
         `"crossref_transport"` before the command runs, as `fetch`'s tests do for the fetcher.
@@ -2077,6 +2353,7 @@ class ServiceContainer:
 
     def _build_card_cutting(self) -> CardCutting:
         from debate_cli import package_version
+        from debate_core.application.cite_choice import cite_chooser
         from debate_core.evidence.docx_renderer import render_cards_docx
         from debate_core.integrations.cite_pages import CITE_PAGES_DIRECTORY, FileCitePages
         from debate_core.integrations.crossref_doi import (
@@ -2110,7 +2387,7 @@ class ServiceContainer:
             # A test's mock transport, or None: the network. `Any`, for the reason the fetcher's is.
             transport=cast(Any, self._instances.get("crossref_transport")),
         )
-        guard = StructuredOutputGuard(self._card_model_router(registry), registry)
+        guard = StructuredOutputGuard(MeasuredModel(self._card_model_router(registry)), registry)
         markup_version = _card_markup_version(settings, registry)
         cards = CardService(
             articles=articles,
@@ -2130,7 +2407,7 @@ class ServiceContainer:
                 edit_log=_NoCardEditsYet(),
                 doi_metadata=doi_client,
                 page_metadata=PageMetadata(),
-                chooser=_cite_chooser(settings, registry, guard),
+                chooser=cite_chooser(guard, configured=settings.models.cite_choose_version),
                 cite_pages=FileCitePages(
                     settings.storage.data_dir / CITE_PAGES_DIRECTORY, fetcher=self._article_fetcher()
                 ),
@@ -2151,6 +2428,8 @@ class ServiceContainer:
         return self.singleton("batch_cutting", self._build_batch_cutting)
 
     def _build_batch_cutting(self) -> BatchCutting:
+        from debate_core.integrations.page_pdf import SHORT_TEXT_CHARACTERS
+
         fetching = self.article_fetch()
         cutting = self.card_cutting()
         service = BatchCutService(
@@ -2159,7 +2438,20 @@ class ServiceContainer:
             spend=self.spend_tally(),
             command_spend=self.run_spend(),
         )
-        return BatchCutting(service=service, fetching=fetching, cutting=cutting)
+        return BatchCutting(
+            service=service,
+            fetching=fetching,
+            cutting=cutting,
+            matching=self._article_matching(),
+            short_text_characters=SHORT_TEXT_CHARACTERS,
+        )
+
+    def _article_matching(self) -> ArticleMatchingStage:
+        from debate_core.integrations.local import SqliteArticleRepository
+
+        return ArticleMatchingStage(
+            SqliteArticleRepository(self.database), clock=_PortClock(self.clock()), ids=_PortIdGenerator()
+        )
 
     def argument_taxonomy(self) -> ArgumentTaxonomy:
         """The committed `config/argument_taxonomy.yaml`, from an installed build's copy or the checkout."""
@@ -2452,7 +2744,7 @@ class ServiceContainer:
         guard = None
         if model_expansion:
             registry = PromptRegistry.load(_committed_prompts())
-            guard = StructuredOutputGuard(self._search_model_router(registry), registry)
+            guard = StructuredOutputGuard(MeasuredModel(self._search_model_router(registry)), registry)
         providers = self.discovery_providers()
         return FederatedSearching(service=self._federated_search_over(providers, guard), providers=providers)
 
@@ -2472,7 +2764,7 @@ class ServiceContainer:
         from debate_core.integrations.models.prompt_registry import PromptRegistry
 
         registry = PromptRegistry.load(_committed_prompts())
-        guard = StructuredOutputGuard(self._search_model_router(registry), registry)
+        guard = StructuredOutputGuard(MeasuredModel(self._search_model_router(registry)), registry)
         return ClaimReader(self.argument_taxonomy(), guard=guard)
 
     def _search_topics(self) -> SearchTopics:
@@ -2766,6 +3058,7 @@ class ServiceContainer:
 
         def bucket_store() -> S3EvidenceObjectStore:
             return S3EvidenceObjectStore(
+                on_long_wait=self._on_long_download_wait,
                 bucket=str(storage.s3.bucket),
                 client=client,
                 profile=storage.s3.aws_profile,
@@ -2874,6 +3167,7 @@ class ServiceContainer:
             # digest is present, for the report stage, retention and `caselist status` alike (v1-e40-t13).
             bucket_mode=self._in_bucket_mode,
             versions=S3EvidenceVersionStore(
+                on_long_wait=self._on_long_download_wait,
                 bucket=str(storage.s3.bucket),
                 profile=storage.s3.aws_profile,
                 profile_setting=_EVERYDAY_PROFILE_SETTING,
@@ -2923,6 +3217,7 @@ class ServiceContainer:
             # The everyday profile, which may list versions under the removable prefixes
             # (v1-e29-t06). Where that grant is not applied, the plan says they were not counted.
             remote_versions=S3EvidenceVersionStore(
+                on_long_wait=self._on_long_download_wait,
                 bucket=str(storage.s3.bucket),
                 profile=storage.s3.aws_profile,
                 profile_setting=_EVERYDAY_PROFILE_SETTING,
@@ -3008,12 +3303,14 @@ class ServiceContainer:
         client = self._s3_client(profile=profile, profile_setting=_REMOVAL_PROFILE_SETTING)
         return TakedownAccess(
             versions=S3EvidenceVersionStore(
+                on_long_wait=self._on_long_download_wait,
                 bucket=str(storage.s3.bucket),
                 profile=profile,
                 profile_setting=_REMOVAL_PROFILE_SETTING,
                 client=client,
             ),
             objects=S3EvidenceObjectStore(
+                on_long_wait=self._on_long_download_wait,
                 bucket=str(storage.s3.bucket),
                 client=client,
                 profile=profile,
@@ -3384,6 +3681,7 @@ class ServiceContainer:
         if not storage.s3.bucket:
             raise EvidenceStoreNotConfigured(settings.environment)
         return S3EvidenceObjectStore(
+            on_long_wait=self._on_long_download_wait,
             bucket=str(storage.s3.bucket),
             client=self._s3_client(profile=storage.s3.aws_profile, profile_setting=_EVERYDAY_PROFILE_SETTING),
             profile=storage.s3.aws_profile,
@@ -3661,26 +3959,56 @@ class ServiceContainer:
             directory=self._tub_directory(user_pool_id, accounts_profile),
             audit=self._tub_audit(environment, accounts_profile),
             clock=self.clock(),
+            stops=lambda: self._tub_cut_jobs(environment, accounts_profile),
         )
 
     def tub_account_removal(self, environment: str, user_pool_id: str, profile: str | None) -> AccountRemoval:
-        """`tub users remove`: the account, and its cuts in the job table and the bucket (`v1-e42-t09`).
+        """`tub users remove`: the account, its cuts in the job table and the bucket (`v1-e42-t09`), the
+        counts of how it used the site (`v1-e42-t30`), its feature requests (`v1-e42-t31`) and its reviews of
+        the site (`v1-e42-t32`).
 
         Apart from the other account commands, so that `disable` needs nothing of web cutting: it works
-        in an environment whose apply has not given `TubAccounts` the job table yet.
+        in an environment whose apply has not given `TubAccounts` the job table yet. Of those, `list` and
+        `cutting on` alone open that table, for a coach's stop (`v1-e42-t24`).
         """
 
         def build() -> AccountRemoval:
             from debate_core.integrations.cognito import PILOT_REGION
-            from debate_core.integrations.cut_jobs import S3CutResultStore, build_result_bucket_client
+            from debate_core.integrations.cut_jobs import (
+                S3CutResultStore,
+                build_dynamodb_client,
+                build_result_bucket_client,
+            )
+            from debate_core.integrations.cut_jobs.feature_requests import DynamoDbFeatureRequests
+            from debate_core.integrations.cut_jobs.reviews import DynamoDbReviews
+            from debate_core.integrations.cut_jobs.tub_activity import (
+                DynamoDbUsageCounts,
+                build_activity_eraser_client,
+            )
 
             accounts_profile = _tub_accounts_profile(environment, profile)
+            activity_table = f"debate-{environment}-tub-activity"
             return AccountRemoval(
                 directory=self._tub_directory(user_pool_id, accounts_profile),
                 jobs=self._tub_cut_jobs(environment, accounts_profile),
                 results=S3CutResultStore(
                     build_result_bucket_client(region=PILOT_REGION, profile=accounts_profile),
                     bucket=f"debate-{environment}-tub-cuts-{EVIDENCE_BUCKET_SUFFIX}",
+                    profile=accounts_profile,
+                ),
+                counts=DynamoDbUsageCounts(
+                    lambda: build_activity_eraser_client(region=PILOT_REGION, profile=accounts_profile),
+                    table=activity_table,
+                    profile=accounts_profile,
+                ),
+                requests=DynamoDbFeatureRequests(
+                    lambda: build_dynamodb_client(region=PILOT_REGION, profile=accounts_profile),
+                    table=activity_table,
+                    profile=accounts_profile,
+                ),
+                reviews=DynamoDbReviews(
+                    lambda: build_dynamodb_client(region=PILOT_REGION, profile=accounts_profile),
+                    table=activity_table,
                     profile=accounts_profile,
                 ),
                 audit=self._tub_audit(environment, accounts_profile),

@@ -1196,8 +1196,8 @@ spec:
       kind: Task
       name: 'An author''s credentials are looked for by name when no linked page states them'
       description: >-
-        When no linked page states an author's credentials, a ruled search looks for them
-        and gives none unless the person is certain.
+        An old credential says as of which year it holds, and a bio that is cut off or gives only
+        past jobs sends the reader to the author's own linked page.
       inputs:
         specRef: plan_specs/v1/e09-v1-quality-pilot/t52-credentials-found-by-a-search-for-the-author.yaml
         goalRef: v1-e09-t52-credentials-found-by-a-search-for-the-author
@@ -2204,5 +2204,147 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e09-t100-six-more-first-halves-keep-their-hyphen
+    - id: t101
+      kind: Task
+      name: 'A role that isn''t the author''s is refused'
+      description: >-
+        A page label, a quoted person's post or a thank-you note is never written as the
+        author's credential.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t101-a-role-that-is-not-the-authors-is-refused.yaml
+        goalRef: v1-e09-t101-a-role-that-is-not-the-authors-is-refused
+      dependsOn:
+      - t42
+      - t52
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t101-a-role-that-is-not-the-authors-is-refused reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t101-a-role-that-is-not-the-authors-is-refused
+    - id: t102
+      kind: Task
+      name: 'Credentials printed in papers and PDFs are read'
+      description: >-
+        A paper's marked notes, the lines under its authors' names and the heading of a thesis
+        or memo give the authors' credentials.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t102-credentials-printed-in-papers-and-pdfs-are-read.yaml
+        goalRef: v1-e09-t102-credentials-printed-in-papers-and-pdfs-are-read
+      dependsOn:
+      - t101
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t102-credentials-printed-in-papers-and-pdfs-are-read reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t102-credentials-printed-in-papers-and-pdfs-are-read
+    - id: t103
+      kind: Task
+      name: 'Credentials on web pages are read'
+      description: >-
+        The lines under an author's name, a page's hidden tags, an encyclopedia's author block
+        and a bio in the first person give the author's credentials.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t103-credentials-on-web-pages-are-read.yaml
+        goalRef: v1-e09-t103-credentials-on-web-pages-are-read
+      dependsOn:
+      - t105
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t103-credentials-on-web-pages-are-read reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t103-credentials-on-web-pages-are-read
+    - id: t104
+      kind: Task
+      name: 'An author''s own page on another site is read'
+      description: >-
+        When the article links the author's name to a page on another site, that page may give
+        the author's credential.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t104-an-authors-own-page-on-another-site-is-read.yaml
+        goalRef: v1-e09-t104-an-authors-own-page-on-another-site-is-read
+      dependsOn:
+      - t103
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t104-an-authors-own-page-on-another-site-is-read reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t104-an-authors-own-page-on-another-site-is-read
+    - id: t105
+      kind: Task
+      name: 'A person a PDF mentions is not its author'
+      description: >-
+        The first-page reader doesn't take a mentioned person for the author, and a title in a
+        PDF's closing credit line is read as that author's post.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t105-a-person-a-pdf-mentions-is-not-its-author.yaml
+        goalRef: v1-e09-t105-a-person-a-pdf-mentions-is-not-its-author
+      dependsOn:
+      - t102
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t105-a-person-a-pdf-mentions-is-not-its-author reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t105-a-person-a-pdf-mentions-is-not-its-author
+    - id: t106
+      kind: Task
+      name: 'The note on missing credentials knows an author who is cited by an initial'
+      description: >-
+        The cut command's note doesn't say that an author has no credentials when the cite has
+        them under the author's whole name.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t106-the-note-knows-an-author-cited-by-an-initial.yaml
+        goalRef: v1-e09-t106-the-note-knows-an-author-cited-by-an-initial
+      dependsOn:
+      - t101
+      - t102
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t106-the-note-knows-an-author-cited-by-an-initial reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t106-the-note-knows-an-author-cited-by-an-initial
+    - id: t107
+      kind: Task
+      name: 'A headline under an author''s name is not read as the author''s post'
+      description: >-
+        The older reader of a line under a name follows the rule of v1-e09-t103, so a headline
+        there gives no credential.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t107-the-older-reader-of-a-line-under-a-name-refuses-headlines.yaml
+        goalRef: v1-e09-t107-the-older-reader-of-a-line-under-a-name-refuses-headlines
+      dependsOn:
+      - t103
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t107-the-older-reader-of-a-line-under-a-name-refuses-headlines reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t107-the-older-reader-of-a-line-under-a-name-refuses-headlines
 status:
   phase: Pending

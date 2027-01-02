@@ -541,10 +541,16 @@ RETENTION_ROWS: Final = {
     "Parsed cards, fingerprints and classifications": "Parsed cards, fingerprints and classifications",
     "OpenEv camp files": "OpenEv camp files",
     "Per-school landscape views": "Per-school landscape views",
+    "Saved summaries of positions": "Saved summaries of positions",
     "Circuit-wide landscape reports": "Circuit-wide landscape reports",
     "Team files built from disclosed cards": "Team files built from disclosed cards",
     "The student search pilot's index": "The student search pilot's index",
     "The student search pilot's access audit": "The pilot's access audit",
+    "The student search pilot's usage counts (E39)": "How the site is used",
+    "A student's feature request (E42)": "A student's feature request on the tub",
+    "A student's review of the site, and the record of when the student was last asked for one (E42)": (
+        "A student's review of the site on the tub"
+    ),
     "A student's web cut (E42)": "A student's web cut on the tub",
     "The article fetched for a web cut (E42)": "The article fetched for a web cut",
     "What a web cut sends to Anthropic": "What a web cut sends to Anthropic",

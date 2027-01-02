@@ -1,0 +1,8 @@
+{% extends "landscape_page.html" %}
+{% block title %}{{ argument.heading }} · {{ bundle.caselist }} landscape · Team evidence search{% endblock %}
+{% block landscape_page %}<nav class="back-link" aria-label="Back"><a href="{{ bundle.address }}/report/{{ part.path | urlencode }}">{{ part.heading }}</a>{% if teams_href is not none %} · <a href="{{ teams_href }}">Teams that read it</a>{% endif %}</nav>
+<h1>{{ argument.heading }}</h1>
+<div class="landscape-body">
+{{ argument.body_html | safe }}
+</div>
+{% endblock %}

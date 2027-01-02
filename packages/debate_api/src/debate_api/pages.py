@@ -32,6 +32,7 @@ import segno
 from fastapi.responses import HTMLResponse
 
 from debate_core.application.card_download import DOWNLOAD_POCKET_DEFAULT, DOWNLOAD_POCKET_MAX_LENGTH
+from debate_core.application.tub.identity import Role
 from debate_core.application.tub.sessions import PendingEnrolment, Session
 
 __all__ = [
@@ -130,17 +131,22 @@ _PLACES: Final = {
     "landscape.html": "landscape",
     "landscape_report.html": "landscape",
     "landscape_report_part.html": "landscape",
+    "landscape_argument.html": "landscape",
     "landscape_school_view.html": "landscape",
     "landscape_piece.html": "landscape",
     "landscape_team.html": "landscape",
     "cut.html": "cut",
     "cut_job.html": "cut",
     "account.html": "account",
+    "feature_request.html": "feature-request",
+    "review_sent.html": "search",
     "coach.html": "coach",
     "coach_cut.html": "coach",
     "coach_cuts.html": "coach",
     "coach_debater.html": "coach",
     "coach_spending.html": "coach",
+    "coach_usage.html": "coach",
+    "coach_requests.html": "coach",
 }
 """The part of the site each page is in: the menu's link to it is marked as the current page, and the
 stylesheet can name it. A card is found from two places, so no link is marked on its page."""
@@ -150,7 +156,9 @@ class PageRenderer:
     """Renders a template with what every page needs: the script, stylesheet and logo, the team website's
     address (`v1-e39-t40`), which part of the site the page is in, who is signed in, how
     many cards the download cart holds (`v1-e39-t08`), the default and longest pocket name a
-    download takes (`v1-e39-t24`), and whether to link the Cut a card page (`v1-e42-t04`)."""
+    download takes (`v1-e39-t24`), whether to link the Cut a card page (`v1-e42-t04`), whether the
+    reader's use of the site is counted (`v1-e42-t30`), and whether to link the feature request form
+    (`v1-e42-t31`)."""
 
     def __init__(
         self,
@@ -163,6 +171,8 @@ class PageRenderer:
         team_website: str | None,
         cart_cap: int,
         may_cut: Callable[[Session], bool],
+        counts_use: bool,
+        takes_requests: bool,
     ) -> None:
         self._environment = jinja2.Environment(
             loader=jinja2.PackageLoader("debate_api", "templates"),
@@ -177,6 +187,8 @@ class PageRenderer:
         self._team_website = team_website
         self._cart_cap = cart_cap
         self._may_cut = may_cut
+        self._counts_use = counts_use
+        self._takes_requests = takes_requests
 
     def render(
         self,
@@ -186,6 +198,7 @@ class PageRenderer:
         status_code: int = 200,
         **context: object,
     ) -> HTMLResponse:
+        is_debater = isinstance(holder, Session) and holder.role is Role.STUDENT
         page = self._environment.get_template(template).render(
             app_js=self._app_script.path,
             app_css=self._app_stylesheet.path,
@@ -199,6 +212,8 @@ class PageRenderer:
             role=holder.role.value if holder is not None else None,
             signed_in=isinstance(holder, Session),
             may_cut=isinstance(holder, Session) and self._may_cut(holder),
+            is_counted=self._counts_use and is_debater,
+            may_request=self._takes_requests and is_debater,
             cart_cap=self._cart_cap,
             pocket_default=DOWNLOAD_POCKET_DEFAULT,
             pocket_max_length=DOWNLOAD_POCKET_MAX_LENGTH,

@@ -111,19 +111,25 @@ record of what the user said.
 
 ## A model's choice among the harvested values (`v1-e09-t20`)
 
-A service built with a :class:`~debate_core.application.cite_choice.CiteChooser` (dev's `cut`, only
-while `models.cite_choose_version` is set) shows `cite.choose` the cite the rules derived for a page the
-platform retrieved, every author and date candidate the page and its metadata readers state, and a few
-regions of the page and its stored text (:mod:`debate_core.retrieval.cite_regions`). The model may pick
+A service built with a :class:`~debate_core.application.cite_choice.CiteChooser` (dev's `cut`, by
+:func:`~debate_core.application.cite_choice.cite_chooser`) shows `cite.choose` the cite the rules derived for
+a page the platform retrieved, every author and date candidate the page and its metadata readers state, and a
+few regions of the page and its stored text (:mod:`debate_core.retrieval.cite_regions`). The model may pick
 another listed candidate, name the authors as a region writes them, and paraphrase each author's quals
 from the regions; every field it changes has the source `model`, is never verified, and names the prompt
-version and candidate or regions in `raw`. A choice that fails for any reason but a configuration error
-falls open to the derived cite, and the resolution says why (:attr:`CitationResolution.choice_warning`).
+version and candidate or regions in `raw`. A choice that fails for any reason, an unexpected error
+included, falls open to the derived cite, and the resolution says why
+(:attr:`CitationResolution.choice_warning`). Only an unexpected error's type is logged.
 A user's own text is never shown to it. The regions include what
 :class:`~debate_core.application.author_sources.AuthorSources` reads about each author (`v1-e09-t42`): the
 page's own passages, and only when none states a role, the author's page the article links to or a paper's
 full text, saved copy first. :attr:`CitationResolution.authors_without_credentials` names the authors for whom
 all of that gave nothing.
+
+**For a student's web card** (`v1-e42-t10`) a service takes less. With `credentials_only`, the model is asked
+only when a person is confirmed as the author and the page's metadata gives no credentials. Every other field
+stays as the page states it, and an organization is never credited after the answer. Without `linked_pages`,
+the regions come from the article alone; an arXiv paper's abstract page is still read for its cite.
 
 ## A student's edits (ac5)
 
@@ -165,7 +171,9 @@ the short cite's "YY" is the year at any precision), the URL, the accessed date,
 came from when the platform did not retrieve it. A web cut names the parts nobody could confirm, and each
 has a mark in its place (:mod:`debate_core.application.cite_gaps`, `v1-e42-t26`), until the person who cut the
 card has answered it (:mod:`debate_core.application.cite_answers`, `v1-e42-t27`): then what they typed stands
-there, or "no author given" or "no date", and the cite's last words name the parts added by hand. Team
+there, or "no author given" or "no date", and the cite's last words name the parts added by hand. A role two
+years old or more has its year after it, "(as of 2018)" (:mod:`debate_core.application.credential_years`,
+`v1-e09-t52`): it is printed here and stored nowhere, and changes no mark. Team
 conventions are format profiles' business (`v1-e06-t03`). The returned :class:`FormattedCite` names every
 field that is shown unverified, and every field that is missing, so an export can mark them.
 """
@@ -190,6 +198,12 @@ from debate_core.application.cite_choice import (
 )
 from debate_core.application.cite_gaps import GAP_MARKS, YEAR_MARK, added_by_hand_note, without_gaps
 from debate_core.application.cover_and_deposit import without_what_they_dispute
+from debate_core.application.credential_years import (
+    CredentialYear,
+    credential_years,
+    date_the_credentials,
+    with_their_years,
+)
 from debate_core.application.credited_authors import (
     ISSUER_NOTE,
     PrintedAuthors,
@@ -198,7 +212,7 @@ from debate_core.application.credited_authors import (
     credit_the_issuer,
     leave_out_the_accounts,
 )
-from debate_core.application.errors import ProviderUnavailable
+from debate_core.application.errors import ProviderUnavailable, error_code_of
 from debate_core.application.ports.card_edit_log import CardEditLog
 from debate_core.application.ports.cite_pages import CitePages, CitePageUnavailable
 from debate_core.application.ports.doi_metadata import DoiMetadataSource, DoiWork
@@ -219,7 +233,7 @@ from debate_core.retrieval.author_line import (
     read_author_line,
 )
 from debate_core.retrieval.author_names import natural_order
-from debate_core.retrieval.author_notes import names_in_full
+from debate_core.retrieval.author_notes import names_in_full, read_page
 from debate_core.retrieval.citation_harvest import (
     CitationCandidates,
     Harvested,
@@ -245,6 +259,7 @@ __all__ = [
     "FormattedCite",
     "InvalidStatedCite",
     "format_cite",
+    "undated_or_old_credentials",
     "keep_student_edits",
     "resolve_citation",
     "stated_citation",
@@ -623,9 +638,15 @@ class CitationService:
         page_metadata: PageMetadataReader | None = None,
         chooser: CiteChooser | None = None,
         cite_pages: CitePages | None = None,
+        credentials_only: bool = False,
+        linked_pages: bool = True,
     ) -> None:
+        """With `chooser`, a retrieved page's cite is put to `cite.choose`. `credentials_only` takes nothing
+        but credentials from it, and `linked_pages` says whether an author's own page or a paper's full
+        text may be read for it (`v1-e42-t10`)."""
         self._cite_pages = cite_pages
-        self._author_sources = AuthorSources(cite_pages)
+        self._author_sources = AuthorSources(cite_pages if linked_pages else None)
+        self._credentials_only = credentials_only
         self._page_metadata = page_metadata
         self._chooser = chooser
         self._articles = articles
@@ -703,15 +724,25 @@ class CitationService:
                     authors=accounts.authors,
                     organization_authors=accounts.organization_authors,
                 )
-            choice = ChoiceOutcome(citation=citation)
-            if self._chooser is not None:
-                choice, named = await self._choose(citation, candidates, source, page, may_fetch=may_fetch)
-                citation = choice.citation
-                answered = choice.model is not None and choice.warning is None and accounts is None
-                if answered and not named and not citation.authors.is_present:
-                    issuer = page.issuer(citation)
-                    if issuer is not None:
-                        citation, author_note = credit_the_issuer(citation, issuer), ISSUER_NOTE
+            revised = candidates.revision is not None
+            asked = None
+            if self._chooser is not None and (not self._credentials_only or _lacks_credentials(citation)):
+                try:
+                    asked = await self._chosen(
+                        citation,
+                        candidates,
+                        source,
+                        page,
+                        may_fetch=may_fetch,
+                        names_an_account=accounts is not None,
+                    )
+                except Exception as failure:
+                    asked = _harvested_after(failure, citation, source, revised=revised)
+            if asked is not None:
+                citation, choice, author_note = asked
+            else:
+                choice = ChoiceOutcome(citation=citation)
+                citation = _dated(citation, choice, source, revised=revised)
         stated_fields: tuple[str, ...] = ()
         if snapshot.stated_citation is not None:
             citation, stated_fields = keep_student_edits(snapshot.stated_citation, citation)
@@ -764,6 +795,26 @@ class CitationService:
         self._cite_pages.keep(page)
         return stated, None
 
+    async def _chosen(
+        self,
+        citation: Citation,
+        candidates: CitationCandidates,
+        source: LoadedSnapshot,
+        page: _PageAuthors,
+        *,
+        may_fetch: bool,
+        names_an_account: bool,
+    ) -> tuple[Citation, ChoiceOutcome, str | None]:
+        """The cite after `cite.choose`, its credentials dated, with the choice and the note on its author."""
+        choice, named = await self._choose(citation, candidates, source, page, may_fetch=may_fetch)
+        citation, note = choice.citation, None
+        answered = choice.model is not None and choice.warning is None and not names_an_account
+        if answered and not named and not citation.authors.is_present:
+            issuer = page.issuer(citation)
+            if issuer is not None:
+                citation, note = credit_the_issuer(citation, issuer), ISSUER_NOTE
+        return _dated(citation, choice, source, revised=candidates.revision is not None), choice, note
+
     async def _choose(
         self,
         citation: Citation,
@@ -793,7 +844,8 @@ class CitationService:
             found=found.regions,
         )
         offer = cite_offer(citation, found.candidates, regions, signers=page.signers)
-        return await self._chooser.choose(citation, offer, url=url), bool(offer.authors)
+        choice = await self._chooser.choose(citation, offer, url=url, credentials_only=self._credentials_only)
+        return choice, bool(offer.authors)
 
     async def re_resolve(self, card: Card) -> CitationResolution:
         """`card`'s cite resolved again from its snapshot, keeping a student's changed fields (ac5).
@@ -854,6 +906,43 @@ MAX_LISTED_AUTHORS: Final = 10
 
 
 _NOT_THE_ABSTRACT: Final = "it is not the abstract page of this paper"
+
+
+def _lacks_credentials(citation: Citation) -> bool:
+    """Whether a person is confirmed as `citation`'s author and the page's metadata gives no credentials."""
+    return (
+        citation.authors.is_present
+        and citation.authors.verified
+        and not citation.authors_are_organizations
+        and not citation.author_credentials.is_present
+    )
+
+
+def _dated(citation: Citation, choice: ChoiceOutcome, source: LoadedSnapshot, *, revised: bool) -> Citation:
+    """`citation` with a year for each credential its page gives one, when it has credentials."""
+    if not citation.author_credentials.is_present:
+        return citation
+    snapshot = source.snapshot
+    return date_the_credentials(
+        citation,
+        read_page(source.raw_bytes, content_type=snapshot.content_type, url=_retrieved_url(snapshot)),
+        choice.quals,
+        published=stated_day(citation.published_at),
+        fetched=snapshot.retrieved_at.astimezone(UTC).date(),
+        in_a_paper=revised,
+    )
+
+
+def _harvested_after(
+    failure: Exception, citation: Citation, source: LoadedSnapshot, *, revised: bool
+) -> tuple[Citation, ChoiceOutcome, None]:
+    """The harvested cite, after `cite.choose`'s step failed in a way nobody expected.
+
+    Only the error's type is said or logged: its text can hold the page's words."""
+    said, code = "cite.choose's step failed; the cite keeps its harvested values", error_code_of(failure)
+    logger.warning("%s: %s", said, type(failure).__name__)
+    choice = ChoiceOutcome(citation=citation, warning=f"{said} ({code})", code=code)
+    return _dated(citation, choice, source, revised=revised), choice, None
 
 
 def _page_warning(reason: str) -> str:
@@ -990,6 +1079,7 @@ def format_cite(
     precision = citation.published_at_precision
     parts: list[str] = []
     names, credentials = citation.authors.value, citation.author_credentials.value
+    dated = undated_or_old_credentials(citation)
     if "authors" in marks:
         parts.append(marks["authors"])
     elif "authors" in none_given:
@@ -997,9 +1087,9 @@ def format_cite(
     elif names:
         # An organization's comma is part of its name; a person's sets the surname before the first name.
         listed = _in_a_row(names) if citation.authors_are_organizations else _listed(names)
-        parts.append(listed + (f" ({credentials})" if credentials else ""))
+        parts.append(_with_credentials(listed, credentials, dated) if credentials else listed)
     elif credentials:
-        parts.append(f"({credentials})")
+        parts.append(f"({with_their_years(credentials, dated)})")
     if title := marks.get("title") or citation.title.value:
         parts.append(f'"{title}"')
     if publication := marks.get("publication") or citation.publication.value:
@@ -1028,6 +1118,21 @@ def format_cite(
         missing_fields=tuple(name for name, field in fields if not field.is_present),
         provenance_mode=provenance_mode,
     )
+
+
+def undated_or_old_credentials(citation: Citation) -> tuple[CredentialYear, ...]:
+    """The credentials of `citation` a cite prints a year with, and those whose year nobody can tell
+    (`v1-e09-t52`): what `cut` asks a person to check."""
+    return credential_years(citation, stated_day(citation.published_at))
+
+
+def _with_credentials(author: str, credentials: str, dated: Sequence[CredentialYear]) -> str:
+    """The authors and their credentials: in parentheses, or after a comma for one author whose role has a
+    year, as the coach words it ("Mara Quell, senior fellow at the Harbor Institute (as of 2018)")."""
+    shown = with_their_years(credentials, dated)
+    if shown == credentials or len(dated) > 1 or dated[0].author != author or credentials[-1] in ".!?":
+        return f"{author} ({shown})"
+    return shown if credentials.startswith(f"{author}, ") else f"{author}, {shown}"
 
 
 def _short_name(citation: Citation) -> str:

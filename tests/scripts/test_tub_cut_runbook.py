@@ -11,10 +11,18 @@ import json
 import re
 import shutil
 import subprocess
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from textwrap import dedent
+from typing import Any
 
+import boto3
 import pytest
+from moto import mock_aws
 from tests.scripts.stub_calls import clear_calls, read_calls, write_stub
+
+from debate_core.application.budget import budget_day
+from debate_core.integrations.cut_jobs.tub_activity import DynamoDbUsageCounts
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 RUNBOOK = REPO_ROOT / "docs" / "runbooks" / "cut-worker.md"
@@ -77,7 +85,7 @@ def test_no_block_applies_without_a_plan_somebody_has_read() -> None:
     assert len(applies) == 7
     for block in applies:
         assert re.search(
-            r"apply -input=false (cut-worker(-function)?|cutting-access|ninety-days|read-of-dev)\.tfplan",
+            r"apply -input=false (cut-worker(-function)?|cutting-access|ninety-days|site-use)\.tfplan",
             block,
         )
         assert " plan -" not in block
@@ -138,14 +146,14 @@ class Pasted:
         return completed.stdout + completed.stderr
 
 
-DEFINES_AN_APPLY = ("cutting_access_apply() (", "ninety_days_apply() (", "read_of_dev_apply() (")
+DEFINES_AN_APPLY = ("cutting_access_apply() (", "ninety_days_apply() (", "site_use_apply() (")
 
 
 def changing_blocks() -> list[str]:
     """The blocks that apply, or point the function at another image, without the deploy script's refusal.
 
     The three that only define a function are tested by running it: `cutting_access_apply` in
-    `tests/docs/test_cutting_access_runbook.py`, and `ninety_days_apply` and `read_of_dev_apply` below.
+    `tests/docs/test_cutting_access_runbook.py`, and `ninety_days_apply` and `site_use_apply` below.
     """
     return [
         block
@@ -314,8 +322,11 @@ def keeping(pasted: Pasted) -> Pasted:
 
 
 def will_change(pasted: Pasted, attributes: dict[str, str]) -> None:
+    """Each address with the one attribute that changes, or with none for a resource to be made."""
     changes = [
         {"address": address, "change": {"actions": ["update"], "before": {name: 1}, "after": {name: 2}}}
+        if name
+        else {"address": address, "change": {"actions": ["create"], "before": None, "after": {"name": 1}}}
         for address, name in attributes.items()
     ]
     (pasted.checkout / "plan.json").write_text(json.dumps({"resource_changes": changes}), encoding="utf-8")
@@ -401,73 +412,390 @@ def test_the_ninety_days_blocks_stop_on_a_wednesday(keeping: Pasted, step: str) 
     assert ("STOP: it is Wednesday" in said, keeping.calls) == (True, [])
 
 
-# Prod's read of dev's month (`v1-e42-t29`, ac6) ----------------------------------------------------
+# The table of how the site is used (`v1-e42-t30`, ac7), and what shares its plan: prod's read of dev
+# (`v1-e42-t29`), debaters' feature requests (`v1-e42-t31`) and their reviews (`v1-e42-t32`) -------------
 
-THE_FUNCTIONS_SETTINGS = "module.evidence_search.aws_lambda_function.pilot"
-THE_READ_OF_DEV = {THE_FUNCTIONS_ROLE: "policy", THE_FUNCTIONS_SETTINGS: "environment"}
+THE_ACTIVITY_TABLE = Path("infrastructure/modules/evidence_search/activity_table.tf")
+THE_TABLE = "module.evidence_search.aws_dynamodb_table.activity"
+THE_ACCOUNTS = "module.evidence_search.aws_ssoadmin_permission_set"
+THE_FUNCTION = "module.evidence_search.aws_lambda_function.pilot"
+THE_COACHS_POLICY = f"{THE_ACCOUNTS}_inline_policy.accounts[0]"
+Given = dict[str, list[str]]
+"""By address, what a plan adds there: the names of statements, or of the function's settings."""
+READ_OF_DEV: Given = {THE_FUNCTIONS_ROLE: ["ReadDevsTeamTotalsOnly"], THE_FUNCTION: ["TUB_CUT_DEV_TABLE"]}
+COUNTS_OF_USE: Given = {
+    THE_FUNCTIONS_ROLE: ["CountHowTheSiteIsUsedAndReadTheCounts"],
+    THE_COACHS_POLICY: ["EraseARemovedAccountsCountsOfUse"],
+    THE_FUNCTION: ["TUB_ACTIVITY_TABLE"],
+}
+FEATURE_REQUESTS: Given = {
+    THE_FUNCTIONS_ROLE: [
+        "KeepListMarkAndDeleteFeatureRequests",
+        "KeepWhatFindsAnAccountsFeatureRequests",
+        "CountADebatersFeatureRequestsOfADay",
+    ],
+    THE_COACHS_POLICY: [
+        "FindARemovedAccountsFeatureRequests",
+        "EraseARemovedAccountsFeatureRequests",
+        "RefuseARemovedAccountsFeatureRequests",
+    ],
+    THE_FUNCTION: ["TUB_FEATURE_REQUESTS"],
+}
+REVIEWS: Given = {
+    THE_FUNCTIONS_ROLE: [
+        "KeepListAndDeleteReviews",
+        "KeepWhatFindsAnAccountsReviews",
+        "AskADebaterForAReviewOnlyOnceInThirtyDays",
+    ],
+    THE_COACHS_POLICY: [
+        "FindARemovedAccountsReviews",
+        "EraseARemovedAccountsReviews",
+        "RefuseARemovedAccountsReviews",
+    ],
+    THE_FUNCTION: ["TUB_REVIEWS"],
+}
+
+
+def a_plan(*tasks: Given, table: bool, was_there: str = "as it was", memory: int = 2048) -> dict[str, Any]:
+    """A saved plan's JSON: the four changes every one of these tasks makes, with what each adds.
+
+    `memory` is what the function gets, which had 2,048 MB (`v1-e39-t44`)."""
+
+    def policy(address: str, given: tuple[Given, ...], what: str) -> str:
+        names = [name for task in given for name in task.get(address, [])]
+        there = {"Sid": "WasThere", "Resource": what}
+        return json.dumps({"Statement": [there, *({"Sid": name} for name in names)]})
+
+    def settings(given: tuple[Given, ...]) -> list[dict[str, dict[str, str]]]:
+        names = ["WAS_THERE", *(name for task in given for name in task.get(THE_FUNCTION, []))]
+        return [{"variables": dict.fromkeys(names, "x")}]
+
+    changes: dict[str, dict[str, Any]] = {
+        address: {
+            "actions": ["update"],
+            "before": {attribute: policy(address, (), "as it was")},
+            "after": {attribute: policy(address, tasks, was_there)},
+        }
+        for address, attribute in ((THE_FUNCTIONS_ROLE, "policy"), (THE_COACHS_POLICY, "inline_policy"))
+    }
+    changes[THE_FUNCTION] = {
+        "actions": ["update"],
+        "before": {"environment": settings(()), "memory_size": 2048},
+        "after": {"environment": settings(tasks), "memory_size": memory},
+    }
+    changes[f"{THE_ACCOUNTS}.accounts[0]"] = {
+        "actions": ["update"],
+        "before": {"description": 1},
+        "after": {"description": 2},
+    }
+    if table:
+        changes[THE_TABLE] = {"actions": ["create"], "before": None, "after": {"name": "x"}}
+    return {"resource_changes": [{"address": name, "change": change} for name, change in changes.items()]}
+
+
+def will_be(pasted: Pasted, plan: dict[str, Any]) -> None:
+    (pasted.checkout / "plan.json").write_text(json.dumps(plan), encoding="utf-8")
 
 
 @pytest.fixture
 def main_checkout(keeping: Pasted) -> Pasted:
-    """The same checkout on `main`, with prod's settings and the plan prod expects."""
+    """The same checkout on `main`, with prod's settings and the plan either environment expects."""
     subprocess.run(["git", "init", "-q", "-b", "main"], cwd=keeping.checkout, check=True)
     shutil.copy(keeping.tfvars("dev"), keeping.tfvars("prod"))
-    will_change(keeping, THE_READ_OF_DEV)
+    shutil.copy(REPO_ROOT / THE_ACTIVITY_TABLE, keeping.checkout / THE_ACTIVITY_TABLE)
+    will_be(keeping, a_plan(COUNTS_OF_USE, table=True))
     return keeping
 
 
-def run_read_of_dev(pasted: Pasted, step: str, **settings: str) -> tuple[str, bool]:
+def run_site_use(pasted: Pasted, step: str, environment: str, **settings: str) -> tuple[str, bool]:
     """What one of the two functions says, and whether a saved plan is left."""
-    name = f"read_of_dev_{step}"
-    said = pasted.run(f"{function(name)}\n{name}".replace("/tmp/", f"{pasted.checkout}/"), **settings)
-    return said, (pasted.checkout / "infrastructure/envs/prod/read-of-dev.tfplan").exists()
+    name = f"site_use_{step}"
+    command = f"{function(name)}\n{name} {environment}".replace("/tmp/", f"{pasted.checkout}/")
+    said = pasted.run(command, **settings)
+    return said, (pasted.checkout / f"infrastructure/envs/{environment}/site-use.tfplan").exists()
 
 
-def test_the_read_of_dev_is_planned_and_applied_once_in_prod(main_checkout: Pasted) -> None:
-    said, saved = run_read_of_dev(main_checkout, "plan")
-    assert ("OK: the two changes expected and no other." in said, saved) == (True, True), said
+@pytest.mark.parametrize("environment", ["dev", "prod"])
+@pytest.mark.parametrize(
+    ("tasks", "table", "says"),
+    [
+        ([COUNTS_OF_USE], True, "five changes expected and no other. This plan is for v1-e42-t30 alone."),
+        ([FEATURE_REQUESTS], False, "four changes expected and no other. This plan is for v1-e42-t31 alone."),
+        (
+            [COUNTS_OF_USE, FEATURE_REQUESTS],
+            True,
+            "five changes expected and no other. This plan is for v1-e42-t30 and v1-e42-t31 together.",
+        ),
+        ([REVIEWS], False, "four changes expected and no other. This plan is for v1-e42-t32 alone."),
+        (
+            [FEATURE_REQUESTS, REVIEWS],
+            False,
+            "four changes expected and no other. This plan is for v1-e42-t31 and v1-e42-t32 together.",
+        ),
+        (
+            [COUNTS_OF_USE, FEATURE_REQUESTS, REVIEWS],
+            True,
+            "five changes expected and no other. "
+            "This plan is for v1-e42-t30, v1-e42-t31 and v1-e42-t32 together.",
+        ),
+    ],
+    ids=["the-counts", "feature-requests", "both", "reviews", "requests-and-reviews", "all-three"],
+)
+def test_the_plan_is_named_for_every_task_it_holds_and_applied_once(
+    main_checkout: Pasted, environment: str, tasks: list[Given], table: bool, says: str
+) -> None:
+    """The counts' plan and the plan of both change the same five resources: only this line tells them
+    apart (`v1-e42-t31`, ruling 8)."""
+    will_be(main_checkout, a_plan(*tasks, table=table))
 
-    said, saved = run_read_of_dev(main_checkout, "apply")
+    said, saved = run_site_use(main_checkout, "plan", environment)
+    assert (f"OK: the {says}" in said, saved) == (True, True), said
+
+    said, saved = run_site_use(main_checkout, "apply", environment)
     assert ("OK: applied." in said, saved) == (True, False), said
-    assert main_checkout.calls == [
-        ["terraform", "-chdir=infrastructure/envs/prod", "apply", "-input=false", "read-of-dev.tfplan"]
-    ]
-    assert "STOP: there is no saved plan" in run_read_of_dev(main_checkout, "apply")[0]
+    root = f"-chdir=infrastructure/envs/{environment}"
+    assert main_checkout.calls == [["terraform", root, "apply", "-input=false", "site-use.tfplan"]]
+    assert "STOP: there is no saved plan" in run_site_use(main_checkout, "apply", environment)[0]
 
 
 @pytest.mark.parametrize(
-    "attributes",
-    [THE_READ_OF_DEV | {"module.tub_cut.x": "policy"}, {THE_FUNCTIONS_ROLE: "policy"}],
-    ids=["one-too-many", "one-missing"],
+    ("later", "says"),
+    [
+        ([FEATURE_REQUESTS], "v1-e42-t29, v1-e42-t30 and v1-e42-t31 together."),
+        ([FEATURE_REQUESTS, REVIEWS], "v1-e42-t29, v1-e42-t30, v1-e42-t31 and v1-e42-t32 together."),
+    ],
+    ids=["feature-requests", "reviews-too"],
 )
-def test_any_other_plan_for_the_read_of_dev_is_not_kept(
-    main_checkout: Pasted, attributes: dict[str, str]
+def test_only_prods_plan_may_hold_the_read_of_dev(
+    main_checkout: Pasted, later: list[Given], says: str
 ) -> None:
-    will_change(main_checkout, attributes)
+    will_be(main_checkout, a_plan(READ_OF_DEV, COUNTS_OF_USE, *later, table=True))
 
-    said, saved = run_read_of_dev(main_checkout, "plan")
+    said, saved = run_site_use(main_checkout, "plan", "prod")
+    assert (f"This plan is for {says}" in said, saved) == (True, True), said
+
+    said, saved = run_site_use(main_checkout, "plan", "dev")
+    assert ("STOP: this is not the plan expected" in said, saved) == (True, False)
+
+
+MEMORY_ALONE: dict[str, Any] = {
+    "resource_changes": [
+        {
+            "address": THE_FUNCTION,
+            "change": {
+                "actions": ["update"],
+                "before": {"memory_size": 2048},
+                "after": {"memory_size": 4096},
+            },
+        }
+    ]
+}
+
+
+@pytest.mark.parametrize("environment", ["dev", "prod"])
+@pytest.mark.parametrize(
+    ("plan", "says"),
+    [
+        (a_plan(REVIEWS, table=False, memory=4096), "v1-e42-t32 and v1-e39-t44."),
+        (
+            a_plan(COUNTS_OF_USE, FEATURE_REQUESTS, REVIEWS, table=True, memory=4096),
+            "v1-e42-t30, v1-e42-t31 and v1-e42-t32 and v1-e39-t44.",
+        ),
+        (MEMORY_ALONE, "v1-e39-t44 alone."),
+    ],
+    ids=["with-reviews", "with-all-three", "alone"],
+)
+def test_the_functions_new_memory_goes_along_and_is_named(
+    main_checkout: Pasted, environment: str, plan: dict[str, Any], says: str
+) -> None:
+    will_be(main_checkout, plan)
+
+    said, saved = run_site_use(main_checkout, "plan", environment)
+
+    assert (f"This plan is for {says}" in said, saved) == (True, True), said
+
+
+def run_cutting_access(pasted: Pasted, later: list[Given], memory: int) -> tuple[str, bool]:
+    """What prod's first plan says when it holds the nine changes, `later` and this much memory."""
+    modules = Path("infrastructure/modules")
+    for path in ("evidence_search/user_pool.tf", "evidence_search/parameters.tf", "tub_cut/parameters.tf"):
+        (pasted.checkout / modules / path).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(REPO_ROOT / modules / path, pasted.checkout / modules / path)
+    shutil.copy(
+        REPO_ROOT / modules / "evidence_search/main.tf", pasted.checkout / modules / "evidence_search/main.tf"
+    )
+    plan = a_plan(READ_OF_DEV, COUNTS_OF_USE, *later, table=True, memory=memory)
+    for address, attribute in (
+        ("module.evidence_search.aws_cognito_user_group.card_cutting", None),
+        ('module.tub_cut.aws_ssm_parameter.provider_key["anthropic-key"]', None),
+        ("module.tub_cut.aws_iam_role_policy.worker", "policy"),
+        ("module.tub_cut.aws_lambda_function.worker[0]", "environment"),
+        ("module.tub_cut.aws_s3_bucket_lifecycle_configuration.results", "rule"),
+    ):
+        change = (
+            {"actions": ["create"], "before": None, "after": {"name": "x"}}
+            if attribute is None
+            else {"actions": ["update"], "before": {attribute: "a"}, "after": {attribute: "b"}}
+        )
+        plan["resource_changes"].append({"address": address, "change": change})
+    will_be(pasted, plan)
+    command = f"{function('cutting_access_plan')}\ncutting_access_plan prod".replace(
+        "/tmp/", f"{pasted.checkout}/"
+    )
+    said = pasted.run(command)
+    return said, (pasted.checkout / "infrastructure/envs/prod/cutting-access.tfplan").exists()
+
+
+@pytest.mark.parametrize(
+    ("memory", "ends"),
+    [(2048, "and v1-e42-t32. Send"), (4096, "and v1-e42-t32. It holds v1-e39-t44's memory too. Send")],
+)
+def test_prods_first_plan_may_hold_the_functions_new_memory(
+    main_checkout: Pasted, memory: int, ends: str
+) -> None:
+    said, saved = run_cutting_access(main_checkout, [FEATURE_REQUESTS, REVIEWS], memory)
+
+    assert ("OK: the ten changes expected" in said, ends in said, saved) == (True, True, True), said
+
+
+def test_prods_first_plan_with_any_other_memory_is_not_kept(main_checkout: Pasted) -> None:
+    said, saved = run_cutting_access(main_checkout, [FEATURE_REQUESTS, REVIEWS], 3008)
+
+    assert ("STOP: this is not the plan expected" in said, saved) == (True, False), said
+
+
+def test_every_name_the_plans_are_told_apart_by_is_in_the_infrastructure() -> None:
+    module = REPO_ROOT / "infrastructure" / "modules" / "evidence_search"
+    code = "".join(path.read_text(encoding="utf-8") for path in module.glob("*.tf"))
+
+    for task in (READ_OF_DEV, COUNTS_OF_USE, FEATURE_REQUESTS, REVIEWS):
+        for name in (name for names in task.values() for name in names):
+            assert re.search(rf"\b{name}\b", code), name
+            assert f'"{name}"' in function("site_use_plan")
+            assert f'"{name}"' in function("cutting_access_plan")
+    megabytes = re.search(r"^ +function_memory_mb += (\d+)$", code, re.MULTILINE)
+    assert megabytes is not None
+    for name in ("site_use_plan", "cutting_access_plan"):
+        assert f'["memory_size {megabytes[1]}"]' in function(name)
+
+
+HALF: Given = {THE_FUNCTIONS_ROLE: FEATURE_REQUESTS[THE_FUNCTIONS_ROLE]}
+HALF_OF_REVIEWS: Given = {name: REVIEWS[name] for name in (THE_FUNCTIONS_ROLE, THE_FUNCTION)}
+A_SCAN: Given = {THE_FUNCTIONS_ROLE: ["ScanTheTable"]}
+THE_WORKERS_ROLE = {
+    "address": "module.tub_cut.aws_iam_role_policy.worker",
+    "change": {"actions": ["update"], "before": {"policy": "{}"}, "after": {"policy": "{ }"}},
+}
+
+
+@pytest.mark.parametrize(
+    "plan",
+    [
+        {
+            "resource_changes": [
+                *a_plan(COUNTS_OF_USE, table=True)["resource_changes"],
+                THE_WORKERS_ROLE,
+            ]
+        },
+        a_plan(COUNTS_OF_USE, table=False),
+        a_plan(FEATURE_REQUESTS, table=True),
+        a_plan(COUNTS_OF_USE, HALF, table=True),
+        a_plan(FEATURE_REQUESTS, A_SCAN, table=False),
+        a_plan(FEATURE_REQUESTS, table=False, was_there="*"),
+        a_plan(FEATURE_REQUESTS, HALF_OF_REVIEWS, table=False),
+        a_plan(REVIEWS, A_SCAN, table=False),
+        a_plan(REVIEWS, table=False, was_there="*"),
+        a_plan(REVIEWS, table=True),
+        a_plan(REVIEWS, table=False, memory=3008),
+        a_plan(table=False),
+        {"resource_changes": []},
+    ],
+    ids=[
+        "the-cut-workers-role-too",
+        "the-counts-without-the-table",
+        "feature-requests-with-a-new-table",
+        "half-of-feature-requests",
+        "a-permission-of-neither",
+        "a-statement-that-was-there-changed",
+        "half-of-reviews",
+        "reviews-and-a-permission-of-no-task",
+        "reviews-and-a-statement-that-was-there-changed",
+        "reviews-with-a-new-table",
+        "another-size-of-memory",
+        "nothing-given",
+        "nothing",
+    ],
+)
+def test_any_other_plan_for_the_table_of_use_is_not_kept(main_checkout: Pasted, plan: dict[str, Any]) -> None:
+    will_be(main_checkout, plan)
+
+    said, saved = run_site_use(main_checkout, "plan", "prod")
 
     assert ("STOP: this is not the plan expected" in said, "OK:" in said, saved) == (True, False, False)
 
 
 @pytest.mark.parametrize("step", ["plan", "apply"])
-def test_the_read_of_dev_reaches_no_terraform_when_it_should_not(main_checkout: Pasted, step: str) -> None:
-    (main_checkout.checkout / "infrastructure/envs/prod/read-of-dev.tfplan").touch()
+def test_the_table_of_use_reaches_no_terraform_when_it_should_not(main_checkout: Pasted, step: str) -> None:
+    (main_checkout.checkout / "infrastructure/envs/prod/site-use.tfplan").touch()
 
-    assert "STOP: it is Wednesday" in run_read_of_dev(main_checkout, step, weekday=WEDNESDAY)[0]
+    assert "STOP: it is Wednesday" in run_site_use(main_checkout, step, "prod", weekday=WEDNESDAY)[0]
     assert main_checkout.calls == []
-    assert "Terraform override" in run_read_of_dev(main_checkout, step, TF_VAR_environment="dev")[0]
+    assert "Terraform override" in run_site_use(main_checkout, step, "prod", TF_VAR_environment="dev")[0]
     assert main_checkout.calls == []
     subprocess.run(["git", "checkout", "-q", "-b", "dev"], cwd=main_checkout.checkout, check=True)
-    assert "from a main worktree" in run_read_of_dev(main_checkout, step)[0]
+    assert "from a main worktree" in run_site_use(main_checkout, step, "prod")[0]
     assert main_checkout.calls == []
 
 
-def test_a_main_without_the_read_of_dev_is_refused_before_a_plan(main_checkout: Pasted) -> None:
-    (main_checkout.checkout / THE_TUBS_ROLE).write_text('sid = "ReadCutJobs"', encoding="utf-8")
+def test_a_checkout_without_the_table_of_use_is_refused_before_a_plan(main_checkout: Pasted) -> None:
+    (main_checkout.checkout / THE_ACTIVITY_TABLE).unlink()
 
-    assert "STOP: this checkout does not hold v1-e42-t29" in run_read_of_dev(main_checkout, "plan")[0]
+    assert "STOP: this checkout does not hold v1-e42-t30" in run_site_use(main_checkout, "plan", "dev")[0]
     assert main_checkout.calls == []
+
+
+def test_the_dev_checks_two_earlier_days_are_days_of_use_of_the_made_up_debater_alone(
+    pasted: Pasted,
+) -> None:
+    """`v1-e42-t32`: a debater is asked after three different days, and the check takes ten minutes. What the
+    block writes has to be what the tub counts."""
+    write_stub(pasted.stubs, "aws", 'case "$*" in *" query "*) echo "$FOUND" ;; esac\n')
+    name = "two_earlier_days_in_dev"
+    [inside_a_step] = re.findall(
+        rf"^   {name}\(\) \(\n.*?^   \)\n", RUNBOOK.read_text(encoding="utf-8"), re.MULTILINE | re.DOTALL
+    )
+    give = f"{dedent(inside_a_step)}{name}"
+
+    said = pasted.run(f"{give} debater.trial", FOUND="a-made-up-account")
+
+    _, *puts = pasted.calls
+    items = [json.loads(call[call.index("--item") + 1]) for call in puts]
+    assert "OK: debater.trial has two earlier days of use" in said
+    with mock_aws():
+        client = boto3.client("dynamodb", region_name="us-east-1")
+        client.create_table(
+            TableName="activity",
+            BillingMode="PAY_PER_REQUEST",
+            KeySchema=[
+                {"AttributeName": "pk", "KeyType": "HASH"},
+                {"AttributeName": "sk", "KeyType": "RANGE"},
+            ],
+            AttributeDefinitions=[{"AttributeName": name, "AttributeType": "S"} for name in ("pk", "sk")],
+        )
+        for item in items:
+            client.put_item(TableName="activity", Item=item)
+        today = budget_day(datetime.now(UTC))
+        counts = DynamoDbUsageCounts(lambda: client, table="activity")
+        assert counts.days_used("a-made-up-account", since=today - timedelta(days=3)) == 2
+        assert {one.day for one in counts.days(since=today - timedelta(days=3))} == {
+            today - timedelta(days=1),
+            today - timedelta(days=2),
+        }
+    assert all("expires_at" in item for item in items)
+
+    for who, found in (("a.student", "x"), ("debater.trial", ""), ("debater.trial", "one two")):
+        assert "STOP:" in pasted.run(f"{give} {who}", FOUND=found)
+        assert not any("put-item" in call for call in pasted.calls)
 
 
 @pytest.mark.parametrize(
@@ -619,3 +947,47 @@ def test_the_commit_check_says_what_the_deployed_worker_selects_with(
 
     assert selects in said
     assert said.splitlines()[-1].startswith(ends)
+
+
+CITES = f"{CORE}/application/cite_choice.py"
+WORKER = "packages/debate_workers/src/debate_workers/container.py"
+
+
+@pytest.mark.parametrize(
+    ("version", "wired", "said_of_credentials"),
+    [
+        ('"9.1.0"', True, "It looks for an author's credentials with cite.choose 9.1.0"),
+        ("None", True, "It asks no model for an author's credentials"),
+        ('"9.1.0"', False, "It asks no model for an author's credentials"),
+        (None, True, "STOP: which cite.choose that commit asks could not be read"),
+    ],
+    ids=["promoted", "none-promoted", "a-worker-from-before", "unreadable"],
+)
+def test_the_commit_check_names_the_deployed_workers_version_of_cite_choose(
+    pasted: Pasted, version: str | None, wired: bool, said_of_credentials: str
+) -> None:
+    """`v1-e42-t10`. The PM is still sent the line about the selection, which stays last but one."""
+    source = (REPO_ROOT / CITES).read_text(encoding="utf-8")
+    name = "PROMOTED_CITE_CHOOSE_VERSION: Final[str | None]"
+    lines = [line for line in source.splitlines() if not line.startswith(name)]
+    assert len(lines) == len(source.splitlines()) - 1
+    worker = (REPO_ROOT / WORKER).read_text(encoding="utf-8")
+
+    said = commit_check(
+        pasted,
+        "dev",
+        {
+            **JOINS_PASSAGES,
+            SELECTION: pinned("1.1.0", "None"),
+            CITES: "\n".join([*lines, *([] if version is None else [f"{name} = {version}"]), ""]),
+            WORKER: worker if wired else worker.replace("chooser=", "no_chooser="),
+            "config/cut_worker.toml": 'routing_file = "config/routes.yaml"\n',
+            "config/routes.yaml": THE_CLASS_ROUTE,
+        },
+    ).splitlines()
+
+    if version is None:
+        assert said[-1].startswith(said_of_credentials)
+    else:
+        assert said[-3] == said_of_credentials
+        assert said[-2].startswith("It selects with card.select 1.1.0")

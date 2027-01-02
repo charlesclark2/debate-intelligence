@@ -27,6 +27,8 @@ spec:
     for it. No proposal is needed.
     (PM, 2026-12-26.) **v1-e32-t69 changes the same renderer, so the two are never open at the
     same time.** v1-e32-t69 goes first; this one starts from a dev that has it.
+    (PM note, 2026-12-30.) Never built beside v1-e32-t70, which changes the same report and scan.
+    v1-e32-t70 goes first.
   priority: 3
   constraints:
     packages:

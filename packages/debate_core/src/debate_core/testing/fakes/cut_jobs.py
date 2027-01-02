@@ -59,6 +59,10 @@ class InMemoryCutJobStore(_MayFail):
         """The job that holds each account's one place, and until when."""
         self.last_cut_until: dict[str, datetime] = {}
         """Of an account kept from cutting, until when a cut it asked for before may still be running."""
+        self.stops: dict[str, datetime] = {}
+        """Each account a coach stopped, and since when."""
+        self.stops_erased_at: dict[str, datetime] = {}
+        """Of an account that was removed, when the table erases its stop."""
         self.submissions: dict[tuple[str, datetime], int] = {}
         self.cards: CardsCounted | None = None
         """The site's count of cards."""
@@ -73,6 +77,25 @@ class InMemoryCutJobStore(_MayFail):
     def turn(self, *, on: bool, at: datetime) -> None:
         self._called("turn")
         self.on = on
+
+    def stopped_since(self, account: str) -> datetime | None:
+        self._called("stopped_since")
+        return self.stops.get(account)
+
+    def stop_cutting(self, account: str, *, at: datetime) -> None:
+        self._called("stop_cutting")
+        with self._lock:
+            self.stops[account] = at
+
+    def give_cutting_back(self, account: str, *, at: datetime) -> None:
+        self._called("give_cutting_back")
+        with self._lock:
+            self.stops.pop(account, None)
+
+    def forget_stop(self, account: str, *, until: datetime) -> None:
+        self._called("forget_stop")
+        if account in self.stops:
+            self.stops_erased_at[account] = until
 
     def account_day(self, account: str, day: date) -> Tally:
         self.calls.append("account_day")
@@ -111,6 +134,8 @@ class InMemoryCutJobStore(_MayFail):
                 return CutCreation(already_there=True)
             if not self.on:
                 return CutCreation(CutRefusal.TURNED_OFF)
+            if job.owner in self.stops:
+                return CutCreation(CutRefusal.STOPPED)
             running, until = self.places.get(job.owner, (None, job.created_at))
             if job.created_at < until and (running is None or running != instead_of):
                 return CutCreation(CutRefusal.ALREADY_RUNNING, running_job=running)

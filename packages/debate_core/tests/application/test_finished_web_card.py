@@ -2,20 +2,33 @@
 
 from __future__ import annotations
 
+from dataclasses import asdict
 from datetime import UTC, date, datetime
+from typing import Final
 
 import pytest
 from tests.fixtures.card.card_world import REPOSITORY_ROOT
 
 from debate_core.application.citation_service import format_cite
+from debate_core.application.cite_answers import CiteAnswers, GapAnswer
+from debate_core.application.cite_gaps import without_gaps
 from debate_core.application.cut_jobs.finished_card import (
     CONDENSED_HALF_POINTS,
     HIGHLIGHT_COLOR,
     OMISSION_MARKER,
     READ_HALF_POINTS,
     FinishedCard,
+    NoCredentials,
 )
-from debate_core.domain import CardOmission, Citation, CitationField, Interpolation, SpanStyle
+from debate_core.domain import (
+    Card,
+    CardOmission,
+    Citation,
+    CitationField,
+    DatedCredential,
+    Interpolation,
+    SpanStyle,
+)
 from debate_core.domain.enums import CitationFieldSource, DatePrecision
 from debate_core.domain.evidence_search import CardRun
 from debate_core.domain.style_profile import RunEmphasis
@@ -98,6 +111,19 @@ def test_a_web_cards_look_is_the_team_formats() -> None:
 
 def stated[ValueT](value: ValueT) -> CitationField[ValueT]:
     return CitationField[ValueT](value=value, source=CitationFieldSource.META_TAG, verified=True)
+
+
+def test_a_web_card_gives_an_old_role_its_year() -> None:
+    citation = Citation(
+        authors=stated(("Ada Quarry",)),
+        author_credentials=stated("mason"),
+        credentials_dated=(DatedCredential(credentials="mason", author="Ada Quarry"),),
+        published_at=stated(datetime(2018, 3, 4, tzinfo=UTC)),
+        accessed_at=stated(datetime(2026, 12, 30, tzinfo=UTC)),
+    )
+    assert (
+        "[Ada Quarry, mason (as of 2018); " in FinishedCard.of(build_card(citation=citation), SNAPSHOT).cite
+    )
 
 
 def test_a_web_card_says_which_article_it_came_from() -> None:
@@ -204,3 +230,78 @@ def test_a_gap_in_a_web_cards_cite_leaves_nothing_of_its_part_even_when_the_card
 def test_a_web_cards_link_is_never_a_gap_in_its_cite() -> None:
     with pytest.raises(ValueError, match="only an author"):
         FinishedCard.of(build_card(), SNAPSHOT, cite_gaps=("canonical_url",))
+
+
+ADA, BO, CY, DEE = "Ada Quarry", "Bo Slate", "Cy Marl", "Dee Flint"
+GUESSED: Final = CitationField[tuple[str, ...]](value=(ADA,), source=CitationFieldSource.HEURISTIC, raw=ADA)
+
+
+@pytest.mark.parametrize(
+    ("authors", "credentials", "lacking"),
+    [
+        ((ADA,), None, NoCredentials.THE_AUTHOR),
+        ((ADA, BO), None, NoCredentials.THE_AUTHORS),
+        ((ADA, BO), "Ada Quarry, mason", NoCredentials.SOME_AUTHORS),
+        ((ADA,), "mason", None),
+        ((ADA, BO), "Ada Quarry, mason; Bo Slate, roofer", None),
+        ((ADA, BO, CY, DEE), "Ada Quarry, mason; Bo Slate, roofer; Cy Marl, digger", None),
+        (("A. Quarry", BO), "Ada Quarry, mason; Bo Slate, roofer", None),
+        ((ADA, BO), "Masons at the Slate Guild", None),
+    ],
+    ids=[
+        "one-and-none",
+        "several-and-none",
+        "several-and-only-one-has-them",
+        "one-with-them",
+        "all-with-them",
+        "only-one-past-the-limit-lacks-them",
+        "named-with-an-initial-beside-the-whole-name",
+        "nobody-can-tell-whose-they-are",
+    ],
+)
+def test_a_web_card_says_which_confirmed_authors_have_no_credentials(
+    authors: tuple[str, ...], credentials: str | None, lacking: NoCredentials | None
+) -> None:
+    """From the stored card alone, so also on one cut before this was said (`v1-e42-t10`)."""
+    found = CitationField[str]() if credentials is None else stated(credentials)
+    citation = Citation(authors=stated(authors), author_credentials=found)
+    assert FinishedCard.of(build_card(citation=citation), SNAPSHOT).no_credentials is lacking
+
+
+@pytest.mark.parametrize(
+    ("changes", "gaps", "answers", "lacking"),
+    [
+        ({"authors_are_organizations": True}, (), (), None),
+        ({"authors": GUESSED}, (), (), None),
+        ({"authors": GUESSED}, ("authors",), (), None),
+        ({"authors": GUESSED}, ("authors",), (GapAnswer("authors", (BO,)),), None),
+        ({}, ("title",), (), NoCredentials.THE_AUTHOR),
+        ({}, ("title",), (GapAnswer("title", "Winds"),), NoCredentials.THE_AUTHOR),
+    ],
+    ids=["organization", "a-guess", "a-gap", "typed-by-hand", "another-gap", "another-gap-answered"],
+)
+def test_a_web_card_says_so_of_nobody_but_a_person_its_article_names(
+    changes: dict[str, object],
+    gaps: tuple[str, ...],
+    answers: tuple[GapAnswer, ...],
+    lacking: NoCredentials | None,
+) -> None:
+    card = build_card(citation=Citation(authors=stated((ADA,))).evolve(**changes))
+    given = CiteAnswers(answers, FAKE_EPOCH) if answers else None
+    assert FinishedCard.of(card, SNAPSHOT, cite_gaps=gaps, answers=given).no_credentials is lacking
+
+
+def test_a_withheld_author_is_nowhere_in_the_whole_stored_card_and_an_older_card_with_one_still_opens() -> (
+    None
+):
+    """The note of what year a role is as of names whose role it is (`v1-e09-t52`), so it goes too."""
+    noted = DatedCredential(credentials="mason", author=ADA)
+    whole = Citation(authors=GUESSED, author_credentials=stated("mason"), credentials_dated=(noted,))
+
+    kept = build_card(citation=without_gaps(whole, ("authors",))).model_dump_json()
+    assert [word for word in ("Ada", "Quarry", "mason") if word in kept] == []
+    assert without_gaps(whole, ("title",)).credentials_dated == (noted,)
+
+    older = build_card(citation=Citation(credentials_dated=(noted,))).model_dump_json()
+    opened = FinishedCard.of(Card.model_validate_json(older), SNAPSHOT, cite_gaps=("authors",))
+    assert "Quarry" in older and "Quarry" not in str(asdict(opened))

@@ -59,6 +59,17 @@ spec:
     publishing. Before the page goes public the operator reads the account's retention mode once
     more, by the first command of step 8 in docs/runbooks/bedrock-access.md, and it says `none`
     in all three regions.
+    (PM amendment, 2026-12-30, from the review of v1-e42-t30.) **One line is added, and the coach
+    approved it that day:** "The tool also counts how often each debater uses it. The coach can
+    see this." It stands after the paragraph on the 90 days. It is true once v1-e42-t30 is on
+    prod. If the page is published before that, the line is left out and goes in with that task.
+    v1-e42-t31 has since widened it: "The tool also counts how often each debater uses it, and
+    keeps the requests they send us. The coach can see these." That is true once both are on prod.
+    (PM amendment, 2026-12-31, from v1-e42-t10.) **One sentence changes, and the coach approved
+    it that day:** the tool "finds a published article, picks out a passage that supports it,
+    and looks in the article for the author's credentials". It is true once the pinned
+    cite.choose is on prod. If the page is published before that, the old sentence stays and the
+    new one goes in with that deploy.
   priority: 2
   constraints:
     packages:

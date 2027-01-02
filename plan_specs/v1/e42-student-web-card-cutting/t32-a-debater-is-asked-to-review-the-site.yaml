@@ -15,6 +15,9 @@ metadata:
     debate/title: "A debater is asked now and then how well the site works for them"
 spec:
   # Filed by the PM, 2026-12-28. The coach approved the plan and every word that day.
+  # 2026-12-31, by the PM's condition 2 for the build: the table holds no second record of an account's days of
+  # use. v1-e42-t30's counts already hold one for each debater and Chicago day, for 90 days, and the three
+  # different days are read from them.
   description: >-
     **Why.** On 2026-12-28 the coach asked for a short review that comes up now and then, with
     the answers on the Coach page, so the site keeps getting better.
@@ -48,8 +51,11 @@ spec:
     and reviews they send us. The coach can see these."
     **Before it is live, the school answers two questions:** whether it has rules about asking
     students to fill in surveys, and what it expects if a student writes something worrying. The
-    coach asked both on 2026-12-28. No answer has come yet. The data-use policy's open question
-    6 records it.
+    coach asked both on 2026-12-28. The data-use policy's open question 6 records the answer.
+    (PM note, 2027-01-01.) The coach had already asked the school, around the start of December
+    2026, about surveying students for another purpose. The school was fine with it, and set no
+    rule but to be told if a student writes something worrying. The coach takes that answer to
+    cover reviews of the site too.
     **When.** After v1-e42-t31. **No student's access waits for it:** it is not a condition of
     v1-e42-t06. It never runs beside v1-e42-t18, v1-e42-t21, v1-e42-t24, v1-e42-t25, v1-e42-t27,
     v1-e42-t28, v1-e42-t29 or v1-e42-t30, which change the same pages or store. No proposal is
@@ -114,7 +120,7 @@ spec:
         The coach has seen the box and the answers' page before the merge, and the school's
         answer about surveys is recorded before the prod deploy (operator).
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

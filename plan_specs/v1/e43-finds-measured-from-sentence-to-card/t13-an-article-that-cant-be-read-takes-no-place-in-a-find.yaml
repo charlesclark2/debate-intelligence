@@ -1,0 +1,132 @@
+# TASK v1-e43-t13-an-article-that-cant-be-read-takes-no-place-in-a-find - An article that can't be read takes no place in a find
+# Epic: E43 Finds Measured and Improved, from a Sentence to a Card | Release: v1.10 (Finds measured from sentence to card) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e43-t13-an-article-that-cant-be-read-takes-no-place-in-a-find
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.10
+    debate/epic: v1-e43-finds-measured-from-sentence-to-card
+  annotations:
+    debate/title: "An article that can't be read takes no place in a find"
+spec:
+  # Filed by the PM, 2026-12-30, from the coach's request of that day.
+  description: >-
+    **Why.** The coach's request of 2026-12-30: a site that can't be reached should not count
+    among the 20. One of the coach's finds that night ended with no card. Of its 20 articles, 12
+    could not be read: 5 sites refused the tool, 1 page was missing, 2 pages show their article
+    only as a PDF, and 4 gave no text. The other 8 were read and none supported the sentence.
+    **The cause.** The ranking keeps the first `max_results` results, 20 unless told otherwise,
+    before any page is opened. `BatchCutService` walks those 20 and stops. Nothing takes the
+    place of an article that can't be read, although each source is asked for up to 20 results
+    for each query, so the search has usually found more.
+    **What is built.** In `find` and `search --auto-cut`, 20 (or `--max-results`) counts the
+    articles that were read. The ranking hands the walk its next results too, in the same order.
+    The walk goes on until enough cards are VERIFIED, or that many articles were read, or a
+    limit below is reached. No search is sent again and no source is asked for more.
+    **What takes no place.** An article that is skipped: refused, missing, behind a paywall,
+    barred by robots rules, with no article text, or recorded as inaccessible earlier. Also a
+    page that was read, did not support the need, and whose saved text is shorter than
+    `SHORT_TEXT_CHARACTERS` (2,500). Such a page is mostly a catalog entry or an abstract, and
+    not the article. A page of that length that gives a card is kept as today.
+    **The limits.** At most 40 articles are tried in all, or twice `--max-results`. Past the
+    first 20 tried, no article starts once the walk has run for 10 minutes. `--max-cost` holds
+    as today. The coach's find took under two minutes of cutting and $0.28. With the 12 places
+    filled, the PM expects about $0.15 to $0.20 more for one like it, and a long article can
+    cost $0.15 alone.
+    **The same articles whatever finishes first.** Today which articles are cut does not depend
+    on the order in which cuts end. That stays true: an article past the 20th starts only when
+    those before it and still running could not fill the places.
+    **What the coach reads.** The table and the report list every article tried with its rank,
+    as today, and one line says how many were read, how many could not be read and which limit
+    ended the find. The search that is stored keeps its 20 results, and `search` without
+    `--auto-cut` prints what it prints today.
+    **What does not change.** `daily --auto-cut`, and the web's cut, which has its own limits of
+    10 articles opened, 3 cut and 8 minutes (ADR-0021). v1-e43-t02 counts how often the web runs
+    into them, and a change there is a task of its own.
+    **When.** Any time. It never runs beside a build of v1-e43-t02, t05 or t07, which change the
+    same walk. A closed page's free copy (v1-e43-t05) and a journal page's own PDF (v1-e09-t79)
+    are tried first once those are built, and an article read that way takes a place.
+  priority: 2
+  constraints:
+    packages:
+      - debate_core.application
+      - packages/debate_core/tests
+      - debate_cli
+      - packages/debate_cli/tests
+      - docs/data
+    forbidden:
+      - "A second search, or a source asked for more results"
+      - "A site's refusal worked around, or a robots rule passed over"
+      - "A web cut's limits changed"
+      - "The sentence, a query, a link or a title of the coach's find in the repository"
+      - "A live model call or a live request by a session or a test"
+  context:
+    - kind: TaskRef
+      name: v1-e08-t31-one-sentence-finds-and-cuts-the-card
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        On made-up results with 12 of the first 20 unreadable, a find reads 20 articles by going
+        on in rank order, by a test shown failing first. A short page that supports nothing
+        takes no place, and one that gives a card counts.
+    - id: ac2
+      description: >-
+        A find stops at 40 tried, at 10 minutes on a test clock, and at `--max-cost`, and says
+        which ended it, by tests.
+    - id: ac3
+      description: >-
+        With two cuts at once, the articles tried are the same whatever order the cuts end in,
+        by test.
+    - id: ac4
+      description: >-
+        The report and the table give the articles read, the ones not read and the limit
+        reached. An older report still opens, and the stored search keeps its 20 results, by
+        tests.
+    - id: ac5
+      description: >-
+        `daily --auto-cut`, a web cut and a plain `search` do what they do today, by tests.
+    - id: ac6
+      description: >-
+        After the build is installed, the coach runs the same sentence again. docs/data records
+        the articles tried, read and not read, the cards and the cost, in counts (coach).
+status:
+  phase: InProgress
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e43-t13-an-article-that-cant-be-read-takes-no-place-in-a-find-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.10
+    debate/epic: v1-e43-finds-measured-from-sentence-to-card
+spec:
+  description: >-
+    A find goes on down its ranked results until 20 articles were really read, inside limits on
+    tries, time and money, instead of stopping after the first 20 it was given.
+  goalRef:
+    name: v1-e43-t13-an-article-that-cant-be-read-takes-no-place-in-a-find
+  graph:
+    nodes:
+      - id: an-unread-article-takes-no-place
+        kind: Task
+        name: Unread articles take no place
+        description: >-
+          A find goes on down its ranked results until 20 articles were really read, inside
+          limits on tries, time and money, instead of stopping after the first 20 it was given.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Unread articles take no place checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, packages/debate_cli/tests, -k, batch or find or auto_cut]
+status:
+  phase: Pending

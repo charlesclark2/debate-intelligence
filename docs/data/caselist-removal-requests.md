@@ -22,6 +22,7 @@ exercises, so an exercise never takes a number a requester was given.
 | `RM-2026-90` | 2026-10-01 | None: an operator exercise, not a request | `POLICY` | One synthetic team, all snapshots, in the synthetic caselist `testcl26`; dev only | **Completed in dev on 2026-10-01** (v1-e30-t07 real-IAM exercise, on commit `9ede19e`); see the note below |
 | `RM-2026-91` | 2026-11-07 | None: an operator exercise, not a request | `POLICY` | One synthetic file of the journey's seed (Quillfern Academy) in the synthetic caselist `testcl26`; dev only | **Completed in dev on 2026-11-07** (`v1-e39-t10`'s journey, J7, by `v1-e30-t33`'s removal from dev.380) |
 | `RM-2026-92` | 2026-12-28 | None: an operator exercise, not a request | `POLICY` | One synthetic file in the synthetic caselist `testcl26`; prod only | **Completed in prod on 2026-12-28** (item 9 of the promotion list, for `v1-e39-t10`); see the note below |
+| `RM-2026-93` | 2027-01-01 | None: an operator exercise, not a request | `POLICY` | One synthetic file in the synthetic caselist `testcl26`, whose card was in prod's search; prod only | **Completed in prod on 2027-01-01** (for `v1-e39-t10` ac2); see the note below |
 
 ### `RM-2026-90`: the 2026-10-01 dev exercise on synthetic data
 
@@ -70,7 +71,23 @@ one is waiting for a confirmation.
   from a separate folder and this machine holds no manifest of that snapshot. That is expected here.
 - **Not shown by it:** the card leaving the search. `testcl26` was not put in prod's search index, so
   there was no card to look for. So the data-use policy's first gate item for the search pilot, which asks
-  for that in dev and in prod, stays open for prod (`v1-e39-t10`). Dev's journey of 2026-11-07 showed it
+  for that in dev and in prod, stays open for prod (`v1-e39-t10`) until `RM-2026-93`, below. Dev's journey of 2026-11-07 showed it
   there (`RM-2026-91`).
 - **Permanent entries.** Prod's suppression list and removal log keep these entries, because both are
   append-only. They name only synthetic values.
+
+### `RM-2026-93`: the 2027-01-01 prod exercise with a card in the search
+
+This showed what `RM-2026-92` could not: a removed card leaving prod's search. An index that also held
+one made-up card was put in prod for the exercise. No real disclosure was involved, and no one is
+waiting for a confirmation.
+
+- **Before.** The coach found the card by search on the live site, and copied and downloaded it.
+- **Result.** `DONE in prod`: 5 object versions deleted, 1 manifest rewritten without 1 row, 2
+  aggregates rewritten without 2 rows, 1 suppression entry and 1 entry that holds the path appended.
+- **The card left the site.** Afterwards the coach could not copy or download it from a page that was
+  already open. After a reload it was not in the search, and a search for it did not list it. By the
+  coach's memory the look was a few minutes after the removal. The exact time was not written down.
+- **A rebuilt index no longer holds it:** 0 rows of the removed file. The week's own index, without the
+  synthetic caselist, was then put back, and the older indexes were deleted.
+- **Permanent entries.** As for `RM-2026-92`, and they name only synthetic values.

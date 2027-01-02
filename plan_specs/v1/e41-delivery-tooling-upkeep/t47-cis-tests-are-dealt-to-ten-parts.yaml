@@ -1,0 +1,98 @@
+# TASK v1-e41-t47-cis-tests-are-dealt-to-ten-parts - CI's tests are dealt to ten parts
+# Epic: E41 — Delivery Tooling Upkeep | Release: v1.8 (Weekly caselist run in the cloud) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e41-t47-cis-tests-are-dealt-to-ten-parts
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.8
+    debate/epic: v1-e41-delivery-tooling-upkeep
+  annotations:
+    debate/title: "CI's tests are dealt to ten parts"
+spec:
+  # Filed by the PM, 2026-12-31, from the ruling on v1-e41-t23's proposal.
+  description: >-
+    **Why.** The slowest part of CI took longer than working agreement 1's two minutes on 17 of
+    the 20 pull requests that v1-e41-t23 measured. Its report estimates a saving of 43 seconds
+    where the remove smoke file is chosen.
+    **Check first.** The session finds how many jobs the account may run at once, and how often
+    a part waited for a machine. In v1-e41-t23's sample two did, for 86 and 786 seconds. If ten
+    parts would make parts wait, it stops there and says so.
+    **Then the change.** `MOST_PARTS` in `scripts/ci_test_selection.py` goes from 8 to 10, and
+    everything that states the old number follows. The proof that every test of the whole suite
+    lands in exactly one part works with invented durations. They get one file that is heavier
+    than a fair share.
+    **Then the comparison.** The slowest part and the wait are compared over about ten pull
+    requests before and ten after. The pull requests after come once this is merged, so that
+    count is added later. If the slowest part isn't shorter, the number goes back to 8.
+    **When.** After v1-e41-t23 is closed. No proposal is needed. It never runs beside a task
+    that changes how CI chooses or deals tests.
+  priority: 3
+  constraints:
+    packages:
+      - scripts
+      - tests/scripts
+      - tests/pytest_plugins
+      - .github/workflows
+      - docs/process
+    forbidden:
+      - "Paid or larger runners"
+      - "A selected test in no part, or in two"
+      - "A test skipped, or left out of a selection, to save time"
+      - "An empty commit or a rerun made only to get a figure"
+  context:
+    - kind: TaskRef
+      name: v1-e41-t23-the-remove-smoke-file-no-longer-decides-the-slowest-part
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The report gives the number of jobs the account may run at once and how often a part
+        waited. If ten parts would wait, nothing is built and it says so.
+    - id: ac2
+      description: >-
+        If it is built: every selected test is in exactly one of at most ten parts, also with
+        one file heavier than a fair share, by tests shown failing first.
+    - id: ac3
+      description: >-
+        If it is built: the slowest part and the wait are compared over about ten pull requests
+        before and after the merge, and the PM keeps the ten or goes back to eight (PM records).
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e41-t47-cis-tests-are-dealt-to-ten-parts-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.8
+    debate/epic: v1-e41-delivery-tooling-upkeep
+spec:
+  description: >-
+    CI deals its tests to at most ten parts instead of eight, if the account can run them
+    without waiting.
+  goalRef:
+    name: v1-e41-t47-cis-tests-are-dealt-to-ten-parts
+  graph:
+    nodes:
+      - id: ten-parts
+        kind: Task
+        name: Ten parts
+        description: >-
+          CI deals its tests to at most ten parts instead of eight, if the account can run them
+          without waiting.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Ten parts checks pass
+            command: uv
+            args: [run, pytest, tests/scripts, -k, ci_test_selection or parts]
+status:
+  phase: Pending

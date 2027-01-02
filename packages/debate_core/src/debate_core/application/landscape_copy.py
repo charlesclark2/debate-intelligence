@@ -44,8 +44,9 @@ step that passes deletes it: the upload, a stop, a failure and an interruption. 
 deletes one saved earlier too. A copy older than :data:`SAVED_COPY_MAX_AGE` is refused, so a removal
 recorded in dev between the steps has that long to be missed, and no longer. Each step runs its own event
 loop and deletes only once that loop has ended, since the bucket's client works in threads the loop waits
-for: deleted inside it, a download still going would write its file again. Only a process killed outright
-leaves one; the runbook's last block deletes it.
+for: deleted inside it, a download still going would write its file again. A signal must not break that
+wait, so a command gives the step the loop to run on (:class:`StepLoop`), which takes the signal. Only a
+process killed outright leaves a copy; the runbook's last block deletes it.
 
 Nothing here prints or logs a school, a team code, a path or a word of a hit: messages hold counts, dates,
 file names and digests' first characters.
@@ -57,13 +58,13 @@ import asyncio
 import hashlib
 import shutil
 import tempfile
-from collections.abc import Callable, Generator, Iterable, Mapping, Sequence
+from collections.abc import Callable, Coroutine, Generator, Iterable, Mapping, Sequence
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 from enum import StrEnum
 from pathlib import Path
-from typing import Final
+from typing import Any, Final, Protocol
 from zoneinfo import ZoneInfo
 
 from pydantic import ValidationError
@@ -81,7 +82,7 @@ from debate_core.application.caselist.run_lock import BucketWriteGuard
 from debate_core.application.caselist.suppression import load_suppression_state
 from debate_core.application.errors import BlobIntegrityError, DomainError, NotFound
 from debate_core.application.landscape_bundle_files import SCHOOL_VIEW_FILES
-from debate_core.application.landscape_page_sizes import measure_school_view
+from debate_core.application.landscape_page_sizes import measure_landscape_pages
 from debate_core.application.landscape_restored_copy import LANDSCAPE_RUNBOOK
 from debate_core.application.landscape_run import BUNDLE_FILES, report_key
 from debate_core.application.landscape_scan import ScanAcceptanceLog, pending_hits, scan_bundle
@@ -120,6 +121,7 @@ __all__ = [
     "LandscapeCopySave",
     "LandscapeCopyStopped",
     "LandscapeCopyUpload",
+    "StepLoop",
     "saved_copy_directory",
 ]
 
@@ -191,7 +193,7 @@ class LandscapeCopyResult:
     accepted_hits: int
     """The scan's hits, every one accepted before."""
     over_budget: tuple[PageSize, ...] = field(default=(), repr=False)
-    """The school-view pages over ADR-0019's budget, named and let through. A heading can be a school."""
+    """The pages over ADR-0019's budget, named and let through. A heading can be a school."""
 
 
 type _DisclosureRow = tuple[date, Sha256Hex, Sha256Hex]
@@ -225,6 +227,31 @@ def saved_copy_directory(copies_dir: Path, caselist: str, snapshot: date) -> Pat
     return copies_dir / f"landscape-to-prod-{caselist}-{snapshot.isoformat()}"
 
 
+class StepLoop(Protocol):
+    """What a step runs its work on, for a process that can be told to stop (`debate_cli.bucket_lock`)."""
+
+    def run[T](self, work: Coroutine[Any, Any, T]) -> T:
+        """Run `work` on an event loop. Every thread it started has ended when this returns or raises."""
+        ...
+
+    def raise_if_stopped(self) -> None:
+        """Raise the stop when the process has been told to stop."""
+        ...
+
+
+class _NeverStopped:
+    """A plain event loop, for a step whose process takes no signal."""
+
+    def run[T](self, work: Coroutine[Any, Any, T]) -> T:
+        return asyncio.run(work)
+
+    def raise_if_stopped(self) -> None:
+        return None
+
+
+_NEVER_STOPPED: Final = _NeverStopped()
+
+
 # ------------------------------------------------------------------------------------------------
 # The first step, in dev
 # ------------------------------------------------------------------------------------------------
@@ -243,7 +270,7 @@ class LandscapeCopySave:
         parsed_store: The parsed store over a directory, for the parts of it fetched from the bucket.
         copies_dir: The directory holding the data directory. The copy is saved beside it.
         clock: Now, in UTC.
-        page_budget: The bytes a school-view page is named at.
+        page_budget: The bytes a landscape page is named at.
     """
 
     bucket: EvidenceObjectStore
@@ -256,13 +283,16 @@ class LandscapeCopySave:
     clock: Callable[[], datetime]
     page_budget: int = PAGE_BUDGET
 
-    def run(self, caselist: str, snapshot: date, *, execute: bool) -> LandscapeCopyResult:
+    def run(
+        self, caselist: str, snapshot: date, *, execute: bool, loop: StepLoop = _NEVER_STOPPED
+    ) -> LandscapeCopyResult:
         """The whole step, on an event loop of its own (the module docstring, "The local copy")."""
         saved_already = saved_copy_directory(self.copies_dir, caselist, snapshot)
         passed = False
         try:
             with _private_directory(self.copies_dir) as work:
-                result = asyncio.run(self._check_and_save(caselist, snapshot, work, execute=execute))
+                result = loop.run(self._check_and_save(caselist, snapshot, work, execute=execute))
+            loop.raise_if_stopped()  # told while the work was being deleted: the saved copy goes too
             passed = True
             return result
         finally:
@@ -449,7 +479,7 @@ class LandscapeCopyUpload:
         removals: Prod's removal log, with the scopes beside it.
         copies_dir: The directory holding the data directory, where the first step saved the copy.
         clock: Now, in UTC.
-        page_budget: The bytes a school-view page is named at.
+        page_budget: The bytes a landscape page is named at.
     """
 
     bucket: EvidenceObjectStore
@@ -460,7 +490,15 @@ class LandscapeCopyUpload:
     clock: Callable[[], datetime]
     page_budget: int = PAGE_BUDGET
 
-    def run(self, caselist: str, snapshot: date, *, execute: bool, confirmed: bool) -> LandscapeCopyResult:
+    def run(
+        self,
+        caselist: str,
+        snapshot: date,
+        *,
+        execute: bool,
+        confirmed: bool,
+        loop: StepLoop = _NEVER_STOPPED,
+    ) -> LandscapeCopyResult:
         """The whole step, on an event loop of its own (the module docstring, "The local copy")."""
         copy = saved_copy_directory(self.copies_dir, caselist, snapshot)
         keep = False
@@ -473,11 +511,11 @@ class LandscapeCopyUpload:
                 )
             if not execute:
                 self.guard.refuse_what_holding_would_refuse()
-                result = asyncio.run(self._check(caselist, snapshot, copy, execute=False))
+                result = loop.run(self._check(caselist, snapshot, copy, execute=False))
                 keep = True
                 return result
             with self.guard.held("landscape copy upload"), _private_directory(self.copies_dir) as work:
-                return asyncio.run(self._check_and_upload(caselist, snapshot, copy, work))
+                return loop.run(self._check_and_upload(caselist, snapshot, copy, work))
         finally:
             if not keep:
                 _delete(copy)
@@ -720,7 +758,9 @@ def _fact(report: str, name: str) -> str | None:
 
 
 def _over_budget(texts: Mapping[str, str], caselist: str, budget: int) -> tuple[PageSize, ...]:
-    return measure_school_view(texts[SCHOOL_VIEW_FILE], caselist, budget=budget).over_budget
+    return measure_landscape_pages(
+        texts[REPORT_FILE], texts[SCHOOL_VIEW_FILE], caselist, budget=budget
+    ).over_budget
 
 
 def _result(

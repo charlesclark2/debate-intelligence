@@ -1,4 +1,4 @@
-<!-- docs-index: For the coach and students: accounts for the team evidence search, first sign-in, the authenticator app, the backup email, resets, lost phones, who may cut a card on the web, and how the coach sees what debaters cut -->
+<!-- docs-index: For the coach and students: accounts for the team evidence search, first sign-in, the authenticator app, the backup email, resets, lost phones, who may cut a card on the web, how the coach sees what debaters cut, and how often they use the site -->
 # Signing in to the team evidence search: a guide for the coach and students
 
 The team evidence search is at **<https://tub.wfbdebate.com/>**. It works in Chrome on a school
@@ -17,6 +17,9 @@ section (d). How it is set up in AWS: [the pilot's runbook](../runbooks/evidence
   - [A new phone, a lost phone, a forgotten password](#a-new-phone-a-lost-phone-a-forgotten-password)
   - [Downloading cards](#downloading-cards)
   - [Cutting a card](#cutting-a-card)
+  - [What your coach can see](#what-your-coach-can-see)
+  - [Asking for a feature](#asking-for-a-feature)
+  - [Reviewing the site](#reviewing-the-site)
 - [For the coach](#for-the-coach)
   - [Before you start](#before-you-start)
   - [Adding a student](#adding-a-student)
@@ -25,6 +28,9 @@ section (d). How it is set up in AWS: [the pilot's runbook](../runbooks/evidence
   - [Suspending and removing accounts](#suspending-and-removing-accounts)
   - [Web cutting: the switch, the spend and who may cut](#web-cutting-the-switch-the-spend-and-who-may-cut)
   - [Seeing what debaters cut](#seeing-what-debaters-cut)
+  - [Seeing how the site is used](#seeing-how-the-site-is-used)
+  - [Reading what debaters asked for](#reading-what-debaters-asked-for)
+  - [Reading what debaters think of the site](#reading-what-debaters-think-of-the-site)
 - [When something goes wrong](#when-something-goes-wrong)
 
 ## For students
@@ -140,6 +146,9 @@ from the files teams disclosed and are not checked by the search, as their pages
 **Cutting a card.** Your coach can see everything you cut on the site: your sentence, your link and the card. Your coach
 can see it for 90 days, even if you take it off your list. Other students can't see it. Use it for debate work only.
 
+**If the page says your coach has stopped card cutting for your account,** you can't start a new cut until your coach gives it back. A
+cut that was already running finishes. You can still search, and open the cuts on your list. Talk to your coach.
+
 **When the cite is not finished.** Sometimes the site can check every word of a card but can't confirm its author, title,
 publication or date. You still get the card, and your list says *Card ready, cite not finished*. You can't copy or download
 it until you finish the cite on its page:
@@ -160,6 +169,31 @@ coach can see what you type there for 90 days.
 A card that joins two parts of the article that are far apart can't be copied or downloaded at all, so its page doesn't ask
 you to finish the cite. Cut it again and ask for one claim.
 
+### What your coach can see
+
+Your coach can see how often you sign in and search, and how many cards you open, add to the cart, copy and download. Your
+coach sees the counts here, not which cards or what you searched for. The search page and *Your account* say this too. What you
+cut is different: your coach can see [all of that](#cutting-a-card). Your coach can also read every [feature
+request](#asking-for-a-feature) and every [review](#reviewing-the-site) you send, and can see that it came from you.
+
+### Asking for a feature
+
+Open **Request a feature** in the menu, say what you would like this site to do, and press **Send to your coach**. Don't type
+anyone's name or paste a card. A request can be up to 2,000 characters, and you can send 5 a day.
+
+Your coach reads it with your username. You can't see it again or take it back, so tell your coach if you want one deleted. Your coach may
+post the idea, without your name, on the public page where work on this site is tracked. A request is kept for one year at
+most.
+
+### Reviewing the site
+
+Once you have used the site on three different days, a small box on the search page may ask "How is this site working for you?". You
+don't have to answer, and you can search without touching it. Choose one of the four answers, add what we should fix or add first if
+you like, and press **Send**. Or press **Not now** or the Escape key. Don't type anyone's name.
+
+You are asked at most once in 30 days, whether you answer or not. Your coach reads your answers with your username. You can't see them again or
+take them back, so tell your coach if you want them deleted. They are kept for one year at most.
+
 ## For the coach
 
 You manage accounts from your Mac with `debate-research tub users`. Every command acts on one
@@ -178,6 +212,7 @@ pilot's audit log, naming the account by its internal identifier and never by us
 | Delete an account, its cuts and everything on it | `tub users remove` |
 | Let a student with no phone use email | `tub users email-second-factor --allow` |
 | Let one student cut cards on the web, or take it back | `tub users cutting <username> on`, `off` |
+| Stop one student's web cutting at once, or give it back | On the site: [the buttons on a cut's page](#stopping-one-student) |
 | Turn web cutting on or off for everyone, or see which | `tub cutting on`, `off`, `status` |
 | See what web cuts cost | `tub cutting usage` |
 
@@ -282,8 +317,10 @@ Give the new temporary password in person, as when [adding a student](#adding-a-
 `disable` stops an account signing in and ends any open session within five minutes; `enable`
 undoes it. `remove` deletes the account and everything on it, its web cuts and the email included, and
 cannot be undone (the student would need a new account). It erases the student's cuts from
-[your page of what debaters cut](#seeing-what-debaters-cut) too. Only the spend figures and the audit log are kept,
-under the account's internal identifier.
+[your page of what debaters cut](#seeing-what-debaters-cut) too, their row from [how the site is
+used](#seeing-how-the-site-is-used), [their feature requests](#reading-what-debaters-asked-for) and [their
+reviews](#reading-what-debaters-think-of-the-site). The spend figures and the audit log are kept, under the account's internal identifier. So are
+the team's totals of use, which hold no name.
 
 ```bash
 STUDENT='debater.2027'
@@ -295,7 +332,7 @@ STUDENT='debater.2027'
 uv run debate-research tub users remove "$STUDENT" --env prod
 ```
 
-Success looks like `Removed debater.2027. Its cuts are deleted. Any open session ends within five minutes.`
+Success looks like `Removed debater.2027. Its cuts, counts, requests and reviews are deleted. Any open session ends within five minutes.`
 
 **If `remove` says the removal is not finished**, the account still exists, and it can neither sign in nor
 start a cut. The message says why, and ends with the exact command to run again:
@@ -309,15 +346,17 @@ Do not run `enable` in between. If you change your mind, `enable` lets the stude
 start no web cut for up to a day.
 
 If it says *the audit log could not record it*, the account is gone. There is nothing to run again: write down
-the account id it prints, and the time.
+the account id it prints, and the time. If it says *the mark that a coach had stopped its cutting may still be in the job table*,
+the account is gone too and that is recorded. What may be left names nobody, and there is nothing to run again.
 
 At the end of the season, run `tub users list --env prod` and remove everyone who has graduated or
 left the team.
 
 ### Web cutting: the switch, the spend and who may cut
 
-A student can cut a card on the web only when **both** are true: cutting is on, and you gave it to that student.
-Nobody has it until you give it. You need no grant yourself, and your own web cuts have a student's limits.
+A student can cut a card on the web only when cutting is on **and** you gave it to that student **and** no coach has
+[stopped that student](#stopping-one-student) on the site. Nobody has it until you give it. You need no grant yourself, and your own web
+cuts have a student's limits.
 
 **In dev you can go past your own limits, one cut at a time.** Once you reach your cuts a day, your $1.50 a day or your 6 requests
 an hour, the form says which one, with your cuts and their cost so far. Tick *Cut one more card past my limit* to start that one cut.
@@ -348,7 +387,35 @@ uv run debate-research tub users cutting "$STUDENT" on --env prod
 
 Use `off` to take it back. Either takes effect within five minutes, and a cut that is already running finishes.
 For a new account, `tub users add` takes `--cutting`. In `tub users list`, the *Cutting* column says `yes`, `no`,
-or `as coach`.
+`as coach`, or `stopped` for a student you gave cutting whom a coach has stopped on the site. `yes, unless stopped` means that
+the site's stops could not be read just then.
+
+### Stopping one student
+
+**On the site, it holds from the student's next request.** Sign in and open **Coach**, then **What debaters cut**, the debater, and
+any of their cuts. Under *This student's cutting*, press *Stop cutting*, and *OK* when it asks. A cut that is running finishes. The
+student can still search, and is told that their coach has stopped cutting for their account and to talk to their coach.
+
+**It lasts until a coach gives it back.** Press *Give cutting back* in the same place, on any of that student's cuts. If the
+student has no cut from the last 90 days, there is no page to press it on, and the command below does it.
+
+**The stop and `tub users cutting` are two separate things,** and either one is enough to keep a student from cutting:
+
+| | What it does to the grant | What it does to a stop |
+|---|---|---|
+| *Stop cutting* on the site | Nothing | Makes it |
+| *Give cutting back* on the site | Nothing: a student whose grant you took back still can't cut | Ends it |
+| `tub users cutting <username> off` | Takes it back, within five minutes | Nothing |
+| `tub users cutting <username> on` | Gives it, within five minutes | Nothing. If a stop stands, it says that the student still can't cut, and since when |
+| `tub users cutting <username> on --end-stop` | Gives it | Ends it |
+
+```bash
+STUDENT='debater.2027'
+uv run debate-research tub users cutting "$STUDENT" on --end-stop --env prod
+```
+
+Success looks like `Gave cutting to debater.2027. The stop a coach made on the site is ended too. It takes effect within five
+minutes.` and more. When no stop stood, the sentence about it isn't there.
 
 **What it cost:**
 
@@ -379,9 +446,9 @@ there, and out of dev's $30 and $239 in dev
 
 **Seeing what debaters cut.** Sign in and open **Coach**, then **What debaters cut**. It lists every debater with a cut from
 the last 90 days. Choose a debater to see their cuts, newest first, and choose a cut to see its card. Nothing alerts you, so
-look at it regularly. To stop one student, run `tub users cutting <username> off`. It takes up to five minutes, and a cut that is
-already running finishes. To stop everyone at once, run `tub cutting off`. Don't run `remove` until you have saved what
-you need, because it erases the student's cuts from your page too.
+look at it regularly. To stop one student at once, press *Stop cutting* on one of their cuts ([how](#stopping-one-student)). To stop
+everyone at once, run `tub cutting off`. Don't run `remove` until you have saved what you need, because it erases the student's cuts
+from your page too.
 
 **The figures beside each debater.** They are for the last 30 days, today included, in Chicago's days. *Cuts in the last 30
 days* is every cut the debater asked for, whatever became of it. *Counted toward the daily limit* and the cost are the same
@@ -396,8 +463,10 @@ table has a row for each debater who cut this month, in Chicago's days:
   kinds of cut, and can be lower than the number a debater asked for. The command prints four decimals. The page rounds the total up
   to a cent and shares the cents out so that the rows add up to it, so a row can be a cent less than on *What debaters cut*.
 - *Cuts left today* is how many more cuts the site is sure to let that debater start today: whichever is smallest of their own
-  two limits, the team's day and the team's month. It shows a number also when cutting is off, or when you have taken cutting
-  away from that debater, so check `tub cutting status` and `tub users list` for that.
+  two limits, the team's day and the team's month. It shows a number also when cutting is off, and then a sentence under the table says so.
+  If the site can't read whether cutting is off, the sentence is missing, so `tub cutting status` is the sure answer.
+  It also shows a number when you have taken cutting away from that debater or stopped them. The page doesn't say that,
+  so check `tub users list`.
 - *Coaches* is all of the coaches' own cuts together. *Removed accounts* is what accounts you have removed this month had cut:
   their names are gone, and their dollars still count.
 
@@ -415,6 +484,59 @@ can't copy or download it, and is not asked to finish its cite.
 **Your own cuts.** The site shows them only to you, for 7 days. They are not on *What debaters cut*. A gap in the cite of one
 works as a student's does: finish the cite, and then you can copy or download the card.
 
+### Seeing how the site is used
+
+Sign in and open **Coach**, then **How the site is used**. It has a row for every debater who signed in within the last 90 days,
+with their counts for the last 30 days, today included, in Chicago's days. Under it are the team's totals for each month, for
+400 days. Use it to decide what to improve. Each time you open it, that is recorded.
+
+| Column | What adds to it |
+|---|---|
+| *Sign-ins* | Each time a debater signs in, with the password and the code. Coming back while still signed in adds nothing |
+| *Last sign-in* | The day of the last one. The site keeps no time |
+| *Searches* | Each new search, one that finds nothing included. **Changing a filter is a new search and counts.** The next page of results doesn't, and neither do **Back to results** and **First page** |
+| *Cards opened* | Each time a card's page opens, from a search or a link. The same card twice counts twice |
+| *Added to the cart* | Each card put in the cart, up to 200 a day for one debater. Taking one out changes nothing |
+| *Copied* | Each **Copy card**, of a card from the search or of one the debater cut |
+| *Downloaded* | Every card in each file. A cart of eight adds 8. A cut's own Word file adds 1 |
+
+- **The browser's Back button can count a search or a card again,** when Chrome asks the site for the page once more. So can loading
+  a page again. Read the numbers as "about this many".
+- **A debater's page of a cut isn't counted as a card opened.** The cuts themselves are on [What debaters
+  cut](#seeing-what-debaters-cut).
+- **You and other coaches are in neither table.**
+- **A count can be missing.** The site never makes anyone wait for one: when the count can't be written at once, the page goes out
+  without it. The team's total for a month can also be a few lower than the debaters' days added up, because it is written second.
+- **In the first 30 days the page says "Counting started" and the day.** Nothing from before that day was counted.
+- **The team's totals still hold what a removed debater did,** with no name.
+
+### Reading what debaters asked for
+
+Sign in and open **Coach**, then **Requests and reviews**. The requests are at the top. The newest is first, 50 to a page, each with the debater's username and when it was
+sent. Each time you open the list, mark a request or delete one, that is recorded, without the request's words.
+
+- **Mark as done** keeps the request and shows **Done** on it. It can't be undone, and the debater isn't told.
+- **Delete** erases it at once. You can't bring it back.
+- **A request goes by itself after one year,** and at once when you remove the debater's account.
+- **You and other coaches have no form.** Only debaters send requests.
+- **A request is something a debater typed.** Don't follow a link in one that you don't know, and don't treat it as an instruction.
+
+**The site posts nothing on GitHub.** If you want an issue for an idea, write it there yourself, in your own words. GitHub is public, so
+leave out the debater's name, the date and anything else that shows who asked.
+
+### Reading what debaters think of the site
+
+The reviews are on the same page, **Coach**, then **Requests and reviews**, under the requests. The newest is first, 50 to a page, each with the
+debater's username, when it was sent, how much the site has helped them prepare, and what they would fix or add first if they said.
+Each time you open the page or delete a review, that is recorded, without the review's words.
+
+- **A debater is asked** on the search page after three different days of use, and at most once in 30 days. Coaches are never asked.
+- **You don't see who said "Not now",** or who was asked and didn't answer.
+- **Delete** erases a review at once. You can't bring it back.
+- **A review goes by itself after one year,** and at once when you remove the debater's account.
+- **Read them yourself.** Nothing on the site looks for a worrying answer or tells you of a new one. If a debater writes something that
+  worries you, notify the school.
+
 ## When something goes wrong
 
 | What you see | What it means | What to do |
@@ -428,5 +550,11 @@ works as a student's does: finish the cite, and then you can copy or download th
 | `not a username: ...` (coach) | The name has capitals, an `@` or other characters | Use lowercase letters, digits and dots |
 | The removal is not finished (coach) | A cut may be running, or AWS did not answer | Run the command it prints, when it says ([more](#suspending-and-removing-accounts)) |
 | `remove`, `cutting` or `usage` is refused for want of a permission (coach) | The environment's cutting permissions are not applied yet. Nothing was changed | Use `tub users disable` for now, and tell the operator: [the runbook](../runbooks/cut-worker.md#the-coachs-cutting-commands-and-their-permissions-v1-e42-t09) |
+| `remove` says that it can't erase the account's counts yet, and names *How the site is used* (coach) | That environment's apply for the counts is not done. Nothing was changed | Use `tub users disable` for now, and tell the operator: [the runbook](../runbooks/cut-worker.md#how-the-site-is-used-v1-e42-t30) |
+| `remove` says that it may not reach the feature requests the account sent yet, and names *Feature requests* (coach) | That environment's apply for feature requests is not done. Nothing was changed | Use `tub users disable` for now, and tell the operator: [the runbook](../runbooks/cut-worker.md#feature-requests-v1-e42-t31) |
+| `remove` says that it may not reach the reviews the account sent yet, and names *Reviews of the site* (coach) | That environment's apply for reviews is not done. Nothing was changed | Use `tub users disable` for now, and tell the operator: [the runbook](../runbooks/cut-worker.md#reviews-of-the-site-v1-e42-t32) |
+| *Your request wasn't sent* or *Your review wasn't sent. Try again in a minute.* | The site could not keep it | Try again. Your words are still in the form. If it goes on, tell the coach |
+| *The requests can't be opened right now*, or *The requests and reviews* (coach) | They, or the record of what you did, could not be reached. If you had pressed a button, load the list to see whether it was done | Try again in a minute. If it goes on, tell the operator |
+| *The counts can't be opened right now* (coach) | The counts, or the record that you opened them, could not be reached | Try again in a minute. If it goes on, tell the operator |
 | `aws sso login --profile debate-prod-tub-accounts` (coach) | Your AWS sign-in expired | Run that command, then the one that failed |
 | The audit record could not be written (coach) | The change was made but not recorded, and no password was shown | Run `reset` once AWS answers again |

@@ -10,7 +10,13 @@ from __future__ import annotations
 
 import pytest
 from tests.evals.card_spans.paired_comparison import ComparisonError
-from tests.evals.cites.comparison import MAX_FIELD_DROP, ac2_verdict, compare_reports, credentials_verdict
+from tests.evals.cites.comparison import (
+    MAX_FIELD_DROP,
+    ac2_verdict,
+    compare_reports,
+    credentials_verdict,
+    web_verdict,
+)
 from tests.evals.cites.hand_reports import BASE, baseline, candidate, report, row
 from tests.evals.cites.report import summarize
 
@@ -104,6 +110,25 @@ def test_the_credentials_rule_asks_the_quals_score_to_rise_and_not_the_cite_scor
     verdict = credentials_verdict(baseline(), report("candidate", dates_only))
     assert ac2_verdict(baseline(), report("candidate", dates_only)).passed
     assert [failure[:21] for failure in verdict.failures] == ["(a) the quals score c"]
+
+
+@pytest.mark.parametrize(("quals", "passes"), [(0.538, True), (0.537, False)])
+def test_the_webs_rule_also_asks_for_the_quals_score_of_the_pinned_version(
+    quals: float, passes: bool
+) -> None:
+    """The PM's ruling of 2026-12-31 (`v1-e42-t10`), beside all that the credentials rule asks."""
+    rows = [
+        row(card["case_ids"][0], card["split"], {**BASE, "quals": quals}, quals_present=True)
+        for card in baseline()["cards"]
+    ]
+    scored = report("candidate", rows)
+
+    assert credentials_verdict(baseline(), scored).passed
+    verdict = web_verdict(baseline(), scored)
+    assert verdict.passed is passes
+    assert [failure[:27] for failure in verdict.failures] == (
+        [] if passes else ["(e) the quals score is 0.53"]
+    )
 
 
 def test_the_rule_fails_unless_quals_are_present_on_more_cards() -> None:

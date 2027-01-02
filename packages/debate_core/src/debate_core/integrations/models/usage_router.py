@@ -39,7 +39,7 @@ from debate_core.domain.model_contracts import (
     RerankResponse,
     TaskClass,
 )
-from debate_core.integrations.models.measured_input import compact_bytes, measured_input_bound
+from debate_core.integrations.models.measured_input import compact_bytes, input_bound
 from debate_core.integrations.models.routing_policy import RoutingPolicy, routed_prompt_id
 from debate_core.integrations.models.usage import ModelPricing, UsageLog, UsageRecord, search_units
 
@@ -182,13 +182,15 @@ class RoutePricing:
     the route of the call it repairs (v1-e09-t16), as the router sends it.
 
     The ceiling of a generative call is its route's `max_tokens` at the output price, plus a bound on
-    its input at the input price. There are two such bounds:
+    its input at the input price. There are three such bounds:
 
     * **Measured, for `card.select` 1.1.0, `card.markup` 2.0.0 and their repairs on Sonnet 4.6**
       (:func:`~debate_core.integrations.models.measured_input.measured_input_bound`, `v1-e42-t25`). It
       covers the whole request: the variables, and 6,000 tokens for the prompt's wording, the system
       prompt and the schema's tool definition. It comes from saved calls, so a call can pass it, and can
       then cost more than its ceiling. The guard warns when one does and counts what it really cost.
+    * **Whole, for `cite.choose`, `search.claim` and their repairs** (`v1-e42-t10` and `t41`): the next bound,
+      and 6,000 tokens for the wording, the system prompt and the schema, which no request of theirs can pass.
     * **One token per UTF-8 byte of the variables' JSON, for every other call.** No tokenizer exceeds
       that for the variables. But it leaves out the wording, the system prompt and the schema, which the
       router adds and this does not see, so a short request's real count is above it.
@@ -221,11 +223,11 @@ class RoutePricing:
                     f"its {task_class.value} route sets no max_tokens, so its output has no ceiling"
                 ),
             )
-        measured = measured_input_bound(prompt, model_id)
-        input_tokens = compact_bytes(prompt.variables) if measured is None else measured.tokens
+        bound = input_bound(prompt, model_id)
+        input_tokens = compact_bytes(prompt.variables) if bound is None else bound.tokens
         input_rate, output_rate = rates
         usd = (input_tokens * input_rate + route.max_tokens * output_rate) / 1000
-        return CallCeiling(model_id=model_id, usd=usd, input_bound=measured)
+        return CallCeiling(model_id=model_id, usd=usd, input_bound=bound)
 
     def embedding_ceiling(self, texts: Sequence[str]) -> CallCeiling:
         model_id = self._policy.resolve(TaskClass.EMBEDDINGS).model_id

@@ -1,0 +1,124 @@
+# TASK v1-e09-t101-a-role-that-is-not-the-authors-is-refused - A role that isn't the author's is refused
+# Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e09-t101-a-role-that-is-not-the-authors-is-refused
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+  annotations:
+    debate/title: "A role that isn't the author's is refused"
+spec:
+  # Filed by the PM, 2026-12-30, from the rulings on v1-e09-t52's proposal.
+  description: >-
+    **Why.** v1-e09-t52's session read 238 stored dev sources by hand. In about ten the tool
+    takes something for the author's role that isn't, or lets it block the search for the true
+    one. Two stored cards carried a credential that their source doesn't support. It comes
+    before v1-e09-t102 and t103, because those let more text through, and a wrong credential is
+    worse than none.
+    **What is refused.** (1) A label of the page under the author's name, such as the name of a
+    section. (2) The post of a person the article quotes or mentions. (3) An institution that
+    the page names only where the author thanks it for support. (4) A present job in the page's
+    hidden data when the visible bio of the same author calls that job former: the visible bio
+    wins.
+    **What is no longer blocked.** Text that isn't a role doesn't count as one, so the author
+    page that the article links to is still read. A link on the author's name that leads back to
+    the article itself is not fetched again.
+    **When nothing is left,** the cite has no credential and `cut` names the author, as today.
+    **Three missing tests.** (PM, 2026-12-30, from the review of v1-e09-t52.) Faults planted in
+    that review went unnoticed by its tests. This task adds the tests, for behavior that is
+    already built: ac6.
+    **When.** After v1-e09-t52 is on dev, because both change how a role is read. It never runs
+    beside v1-e09-t80, t89, t90 or t97.
+  priority: 2
+  constraints:
+    packages:
+      - debate_core.retrieval
+      - debate_core.application
+      - debate_core.integrations
+      - debate_core.testing
+      - packages/debate_core/tests
+      - tests/evals
+      - docs/data
+    forbidden:
+      - "A credential no page states, or another person's"
+      - "A stored page or PDF of a real author copied into a test"
+      - "A new prompt version, or a recording of any card"
+      - "A title, a link or a word of a stored article in the repository"
+      - "A golden snapshot remade"
+      - "A live model call or a live request by a session or a test"
+  context:
+    - kind: TaskRef
+      name: v1-e09-t42-author-credentials-are-found-far-more-often
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t52-credentials-found-by-a-search-for-the-author
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        Each of the four shapes above is refused, by tests shown failing first on made-up pages
+        with made-up names.
+    - id: ac2
+      description: >-
+        A true role in the same places is still accepted: a post under the name, an institution
+        in a bio, and a job the visible bio gives as present, by tests.
+    - id: ac3
+      description: >-
+        Text that isn't a role no longer stops the linked author page from being read, and a
+        link back to the article is never fetched, by tests shown failing first.
+    - id: ac4
+      description: >-
+        The 43 eval cards and the stored dev sources are compared before and after, and each
+        source that changes is read by hand. No card or source gains another person's
+        credential, and the changes are listed by id.
+    - id: ac5
+      description: >-
+        The report lists by id the cards whose cite.choose request changes. They are recorded
+        once, with v1-e09-t103.
+    - id: ac6
+      description: >-
+        A revised encyclopedia entry shows its revision's year, both for a credential a model
+        wrote and for one read from the page, and a year printed beside a bio that is later than
+        the day the page was read is not used, by tests that each fail with the rule taken out.
+        Met: v1-e09-t101's session wrote the three tests, and they found no fault.
+status:
+  phase: Succeeded
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e09-t101-a-role-that-is-not-the-authors-is-refused-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+spec:
+  description: >-
+    A page label, a quoted person's post or a thank-you note is never written as the author's
+    credential.
+  goalRef:
+    name: v1-e09-t101-a-role-that-is-not-the-authors-is-refused
+  graph:
+    nodes:
+      - id: a-role-that-is-not-the-authors
+        kind: Task
+        name: Another's role is refused
+        description: >-
+          A page label, a quoted person's post or a thank-you note is never written as the
+          author's credential.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Another's role is refused checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, -k, author_notes or cite_regions or credential or author]
+status:
+  phase: Pending

@@ -1,0 +1,108 @@
+# TASK v1-e42-t42-the-copy-box-stands-above-the-card - The copy and download box stands above the tag, the cite and the card
+# Epic: E42 — Students Cut a Card on the Tub | Release: v1.9 (Students cut a card on the tub) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e42-t42-the-copy-box-stands-above-the-card
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.9
+    debate/epic: v1-e42-student-web-card-cutting
+  annotations:
+    debate/title: "The copy and download box stands above the tag, the cite and the card"
+spec:
+  # Filed by the PM, 2026-12-31, from the coach's ask of 2026-12-30.
+  description: >-
+    **Why.** The coach asked for it on 2026-12-30, as a small thing. On a card's page the box
+    with Copy card, the pocket's name, Download and Add to cart stands between the cite and the
+    card's text. So the tag and cite are cut off from the text they belong to.
+    **A card found by search** (`card.html`). The box comes first, under Back to results. Then
+    the label, the tag, the cite with its lines on who disclosed it, and the card's text. A long
+    card keeps Read aloud where it is today, after the cite.
+    **A card cut on the site** (`cut_job.html`) has the same fault: its box and "The article it
+    came from" both stand between the cite and the text. There the sentence on the AI model and
+    every warning come first, so nobody can copy a card before the page has shown them. Then the
+    box, the tag, the cite, the short lines about the cite, and the text. "The article it came
+    from" goes under the card. "Change what you added" stays beside the box. A card whose cite
+    isn't finished, or that joins two distant parts, still has no Copy card and no Download.
+    **The coach's page for a debater's cut** (`coach_cut.html`) has no box. There only "The
+    article it came from" moves under the card, so that both pages read alike.
+    **What stays.** No word on a page changes. What Copy card puts on the clipboard and what is
+    in the Word file don't change. The coach sees pictures of the pages before the merge.
+    **When.** Any time after v1-e42-t10's first part is merged. It never runs beside v1-e42-t10,
+    t21, t32 or t35, which change the same pages. It needs only the tub's deploy, and no debater
+    waits for it.
+  priority: 3
+  constraints:
+    packages:
+      - debate_api
+      - packages/debate_api/tests
+    forbidden:
+      - "A word on a page changed"
+      - "A warning placed after the box, or removed"
+      - "The label or the disclosure lines removed from a card's page"
+      - "A real card, school or name in a test or a picture"
+      - "A deploy by a session"
+  context:
+    - kind: TaskRef
+      name: v1-e42-t27-a-cites-missing-parts-are-filled-in-before-a-card-is-saved
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        On the page of a card found by search, the box comes before the tag, and the tag, the
+        cite and the text follow in that order with no control between them, for a short and a
+        long card, with download on and off, by tests shown failing first.
+    - id: ac2
+      description: >-
+        The page of a card cut on the site has the same order. Every warning comes before the
+        box, and a card that can't be saved has no box, by tests shown failing first.
+    - id: ac3
+      description: >-
+        By keyboard the box is reached before the card's text, the pages pass the accessibility
+        checks they pass today, and nothing overflows at the sizes the browser tests use.
+    - id: ac4
+      description: >-
+        Copy card and the Word file give the same content as before, by the tests that hold it
+        today.
+    - id: ac5
+      description: >-
+        The coach has seen pictures of the pages, made with made-up cards, before the merge.
+status:
+  phase: Succeeded
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e42-t42-the-copy-box-stands-above-the-card-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.9
+    debate/epic: v1-e42-student-web-card-cutting
+spec:
+  description: >-
+    On a card's page the box with Copy card comes first, and the tag, the cite and the card's
+    text follow it with nothing large between them.
+  goalRef:
+    name: v1-e42-t42-the-copy-box-stands-above-the-card
+  graph:
+    nodes:
+      - id: copy-box-above-the-card
+        kind: Task
+        name: The box above the card
+        description: >-
+          On a card's page the box with Copy card comes first, and the tag, the cite and the
+          card's text follow it with nothing large between them.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: The box above the card checks pass
+            command: uv
+            args: [run, pytest, packages/debate_api/tests, -k, search_pages or cut_page or coach_cut]
+status:
+  phase: Pending

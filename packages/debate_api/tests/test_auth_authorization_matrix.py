@@ -20,7 +20,7 @@ import os
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import timedelta
-from typing import Any
+from typing import Any, Final
 
 import pytest
 from fastapi.routing import APIRoute
@@ -56,6 +56,13 @@ def _script_url(world: Any) -> str:
     return world.app.state.pilot.app_script.path
 
 
+TOPIC_ROUTE: Final = "/landscape/{caselist}/topics/{topic}"
+EARLIER_TOPIC: Final = "/landscape/madeupld26/topics/ld-2026-nov-dec-comets"
+"""An earlier topic's last report (`v1-e39-t39`), made up in `conftest.py`."""
+
+A_REQUEST: Final = "20261230T180503250000Z-0123456789abcdef0123456789abcdef"
+"""A feature request's key (`v1-e42-t31`), and a review's has the same form (`v1-e42-t32`)."""
+
 ROUTE_REQUESTS: list[RouteRequest] = [
     RouteRequest("GET", "/healthz", "/healthz"),
     RouteRequest("GET", "/static/{digest}/{name}", "<script>"),
@@ -69,6 +76,15 @@ ROUTE_REQUESTS: list[RouteRequest] = [
     RouteRequest("GET", "/cards/{caselist}/{cluster_id}", "<card featured>"),
     RouteRequest("GET", "/cards/{caselist}/{cluster_id}/copy", "<card featured>/copy"),
     RouteRequest("POST", "/download", "/download", {"cards": f"hsld26/{27:064x}"}),
+    RouteRequest("POST", "/cart/added", "/cart/added", {}),
+    RouteRequest("GET", "/feature-request", "/feature-request"),
+    RouteRequest("POST", "/feature-request", "/feature-request", {"request": "synthetic"}),
+    RouteRequest("GET", "/feature-request/sent", "/feature-request/sent"),
+    RouteRequest("POST", "/review", "/review", {"helped": "some"}),
+    RouteRequest("GET", "/review", "/review"),
+    RouteRequest("POST", "/review/not-now", "/review/not-now", {}),
+    RouteRequest("GET", "/review/not-now", "/review/not-now"),
+    RouteRequest("GET", "/review/sent", "/review/sent"),
     RouteRequest("GET", "/account", "/account"),
     RouteRequest("POST", "/account/email", "/account/email", {"email": "debater.one@example.test"}),
     RouteRequest("POST", "/account/email/verify", "/account/email/verify", {"code": "135790"}),
@@ -76,6 +92,11 @@ ROUTE_REQUESTS: list[RouteRequest] = [
     RouteRequest("GET", "/landscape", "/landscape"),
     RouteRequest("GET", "/landscape/{caselist}", "/landscape/synthpolicy26"),
     RouteRequest("GET", "/landscape/{caselist}/report/{part}", "/landscape/synthpolicy26/report/negative"),
+    RouteRequest(
+        "GET",
+        "/landscape/{caselist}/report/{part}/{position_id}",
+        "/landscape/synthpolicy26/report/negative/invented-da",
+    ),
     RouteRequest("GET", "/landscape/{caselist}/schools", "/landscape/synthpolicy26/schools"),
     RouteRequest(
         "GET", "/landscape/{caselist}/schools/{school}", "/landscape/synthpolicy26/schools/ashgrove"
@@ -95,10 +116,35 @@ ROUTE_REQUESTS: list[RouteRequest] = [
         "/landscape/{caselist}/positions/{position_id}/{number}",
         "/landscape/synthpolicy26/positions/invented-da/2",
     ),
+    RouteRequest("GET", TOPIC_ROUTE, EARLIER_TOPIC),
+    RouteRequest("GET", f"{TOPIC_ROUTE}/report/{{part}}", f"{EARLIER_TOPIC}/report/affirmative"),
+    RouteRequest(
+        "GET",
+        f"{TOPIC_ROUTE}/report/{{part}}/{{position_id}}",
+        f"{EARLIER_TOPIC}/report/affirmative/comet-aff",
+    ),
+    RouteRequest("GET", f"{TOPIC_ROUTE}/schools", f"{EARLIER_TOPIC}/schools"),
+    RouteRequest("GET", f"{TOPIC_ROUTE}/schools/{{school}}", f"{EARLIER_TOPIC}/schools/larkspur"),
+    RouteRequest("GET", f"{TOPIC_ROUTE}/schools/{{school}}/{{team}}", f"{EARLIER_TOPIC}/schools/larkspur/qx"),
+    RouteRequest("GET", f"{TOPIC_ROUTE}/positions/{{position_id}}", f"{EARLIER_TOPIC}/positions/comet-aff"),
+    RouteRequest(
+        "GET", f"{TOPIC_ROUTE}/positions/{{position_id}}/{{number}}", f"{EARLIER_TOPIC}/positions/comet-aff/2"
+    ),
     RouteRequest("GET", "/coach", "/coach"),
     RouteRequest("GET", "/coach/cuts", "/coach/cuts"),
     RouteRequest("GET", "/coach/cuts/{job_id}", "/coach/cuts/0123456789abcdef0123456789abcdef"),
+    RouteRequest(
+        "POST", "/coach/cuts/{job_id}/stop", "/coach/cuts/0123456789abcdef0123456789abcdef/stop", {}
+    ),
+    RouteRequest(
+        "POST", "/coach/cuts/{job_id}/give-back", "/coach/cuts/0123456789abcdef0123456789abcdef/give-back", {}
+    ),
     RouteRequest("GET", "/coach/spending", "/coach/spending"),
+    RouteRequest("GET", "/coach/usage", "/coach/usage"),
+    RouteRequest("GET", "/coach/requests", "/coach/requests"),
+    RouteRequest("POST", "/coach/requests/{key}/done", f"/coach/requests/{A_REQUEST}/done", {}),
+    RouteRequest("POST", "/coach/requests/{key}/delete", f"/coach/requests/{A_REQUEST}/delete", {}),
+    RouteRequest("POST", "/coach/reviews/{key}/delete", f"/coach/reviews/{A_REQUEST}/delete", {}),
     RouteRequest("GET", "/coach/debaters/{account}", "/coach/debaters/0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0"),
     RouteRequest("POST", "/cut", "/cut", {"sentence": "synthetic"}),
     RouteRequest("GET", "/cut", "/cut"),
@@ -111,7 +157,20 @@ ROUTE_REQUESTS: list[RouteRequest] = [
 ]
 
 SESSION_FREE = {"/healthz", "/static/{digest}/{name}", "/auth/callback", "/signed-out"}
-COACH_ONLY = {"/coach", "/coach/cuts", "/coach/cuts/{job_id}", "/coach/debaters/{account}", "/coach/spending"}
+COACH_ONLY = {
+    "/coach",
+    "/coach/cuts",
+    "/coach/cuts/{job_id}",
+    "/coach/cuts/{job_id}/stop",
+    "/coach/cuts/{job_id}/give-back",
+    "/coach/debaters/{account}",
+    "/coach/spending",
+    "/coach/usage",
+    "/coach/requests",
+    "/coach/requests/{key}/done",
+    "/coach/requests/{key}/delete",
+    "/coach/reviews/{key}/delete",
+}
 CLOSED = {path for path, access in ROUTE_ACCESS.items() if access is Access.CUTTING}
 """Not there for anyone on a function without web cutting's settings, which this file's world is. The last
 section opens them."""

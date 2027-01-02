@@ -386,7 +386,8 @@ def _with_cleared_fields(before: Citation, after: Citation) -> Citation:
     """`after`, naming as cleared each field it leaves empty that held a value or was already cleared.
 
     What the edit itself says it cleared is not read: a field is cleared by being emptied, and stays
-    cleared until the student fills it.
+    cleared until the student fills it. Nor is what it says a credential's year is (`v1-e09-t52`): an edited
+    credential has none.
     """
     cleared = tuple(
         name
@@ -394,4 +395,4 @@ def _with_cleared_fields(before: Citation, after: Citation) -> Citation:
         if not getattr(after, name).is_present
         and (getattr(before, name).is_present or name in before.cleared_by_student)
     )
-    return after.evolve(cleared_by_student=cleared)
+    return after.evolve(cleared_by_student=cleared, credentials_dated=before.credentials_dated)

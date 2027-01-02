@@ -1,4 +1,4 @@
-<!-- docs-index: Standing up the tub's cut worker in dev and then prod: the two applies, the provider keys, the image, the read-back, the coach's cutting permissions, the 90 days a cut is kept, the Anthropic key and its check, the order of the deploys, which commit is deployed and what it selects with, a trial cut in dev, one cut past the coach's own limit, a made-up student's cut that the coach sees, prod's one read of dev for the page of spending, later deploys and rollback -->
+<!-- docs-index: Standing up the tub's cut worker in dev and then prod: the two applies, the provider keys, the image, the read-back, the coach's cutting permissions, the 90 days a cut is kept, the Anthropic key and its check, the order of the deploys, which commit is deployed and what it selects with, a trial cut in dev, one cut past the coach's own limit, a made-up student's cut that the coach sees, prod's one read of dev for the page of spending, the table of how the site is used and its two exact plans for prod, stopping one student's cutting from the site and its check in dev, later deploys and rollback -->
 # Runbook: the tub's cut worker
 
 **No step here redeploys the tub's own function, `debate-<env>-tub`.** `dev` carries the search index's
@@ -63,7 +63,11 @@ repository. The deploy script pushes the image, and a second apply creates the f
 | [The coach's cutting permissions](#the-coachs-cutting-commands-and-their-permissions-v1-e42-t09) | Later, once each in dev and prod: one plan the PM reads, its apply and its read-back | `debate-admin`, then `debate-<env>-tub-accounts` |
 | [The coach sees students' cuts](#the-coach-sees-students-cuts-v1-e42-t23) | Later, once in dev, **after** the new tub: one plan the PM reads, its apply and its read-back. Prod gets it with the Anthropic key's plan, **before** its tub | `debate-admin` |
 | [The Anthropic key](#the-anthropic-key-v1-e42-t14) | Later, once each in dev and prod: one plan the PM reads, its apply, the spending limits, the key and its check | `debate-admin`, the coach in the Claude Console, then `debate-<env>-tub-deployer` |
-| [What cuts cost](#what-cuts-cost-and-how-many-cards-v1-e42-t29) | Later, once in prod, **before** the new tub: one plan the PM reads and its apply. Dev has none | `debate-admin` |
+| [What cuts cost](#what-cuts-cost-and-how-many-cards-v1-e42-t29) | Later, in both: the check after the deploys. Prod's apply is in the next row's plan | the coach, `debate-admin` |
+| [Where finds end](#where-finds-end-and-what-they-take-v1-e43-t02) | Later, in both: the web's lines of counts, saved at least every four weeks | `debate-admin` |
+| [How the site is used](#how-the-site-is-used-v1-e42-t30) | Dev: done on 2027-01-01. Prod: later, once, **before** the new tub: one plan the PM reads and its apply. Then the check, in dev | `debate-admin`, `debate-dev-tub-accounts` |
+| [Feature requests](#feature-requests-v1-e42-t31) | Dev: done on 2027-01-01. Prod: later, once, **before** the new tub: one plan the PM reads and its apply. Then the check, in dev | `debate-admin`, `debate-dev-tub-accounts` |
+| [Reviews of the site](#reviews-of-the-site-v1-e42-t32) | Dev: done on 2027-01-01. Prod: later, once, **before** the new tub: one plan the PM reads and its apply. | `debate-admin`, `debate-dev-tub-accounts` |
 | [The order of the deploys](#the-order-of-the-deploys) | Later, in each environment, every time the tub or the worker is deployed for web cutting | the coach, `debate-<env>-tub-deployer`, `debate-admin` |
 | [Which commit is deployed](#which-commit-the-deployed-worker-is-from), and what it selects with | Before cutting is turned on, every time | `debate-admin` |
 | [A trial cut in dev](#a-trial-cut-in-dev) | The coach cuts one card, turns cutting off, and takes it off the list | the coach, `debate-admin` |
@@ -603,9 +607,14 @@ read from a pipe and is never a file. If the plan is not exactly one that is exp
 saved plan is deleted.
 
 **What it expects, since `v1-e42-t23`.** In dev, where these permissions are applied, the
-[Anthropic key](#the-anthropic-key-v1-e42-t14)'s three changes. In prod, nine: these permissions' five, the key's three, and
-[the 90 days](#the-coach-sees-students-cuts-v1-e42-t23) of the result files. It refuses anything else, and it refuses a `main`
-that does not hold `v1-e42-t23`, which would give prod's tub a permission to delete.
+[Anthropic key](#the-anthropic-key-v1-e42-t14)'s three changes. In prod, ten since `v1-e42-t30`: these permissions' five, the key's three,
+[the 90 days](#the-coach-sees-students-cuts-v1-e42-t23) of the result files, and
+[the table of how the site is used](#how-the-site-is-used-v1-e42-t30). [Feature requests](#feature-requests-v1-e42-t31) and
+[reviews](#reviews-of-the-site-v1-e42-t32) add no line, so the last line names each task whose permissions the plan holds. It refuses anything else. It refuses a `main`
+that does not hold `v1-e42-t23`, which would give prod's tub a permission to delete, and one that does not hold `v1-e42-t30`.
+
+**The function's memory, since `v1-e39-t44`.** That task takes the tub's function from 2,048 to 4,096 MB. It adds no line: the line
+of `aws_lambda_function.pilot` ends `environment, memory_size`, and the last line says that the plan holds it. Any other size is refused.
 
 **Operator command** (expected runtime seconds)
 Where: your Mac, the terminal the blocks below use
@@ -627,6 +636,7 @@ cutting_access_plan() (
   if ! grep -q '"aws_cognito_user_group" "card_cutting"' infrastructure/modules/evidence_search/user_pool.tf; then echo "STOP: this checkout does not hold v1-e42-t09"; exit 1; fi
   if ! grep -q '"anthropic-key"' infrastructure/modules/tub_cut/parameters.tf; then echo "STOP: this checkout does not hold v1-e42-t14"; exit 1; fi
   if [ "$1" = prod ] && grep -q '"DeleteACutJob"' infrastructure/modules/evidence_search/main.tf; then echo "STOP: this main does not hold v1-e42-t23, and an apply from it would give prod's tub a permission to delete cuts. Wait for the promotion that carries it"; exit 1; fi
+  if [ "$1" = prod ] && ! test -f infrastructure/modules/evidence_search/activity_table.tf; then echo "STOP: this main does not hold v1-e42-t30, whose table is in the plan expected here. Use the copy of this section that is in that main"; exit 1; fi
   if ! grep -qE '^ +value_wo_version += 1$' infrastructure/modules/evidence_search/parameters.tf; then echo "STOP: this checkout is older than v1-e39-t38, and an apply from it would write over the cookie keys"; exit 1; fi
   if [ "$(grep -c -E 'evidence_search_(deployer|accounts)_user_names' "${root}/owner.auto.tfvars")" != 2 ]; then echo "STOP: owner.auto.tfvars lacks the tub's two lines"; exit 1; fi
   if [ "$(grep -cE '^tub_cut_image_digest += "sha256:[0-9a-f]{64}"$' "${root}/owner.auto.tfvars")" != 1 ]; then echo "STOP: owner.auto.tfvars does not hold the cut worker's digest line once"; exit 1; fi
@@ -640,6 +650,7 @@ cutting_access_plan() (
 update module.tub_cut.aws_iam_role_policy.worker: policy
 update module.tub_cut.aws_lambda_function.worker[0]: environment'
   all_of_prods='create module.evidence_search.aws_cognito_user_group.card_cutting
+create module.evidence_search.aws_dynamodb_table.activity
 create module.tub_cut.aws_ssm_parameter.provider_key["anthropic-key"]
 update module.evidence_search.aws_iam_role_policy.function: policy
 update module.evidence_search.aws_lambda_function.pilot: environment
@@ -648,11 +659,40 @@ update module.evidence_search.aws_ssoadmin_permission_set_inline_policy.accounts
 update module.tub_cut.aws_iam_role_policy.worker: policy
 update module.tub_cut.aws_lambda_function.worker[0]: environment
 update module.tub_cut.aws_s3_bucket_lifecycle_configuration.results: rule'
-  if [ "$1" = dev ] && [ "$held" = "$the_key" ]; then how_many=three
-  elif [ "$1" = prod ] && [ "$held" = "$all_of_prods" ]; then how_many=nine
-  else echo "STOP: this is not the plan expected, and it is not kept. Send the PM these lines and ${text}"; exit 1; fi
+  gives=$(AWS_PROFILE=debate-admin terraform "-chdir=${root}" show -json cutting-access.tfplan | jq -r '
+    def names($attribute): (.[$attribute] // "{\"Statement\": []}") | fromjson | [.Statement[].Sid];
+    def settings: ((.environment // [{}])[0].variables // {}) | keys;
+    {"v1-e42-t29": ["ReadDevsTeamTotalsOnly", "TUB_CUT_DEV_TABLE"],
+     "v1-e42-t30": ["CountHowTheSiteIsUsedAndReadTheCounts", "EraseARemovedAccountsCountsOfUse", "TUB_ACTIVITY_TABLE"],
+     "v1-e42-t31": ["KeepListMarkAndDeleteFeatureRequests", "KeepWhatFindsAnAccountsFeatureRequests", "CountADebatersFeatureRequestsOfADay",
+       "FindARemovedAccountsFeatureRequests", "EraseARemovedAccountsFeatureRequests", "RefuseARemovedAccountsFeatureRequests", "TUB_FEATURE_REQUESTS"],
+     "v1-e42-t32": ["KeepListAndDeleteReviews", "KeepWhatFindsAnAccountsReviews", "AskADebaterForAReviewOnlyOnceInThirtyDays",
+       "FindARemovedAccountsReviews", "EraseARemovedAccountsReviews", "RefuseARemovedAccountsReviews", "TUB_REVIEWS"],
+     "v1-e39-t44": ["memory_size 4096"]} as $tasks
+    | [.resource_changes[] | .address as $address | .change as $c
+        | if $address == "module.evidence_search.aws_iam_role_policy.function" then ($c.after | names("policy")) - ($c.before | names("policy"))
+          elif $address == "module.evidence_search.aws_ssoadmin_permission_set_inline_policy.accounts[0]" then ($c.after | names("inline_policy")) - ($c.before | names("inline_policy"))
+          elif $address == "module.evidence_search.aws_lambda_function.pilot" then (($c.after | settings) - ($c.before | settings)) + (if $c.after.memory_size == $c.before.memory_size then [] else ["memory_size \($c.after.memory_size)"] end)
+          else [] end | .[]] as $gained
+    | ($tasks | to_entries[] | (.value - $gained) as $missing | if $missing == [] then .key elif $missing == .value then empty else "part of \(.key)" end)') || { echo "STOP: what the saved plan gives could not be read"; exit 1; }
+  faster=""
+  case "$gives" in *v1-e39-t44)
+    faster=" It holds v1-e39-t44's memory too."
+    gives=$(printf '%s\n' "$gives" | grep -vx 'v1-e39-t44')
+    all_of_prods=$(printf '%s\n' "$all_of_prods" | sed 's/function\.pilot: environment$/&, memory_size/') ;;
+  esac
+  both='v1-e42-t29
+v1-e42-t30'
+  if [ "$1" = dev ] && [ "$held" = "$the_key" ]; then how_many=three; whose=""
+  elif [ "$1" = prod ] && [ "$held" = "$all_of_prods" ] && [ "$gives" = "$both" ]; then how_many=ten; whose=" It holds v1-e42-t29 and v1-e42-t30, and not v1-e42-t31 or v1-e42-t32."
+  elif [ "$1" = prod ] && [ "$held" = "$all_of_prods" ] && [ "$gives" = "$both
+v1-e42-t31" ]; then how_many=ten; whose=" It holds v1-e42-t29, v1-e42-t30 and v1-e42-t31, and not v1-e42-t32."
+  elif [ "$1" = prod ] && [ "$held" = "$all_of_prods" ] && [ "$gives" = "$both
+v1-e42-t31
+v1-e42-t32" ]; then how_many=ten; whose=" It holds v1-e42-t29, v1-e42-t30, v1-e42-t31 and v1-e42-t32."
+  else [ -z "$gives" ] || echo "This plan gives: ${gives}"; echo "STOP: this is not the plan expected, and it is not kept. Send the PM these lines and ${text}"; exit 1; fi
   keep_it=yes
-  echo "OK: the ${how_many} changes expected and no other. Send the PM these lines and ${text}"
+  echo "OK: the ${how_many} changes expected and no other.${whose}${faster} Send the PM these lines and ${text}"
 )
 ```
 
@@ -735,8 +775,8 @@ After dev's read-back, and after **the promotion that carries `v1-e42-t23` to `m
 ([the promotion](dev-to-main-promotion.md)). It carries `v1-e42-t09` and `v1-e42-t14` too. Before it, prod's own cut worker ([all seven steps](#prod)) and prod's
 sitting of `v1-e39-t38` are done. `MAIN_WT` is a clean `main` worktree with prod's `owner.auto.tfvars`.
 
-**One plan carries all of it, nine lines:** [the Anthropic key, in prod](#prod-the-plan-and-the-apply). Then come back for the
-checks below. **Never apply prod from a `main` without `v1-e42-t23`,** which would give prod's tub a permission to delete cuts
+**One plan carries all of it, ten lines:** [the Anthropic key, in prod](#prod-the-plan-and-the-apply). It carries
+`v1-e42-t29`'s and `v1-e42-t30`'s changes too. Then come back for the checks below. **Never apply prod from a `main` without `v1-e42-t23`,** which would give prod's tub a permission to delete cuts
 ([why](#the-coach-sees-students-cuts-v1-e42-t23)). A `main` worktree from before that task has an older copy of this section,
 whose plan was five lines or eight: don't use it.
 
@@ -908,127 +948,19 @@ page can reach them. In dev those are the coach's own trial cuts.
 ## What cuts cost, and how many cards (`v1-e42-t29`)
 
 The Coach page gets **Spending and cards**. It needs both functions deployed, in [the usual order](#the-order-of-the-deploys):
-**the tub, then the worker.** Prod also needs one Terraform apply, **before its tub**. Dev needs none.
+**the tub, then the worker.** Prod also needs a Terraform apply, **before its tub**. Dev needs none.
 
 The apply changes two things in prod:
 
 - the tub's function may read one partition of dev's job table, `SPEND#TEAM`, which holds the team's totals ([ADR-0013](../adr/0013-two-environments-and-dev-main-promotion.md));
 - the function is told that table's name, in `TUB_CUT_DEV_TABLE`.
 
-**If prod's nine changes are not applied yet** ([what was recorded](#what-to-record)), there is no plan to make here. The nine already
-include the function's policy and its settings, so [their plan](#prod-the-plan-and-the-apply) carries these two as well, and still
-prints the same nine lines. In that plan's file, the PM also looks for the statement and the setting named below.
+**There is no plan to make for these two alone.** They change the function's policy and its settings, which
+[how the site is used](#how-the-site-is-used-v1-e42-t30) changes too, so one plan carries both tasks and prints the same lines. Until
+`v1-e42-t30` this section had a plan of its own, of two lines. It would stop now.
 
 **If the tub is deployed before the apply,** nothing breaks. Prod's page shows prod's figures, and "Dev's figures can't be read right
 now." in place of dev's line. After the apply dev's line is there, with no second deploy.
-
-### The two functions of prod's apply
-
-Paste each once in a new terminal. They print nothing and do nothing. They work as [the coach's two](#the-two-functions) do:
-the saved plan holds secrets, only your user can read it, and it is deleted unless it is exactly the one expected.
-
-**Operator command** (expected runtime seconds)
-Where: your Mac, the terminal the blocks below use
-```bash
-read_of_dev_plan() (
-  set -o pipefail
-  umask 077
-  root="infrastructure/envs/prod"
-  saved="${root}/read-of-dev.tfplan"
-  text="/tmp/read-of-dev-prod-plan.txt"
-  keep_it=no
-  ended() { trap '' INT TERM HUP; [ "$keep_it" = yes ] || rm -f "$saved"; }
-  trap ended EXIT
-  trap 'echo "STOP: interrupted. Nothing has changed, and no saved plan is kept." >&2; exit 130' INT TERM HUP
-  if [ "$(TZ=America/Chicago date +%u)" = 3 ]; then echo "STOP: it is Wednesday, the weekly run's day; plan tomorrow"; exit 1; fi
-  if env | grep -qE '^(DEBATE_|TF_VAR_|TF_WORKSPACE=|TF_DATA_DIR=|TF_CLI_ARGS)'; then echo "STOP: a DEBATE_ or Terraform override is set in this shell"; exit 1; fi
-  if [ "$(git branch --show-current)" != main ]; then echo "STOP: prod is planned from a main worktree"; exit 1; fi
-  if ! grep -q '"ReadDevsTeamTotalsOnly"' infrastructure/modules/evidence_search/main.tf; then echo "STOP: this checkout does not hold v1-e42-t29"; exit 1; fi
-  if [ "$(grep -c -E 'evidence_search_(deployer|accounts)_user_names' "${root}/owner.auto.tfvars")" != 2 ]; then echo "STOP: owner.auto.tfvars lacks the tub's two lines"; exit 1; fi
-  if [ "$(grep -cE '^tub_cut_image_digest += "sha256:[0-9a-f]{64}"$' "${root}/owner.auto.tfvars")" != 1 ]; then echo "STOP: owner.auto.tfvars does not hold the cut worker's digest line once"; exit 1; fi
-  rm -f "$saved" "$text"
-  AWS_PROFILE=debate-admin terraform "-chdir=${root}" init -input=false > /dev/null || { echo "STOP: terraform init failed"; exit 1; }
-  AWS_PROFILE=debate-admin terraform "-chdir=${root}" plan -input=false -no-color -out=read-of-dev.tfplan > "$text" || { echo "STOP: the plan failed"; exit 1; }
-  grep -E '^(Plan:|No changes)' "$text"
-  held=$(AWS_PROFILE=debate-admin terraform "-chdir=${root}" show -json read-of-dev.tfplan | jq -r '.resource_changes[] | select(.change.actions != ["no-op"] and .change.actions != ["read"]) | .change as $c | "\($c.actions | join("+")) \(.address): \([($c.after // {}) | keys[] | select(($c.before // {})[.] != $c.after[.])] | join(", "))"' | LC_ALL=C sort) || { echo "STOP: the saved plan could not be read"; exit 1; }
-  echo "$held"
-  expected='update module.evidence_search.aws_iam_role_policy.function: policy
-update module.evidence_search.aws_lambda_function.pilot: environment'
-  if [ "$held" != "$expected" ]; then echo "STOP: this is not the plan expected, and it is not kept. Send the PM these lines and ${text}"; exit 1; fi
-  keep_it=yes
-  echo "OK: the two changes expected and no other. Send the PM these lines and ${text}"
-)
-```
-
-**Operator command** (expected runtime seconds)
-Where: the same terminal
-```bash
-read_of_dev_apply() (
-  root="infrastructure/envs/prod"
-  saved="${root}/read-of-dev.tfplan"
-  text="/tmp/read-of-dev-prod-plan.txt"
-  if [ "$(TZ=America/Chicago date +%u)" = 3 ]; then echo "STOP: it is Wednesday, the weekly run's day; apply tomorrow"; exit 1; fi
-  if env | grep -qE '^(DEBATE_|TF_VAR_|TF_WORKSPACE=|TF_DATA_DIR=|TF_CLI_ARGS)'; then echo "STOP: a DEBATE_ or Terraform override is set in this shell"; exit 1; fi
-  if [ "$(git branch --show-current)" != main ]; then echo "STOP: prod is applied from a main worktree"; exit 1; fi
-  if ! [ -f "$saved" ]; then echo "STOP: there is no saved plan. Make one, and have the PM read it"; exit 1; fi
-  trap 'rm -f "$saved" "$text"' EXIT
-  trap 'exit 130' INT TERM HUP
-  if AWS_PROFILE=debate-admin terraform "-chdir=${root}" apply -input=false read-of-dev.tfplan; then echo "OK: applied. The saved plan is deleted."; else echo "STOP: the apply did not finish. The saved plan is deleted: plan again, and send the PM what it prints"; exit 1; fi
-)
-```
-
-### Prod: the plan
-
-After the promotion that carries `v1-e42-t29` to `main`, and after dev has both deploys. `MAIN_WT` is a clean `main` worktree with
-prod's `owner.auto.tfvars`. Turn cutting off first ([step 1 of the order](#the-order-of-the-deploys)).
-
-**Operator command** (expected runtime ~1 min; changes nothing)
-Where: `$MAIN_WT`, not on a Wednesday
-```bash
-cd "$MAIN_WT"
-git pull --ff-only
-git status --short
-aws sso login --sso-session debate
-read_of_dev_plan
-```
-Success looks like nothing from `git status`, and then exactly this:
-
-```text
-Plan: 0 to add, 2 to change, 0 to destroy.
-update module.evidence_search.aws_iam_role_policy.function: policy
-update module.evidence_search.aws_lambda_function.pilot: environment
-OK: the two changes expected and no other. Send the PM these lines and /tmp/read-of-dev-prod-plan.txt
-```
-
-In the file, the PM looks for two things, and for nothing else:
-
-- The function's policy gains one statement, `ReadDevsTeamTotalsOnly`, and no other statement changes. Its action is
-  `dynamodb:GetItem` alone, its resource is the table `debate-dev-tub-cut` alone, and its condition names one key, `SPEND#TEAM`.
-- The function's settings gain `TUB_CUT_DEV_TABLE = "debate-dev-tub-cut"`, and no other setting changes.
-
-**Stop here. Send the PM those lines and that file, and wait for the PM's word, the same day.** Never send the saved plan. If the PM
-refuses the plan, delete it:
-
-**Operator command** (expected runtime seconds)
-Where: `$MAIN_WT`
-```bash
-cd "$MAIN_WT"
-rm -f infrastructure/envs/prod/read-of-dev.tfplan /tmp/read-of-dev-prod-plan.txt
-```
-Success prints nothing.
-
-### Prod: the apply
-
-**Operator command** (expected runtime ~1 min)
-Where: `$MAIN_WT`, the terminal that holds the functions, after the PM's word and not on a Wednesday
-```bash
-cd "$MAIN_WT"
-read_of_dev_apply
-```
-Success looks like `Apply complete! Resources: 0 added, 2 changed, 0 destroyed.` and `OK: applied. The saved plan is
-deleted.` At `STOP:`, do not apply again: make a new plan, and send it to the PM.
-
-Then go on with [the order of the deploys](#the-order-of-the-deploys), from step 2: prod's tub, then prod's worker.
 
 ### The check, after both deploys
 
@@ -1066,6 +998,809 @@ aws logs filter-log-events --profile debate-admin --region us-east-1 --log-group
 ```
 Success looks like one JSON line with `"action":"cut-spending-viewed"`, the coach's id and role, and no figure and no name. Record
 these in [What to record](#what-to-record).
+
+## Where finds end, and what they take (`v1-e43-t02`)
+
+As a job ends, the worker logs one line of counts, `cut job <id>: stages: {…}`: how many articles were found, tried and opened,
+the stage each one ended in, the seconds and dollars of each part, and why the job ended. It holds counts, codes, versions, dates
+and ids from the config, and none of a debater's words. The job's record and the card's files are as they were, so **no tub reads
+it, an older tub works as before, and it needs no Terraform apply.** It reaches the log with the next
+[worker deploy](#a-new-image-later), which keeps [the usual order](#the-order-of-the-deploys), because a new image carries everything
+else on `dev` too.
+
+**An article too long for what is left of a cut's $0.75** is counted in `money_refused` (`v1-e42-t34`). A cut from a sentence then goes
+on to its next article. It ends as `TOO_LITTLE_LEFT` when less is left than any card needs, $0.2973 at today's prices. Only the
+worker changes for it, so it needs no tub deploy.
+
+`find` and `search --auto-cut` add the same line to a file on your Mac, `~/.debate-research/dev/find-stages/<month>.jsonl`, and
+to the report they write.
+
+### Save the web's lines
+
+**At least every four weeks,** because the log keeps its lines for 30 days and then deletes them. This saves the last 29 days in a
+file of today's date. Files that overlap are fine: each job is counted once.
+
+**Operator command** (expected runtime ~1 min; read-only in AWS)
+Where: your Mac, anywhere
+```bash
+mkdir -p "$HOME/.debate-research/dev/find-stages/web"
+SAVED="$HOME/.debate-research/dev/find-stages/web/dev-$(date +%F).json"
+aws logs filter-log-events --profile debate-admin --region us-east-1 --no-cli-pager --log-group-name debate-dev-tub-cut \
+  --start-time $(( ($(date +%s) - 29 * 86400) * 1000 )) --filter-pattern '"stages:"' --output json > "$SAVED" \
+  && echo "saved: $(grep -c 'stages: ' "$SAVED") lines" || echo "STOP: nothing was saved. Sign in, then paste this again"
+```
+Success looks like `saved:` and one line for each cut of the last 29 days. `saved: 0 lines` is right when nobody cut, or when the
+deployed worker is older than `v1-e43-t02`. For prod's cuts, put `debate-prod-tub-cut` in place of `debate-dev-tub-cut`, and `prod-`
+in place of `dev-` in the file's name.
+
+### Add them up
+
+**Operator command** (expected runtime seconds; reads those files alone)
+Where: `$WT`
+```bash
+cd "$WT"
+find "$HOME/.debate-research/dev/find-stages" -type f \( -name '*.jsonl' -o -name '*.json' \) -exec uv run scripts/add_up_finds.py {} +
+```
+Success looks like a page with two columns, `command line` and `web`, that starts with how many finds each has. What it prints has
+no sentence, link, title or name, so it may be sent to the PM. To add up only the finds since a day, put `--since 2027-01-04`
+after `add_up_finds.py`. A line that starts `Could not read` names a file by its place in the list, and the others are added up
+all the same. An older report can be given too: add its path at the end of a command of your own. What it does not hold is
+`not recorded`, never 0.
+
+## How the site is used (`v1-e42-t30`)
+
+The Coach page gets **How the site is used**: each debater's counts for 30 days, and the team's for each month. It needs one
+Terraform apply in each environment and then **the tub**. **The worker isn't deployed for this task,** and gets no permission.
+
+The apply makes one table, `debate-<env>-tub-activity`, and changes four things:
+
+- the tub's function may add to the counts in that table and query them;
+- the function is told the table's name, in `TUB_ACTIVITY_TABLE`;
+- the coach's `TubAccounts` may delete and mark a removed debater's counts;
+- the description of `TubAccounts` says so.
+
+**The order, the same in dev and in prod: the apply, then the tub.** Dev first, and not on a Wednesday.
+
+**Until an environment's apply is done:**
+
+- `tub users remove` refuses there, and changes nothing. Its message names this section. `disable` still works, so that is the way
+  to stop an account in the meantime.
+- A new tub deployed too early counts nothing. The Coach page has no section, and no debater reads that they are counted.
+
+After the apply, a tub that is older than this task goes on as it was. It doesn't know the table.
+
+### Which plan
+
+| | What is not applied there yet | The plan | How many lines |
+|---|---|---|---|
+| dev | This task's changes, and those of [feature requests](#feature-requests-v1-e42-t31) and [reviews](#reviews-of-the-site-v1-e42-t32) if the commit holds them | `site_use_plan dev`, below | five |
+| prod, if [its nine changes](#prod-the-plan-and-the-apply) were never applied | Those nine, `v1-e42-t29`'s, this task's, feature requests' and reviews' | `cutting_access_plan prod`, in [prod's own section](#prod-the-plan-and-the-apply) | ten |
+| prod, once those nine are applied | This task's, feature requests', reviews', and `v1-e42-t29`'s if the nine went in without them | `site_use_plan prod`, below | five |
+
+[What was recorded](#what-to-record) says which of the two prod is. If you take the wrong one, the block says `STOP`, shows the lines
+and keeps no plan. Take the other. Each names, in its last line, every task whose permissions the plan holds.
+
+**`v1-e39-t44`'s memory goes along** with whichever plan is made first after its merge. It adds no line to the counts above: the line of
+`aws_lambda_function.pilot` ends `environment, memory_size`, and the last line names the task. If nothing else is left to apply, the plan
+is that one line alone, `memory_size`, and it says `v1-e39-t44 alone`.
+
+### The two functions of this apply
+
+Paste each once in a new terminal. They print nothing and do nothing. They work as [the coach's two](#the-two-functions) do:
+the saved plan holds secrets, only your user can read it, and it is deleted unless it is exactly the one expected. They serve
+[feature requests](#feature-requests-v1-e42-t31) and [reviews](#reviews-of-the-site-v1-e42-t32) too. The three tasks change the same resources, so the first function also reads the names of
+the permissions the plan gives. It stops at half of a task's, at a permission of no task, and at a change to one that was there.
+
+**Operator command** (expected runtime seconds)
+Where: your Mac, the terminal the blocks below use
+```bash
+site_use_plan() (
+  set -o pipefail
+  umask 077
+  root="infrastructure/envs/$1"
+  saved="${root}/site-use.tfplan"
+  text="/tmp/site-use-$1-plan.txt"
+  keep_it=no
+  ended() { trap '' INT TERM HUP; [ "$keep_it" = yes ] || rm -f "$saved"; }
+  case "$1" in dev | prod) ;; *) echo "STOP: say dev or prod"; exit 1 ;; esac
+  trap ended EXIT
+  trap 'echo "STOP: interrupted. Nothing has changed, and no saved plan is kept." >&2; exit 130' INT TERM HUP
+  if [ "$(TZ=America/Chicago date +%u)" = 3 ]; then echo "STOP: it is Wednesday, the weekly run's day; plan tomorrow"; exit 1; fi
+  if env | grep -qE '^(DEBATE_|TF_VAR_|TF_WORKSPACE=|TF_DATA_DIR=|TF_CLI_ARGS)'; then echo "STOP: a DEBATE_ or Terraform override is set in this shell"; exit 1; fi
+  if [ "$1" = prod ] && [ "$(git branch --show-current)" != main ]; then echo "STOP: prod is planned from a main worktree"; exit 1; fi
+  if ! test -f infrastructure/modules/evidence_search/activity_table.tf; then echo "STOP: this checkout does not hold v1-e42-t30"; exit 1; fi
+  if [ "$(grep -c -E 'evidence_search_(deployer|accounts)_user_names' "${root}/owner.auto.tfvars")" != 2 ]; then echo "STOP: owner.auto.tfvars lacks the tub's two lines"; exit 1; fi
+  if [ "$(grep -cE '^tub_cut_image_digest += "sha256:[0-9a-f]{64}"$' "${root}/owner.auto.tfvars")" != 1 ]; then echo "STOP: owner.auto.tfvars does not hold the cut worker's digest line once"; exit 1; fi
+  rm -f "$saved" "$text"
+  AWS_PROFILE=debate-admin terraform "-chdir=${root}" init -input=false > /dev/null || { echo "STOP: terraform init failed"; exit 1; }
+  AWS_PROFILE=debate-admin terraform "-chdir=${root}" plan -input=false -no-color -out=site-use.tfplan > "$text" || { echo "STOP: the plan failed"; exit 1; }
+  grep -E '^(Plan:|No changes)' "$text"
+  held=$(AWS_PROFILE=debate-admin terraform "-chdir=${root}" show -json site-use.tfplan | jq -r '.resource_changes[] | select(.change.actions != ["no-op"] and .change.actions != ["read"]) | .change as $c | if $c.actions == ["create"] then "create \(.address)" else "\($c.actions | join("+")) \(.address): \([($c.after // {}) | keys[] | select(($c.before // {})[.] != $c.after[.])] | join(", "))" end' | LC_ALL=C sort) || { echo "STOP: the saved plan could not be read"; exit 1; }
+  echo "$held"
+  gives=$(AWS_PROFILE=debate-admin terraform "-chdir=${root}" show -json site-use.tfplan | jq -r '
+    def names($attribute): (.[$attribute] // "{\"Statement\": []}") | fromjson | [.Statement[].Sid];
+    def settings: ((.environment // [{}])[0].variables // {}) | keys;
+    {"v1-e42-t29": ["ReadDevsTeamTotalsOnly", "TUB_CUT_DEV_TABLE"],
+     "v1-e42-t30": ["CountHowTheSiteIsUsedAndReadTheCounts", "EraseARemovedAccountsCountsOfUse", "TUB_ACTIVITY_TABLE"],
+     "v1-e42-t31": ["KeepListMarkAndDeleteFeatureRequests", "KeepWhatFindsAnAccountsFeatureRequests", "CountADebatersFeatureRequestsOfADay",
+       "FindARemovedAccountsFeatureRequests", "EraseARemovedAccountsFeatureRequests", "RefuseARemovedAccountsFeatureRequests", "TUB_FEATURE_REQUESTS"],
+     "v1-e42-t32": ["KeepListAndDeleteReviews", "KeepWhatFindsAnAccountsReviews", "AskADebaterForAReviewOnlyOnceInThirtyDays",
+       "FindARemovedAccountsReviews", "EraseARemovedAccountsReviews", "RefuseARemovedAccountsReviews", "TUB_REVIEWS"],
+     "v1-e39-t44": ["memory_size 4096"]} as $tasks
+    | [.resource_changes[] | .address as $address | .change as $c
+        | if $address == "module.evidence_search.aws_iam_role_policy.function" then ($c.after | names("policy")) - ($c.before | names("policy"))
+          elif $address == "module.evidence_search.aws_ssoadmin_permission_set_inline_policy.accounts[0]" then ($c.after | names("inline_policy")) - ($c.before | names("inline_policy"))
+          elif $address == "module.evidence_search.aws_lambda_function.pilot" then (($c.after | settings) - ($c.before | settings)) + (if $c.after.memory_size == $c.before.memory_size then [] else ["memory_size \($c.after.memory_size)"] end)
+          else [] end | .[]] as $gained
+    | ($tasks | to_entries[] | (.value - $gained) as $missing | if $missing == [] then .key elif $missing == .value then empty else "part of \(.key)" end)
+    , (($gained - ($tasks | [.[][]]))[] | "something else, \(.)")
+    , (.resource_changes[] | .address as $address | .change as $c
+        | if $address == "module.evidence_search.aws_iam_role_policy.function" then [$c.before.policy, $c.after.policy]
+          elif $address == "module.evidence_search.aws_ssoadmin_permission_set_inline_policy.accounts[0]" then [$c.before.inline_policy, $c.after.inline_policy]
+          else ["{\"Statement\": []}", "{\"Statement\": []}"] end
+        | map(. // "{\"Statement\": []}" | fromjson | .Statement) | (.[0] - .[1])[] | "a change to \(.Sid), which was there")') || { echo "STOP: what the saved plan gives could not be read"; exit 1; }
+  updates='update module.evidence_search.aws_iam_role_policy.function: policy
+update module.evidence_search.aws_lambda_function.pilot: environment
+update module.evidence_search.aws_ssoadmin_permission_set.accounts[0]: description
+update module.evidence_search.aws_ssoadmin_permission_set_inline_policy.accounts[0]: inline_policy'
+  whose=$(printf '%s' "$gives" | tr '\n' ',')
+  faster=no
+  case "$whose" in *,v1-e39-t44) faster=yes; whose="${whose%,v1-e39-t44}"; updates=$(printf '%s\n' "$updates" | sed 's/function\.pilot: environment$/&, memory_size/') ;; esac
+  with_the_table="create module.evidence_search.aws_dynamodb_table.activity
+${updates}"
+  case "$1 ${whose}" in
+    "dev v1-e39-t44" | "prod v1-e39-t44") how_many=one; expected="update module.evidence_search.aws_lambda_function.pilot: memory_size"; says="v1-e39-t44 alone" ;;
+    "dev v1-e42-t30" | "prod v1-e42-t30") how_many=five; expected="$with_the_table"; says="v1-e42-t30 alone" ;;
+    "dev v1-e42-t31" | "prod v1-e42-t31") how_many=four; expected="$updates"; says="v1-e42-t31 alone" ;;
+    "dev v1-e42-t30,v1-e42-t31" | "prod v1-e42-t30,v1-e42-t31") how_many=five; expected="$with_the_table"; says="v1-e42-t30 and v1-e42-t31 together" ;;
+    "dev v1-e42-t32" | "prod v1-e42-t32") how_many=four; expected="$updates"; says="v1-e42-t32 alone" ;;
+    "dev v1-e42-t31,v1-e42-t32" | "prod v1-e42-t31,v1-e42-t32") how_many=four; expected="$updates"; says="v1-e42-t31 and v1-e42-t32 together" ;;
+    "dev v1-e42-t30,v1-e42-t31,v1-e42-t32" | "prod v1-e42-t30,v1-e42-t31,v1-e42-t32") how_many=five; expected="$with_the_table"; says="v1-e42-t30, v1-e42-t31 and v1-e42-t32 together" ;;
+    "prod v1-e42-t29,v1-e42-t30") how_many=five; expected="$with_the_table"; says="v1-e42-t29 and v1-e42-t30 together" ;;
+    "prod v1-e42-t29,v1-e42-t30,v1-e42-t31") how_many=five; expected="$with_the_table"; says="v1-e42-t29, v1-e42-t30 and v1-e42-t31 together" ;;
+    "prod v1-e42-t29,v1-e42-t30,v1-e42-t31,v1-e42-t32") how_many=five; expected="$with_the_table"; says="v1-e42-t29, v1-e42-t30, v1-e42-t31 and v1-e42-t32 together" ;;
+    *) how_many=no; expected=none; says=none ;;
+  esac
+  if [ "$faster" = yes ]; then case "$says" in *v1-e39-t44*) ;; *) says="${says% alone}"; says="${says% together} and v1-e39-t44" ;; esac; fi
+  if [ "$held" != "$expected" ]; then echo "This plan gives: ${gives:-nothing of v1-e42-t29, t30, t31 or t32, or of v1-e39-t44}"; echo "STOP: this is not the plan expected, and it is not kept. Send the PM these lines and ${text}"; exit 1; fi
+  keep_it=yes
+  echo "OK: the ${how_many} changes expected and no other. This plan is for ${says}. Send the PM these lines and ${text}"
+)
+```
+
+**Operator command** (expected runtime seconds)
+Where: the same terminal
+```bash
+site_use_apply() (
+  root="infrastructure/envs/$1"
+  saved="${root}/site-use.tfplan"
+  text="/tmp/site-use-$1-plan.txt"
+  case "$1" in dev | prod) ;; *) echo "STOP: say dev or prod"; exit 1 ;; esac
+  if [ "$(TZ=America/Chicago date +%u)" = 3 ]; then echo "STOP: it is Wednesday, the weekly run's day; apply tomorrow"; exit 1; fi
+  if env | grep -qE '^(DEBATE_|TF_VAR_|TF_WORKSPACE=|TF_DATA_DIR=|TF_CLI_ARGS)'; then echo "STOP: a DEBATE_ or Terraform override is set in this shell"; exit 1; fi
+  if [ "$1" = prod ] && [ "$(git branch --show-current)" != main ]; then echo "STOP: prod is applied from a main worktree"; exit 1; fi
+  if ! [ -f "$saved" ]; then echo "STOP: there is no saved plan. Make one, and have the PM read it"; exit 1; fi
+  trap 'rm -f "$saved" "$text"' EXIT
+  trap 'exit 130' INT TERM HUP
+  if AWS_PROFILE=debate-admin terraform "-chdir=${root}" apply -input=false site-use.tfplan; then echo "OK: applied. The saved plan is deleted."; else echo "STOP: the apply did not finish. The saved plan is deleted: plan again, and send the PM what it prints"; exit 1; fi
+)
+```
+
+### Dev: the plan, before the new tub
+
+`WT` is the checkout of `dev` that applies dev, with its `owner.auto.tfvars`.
+
+**Operator command** (expected runtime ~1 min; changes nothing)
+Where: `$WT`, not on a Wednesday
+```bash
+cd "$WT"
+git fetch origin dev --quiet && git switch --quiet --detach origin/dev && git log --oneline -1
+aws sso login --sso-session debate
+site_use_plan dev
+```
+Success looks like exactly this:
+
+```text
+Plan: 1 to add, 4 to change, 0 to destroy.
+create module.evidence_search.aws_dynamodb_table.activity
+update module.evidence_search.aws_iam_role_policy.function: policy
+update module.evidence_search.aws_lambda_function.pilot: environment
+update module.evidence_search.aws_ssoadmin_permission_set.accounts[0]: description
+update module.evidence_search.aws_ssoadmin_permission_set_inline_policy.accounts[0]: inline_policy
+OK: the five changes expected and no other. This plan is for v1-e42-t30, v1-e42-t31 and v1-e42-t32 together. Send the PM these lines and /tmp/site-use-dev-plan.txt
+```
+
+**Read the last line.** It names each task the commit holds, though the other lines are the same: `v1-e42-t30 alone`, `v1-e42-t30 and
+v1-e42-t31 together`, or all three. Requests and reviews also give the tub a delete each. The PM then reads [feature requests'
+list](#what-the-pm-looks-for-in-the-file-for-feature-requests) and [reviews'](#what-the-pm-looks-for-in-the-file-for-reviews) too, and one
+apply does them all.
+
+### What the PM looks for in the file
+
+- **The table** is `debate-<env>-tub-activity`: `PAY_PER_REQUEST`, `ttl` on `expires_at`, no index, no stream, and point-in-time
+  recovery off.
+- **The function's policy** gains `CountHowTheSiteIsUsedAndReadTheCounts`. Its actions are `dynamodb:UpdateItem` and
+  `dynamodb:Query`, its resource is that table, and its condition names `USAGE#DAYS`, `USAGE#DEBATERS` and `USAGE#TEAM`.
+- **`TubAccounts`' policy** gains `EraseARemovedAccountsCountsOfUse`. Its actions are `dynamodb:DeleteItem` and `dynamodb:UpdateItem`, on
+  that table. Its conditions name `USAGE#DAYS` and `USAGE#DEBATERS`, and `ReturnValues` is `NONE`.
+- **The function's settings** gain `TUB_ACTIVITY_TABLE = "debate-<env>-tub-activity"`.
+- **In prod, `v1-e42-t29`'s two as well,** if they are not applied yet. The function's policy gains `ReadDevsTeamTotalsOnly`: its
+  action is `dynamodb:GetItem` alone, its resource is `debate-dev-tub-cut` alone, and its condition names one key, `SPEND#TEAM`. The
+  settings gain `TUB_CUT_DEV_TABLE = "debate-dev-tub-cut"`.
+- Nothing is taken away, and the audit log's group is in no new statement.
+
+**Stop here. Send the PM the lines and that file, and wait for the PM's word, the same day.** Never send the saved plan. If the PM
+refuses the plan, delete it. For prod, use `prod` in both names, from `$MAIN_WT`:
+
+**Operator command** (expected runtime seconds)
+Where: `$WT`
+```bash
+cd "$WT"
+rm -f infrastructure/envs/dev/site-use.tfplan /tmp/site-use-dev-plan.txt
+```
+Success prints nothing.
+
+### Dev: the apply, then the tub
+
+**Operator command** (expected runtime ~1 min)
+Where: `$WT`, the terminal that holds the functions, after the PM's word and not on a Wednesday
+```bash
+cd "$WT"
+site_use_apply dev
+```
+Success looks like `Apply complete! Resources: 1 added, 4 changed, 0 destroyed.` and `OK: applied. The saved plan is
+deleted.` At `STOP:`, do not apply again: make a new plan, and send it to the PM.
+
+Then deploy dev's tub from the same commit, by [its own runbook](evidence-search.md#step-8--deploy-dev-as-tubdeployer-and-check-it-through-cloudfront).
+If cutting is on in dev, or the commit also holds a task that needs a new worker, keep [the order of the
+deploys](#the-order-of-the-deploys), cutting off first included.
+
+### Dev: the check, with a made-up debater
+
+Right after the tub's deploy, so that the first sign-in meets a new copy of the function. It takes about ten minutes.
+
+1. Make a debater nobody is, `debater.trial`, as [the guide's](../guides/evidence-search-accounts.md) *Add a student* says, with
+   `--env dev`. In a private window, sign in as them at `https://tub.dev.wfbdebate.com/` and set up an authenticator.
+2. The search page and *Your account* each say, once: "Your coach can see how often you sign in and search, and how many cards you
+   open, add to the cart, copy and download. Your coach sees the counts here, not which cards or what you searched for."
+3. Search for one word. Open a card. Press **Back to results**. Open the card again, **Copy card**, **Add to cart**, and download the
+   cart.
+4. In your own window, sign in as the coach. Open **Coach**, then **How the site is used**. The row of `debater.trial` has 1
+   sign-in with today's date, 1 search, 2 cards opened, 1 added to the cart, 1 copied and 1 downloaded. The month's total is the
+   same or higher. The page says "Counting started" and today's date. There is no row for you.
+5. **The time of a cold write and a warm one:**
+
+   **Operator command** (expected runtime seconds; read-only)
+   Where: your Mac, anywhere
+   ```bash
+   aws logs filter-log-events --profile debate-admin --region us-east-1 --log-group-name debate-dev-tub-app \
+     --start-time $(( ($(date +%s) - 3600) * 1000 )) --filter-pattern '?"counts of use took" ?"usage count was not"' \
+     --query 'events[].message' --output text
+   ```
+   *It shows*, for each copy of the function that has counted, `the connection for the counts of use took <n> ms`, `the first write
+   of the counts of use took <n> ms` and `the second write of the counts of use took <n> ms`. The first write is the cold one: a sign-in
+   waits up to 1,000 ms for it, and a page up to 250. The second is the warm one, and a page waits up to 250 ms for it. If the first
+   passes 1,000 or the second 250, tell the PM the numbers. A line that says `a usage count was not` written or waited for is a lost or a
+   late count; one alone is nothing.
+6. Remove them, and see that the counts go:
+
+   **Operator command** (expected runtime ~1 min)
+   Where: `$WT`
+   ```bash
+   cd "$WT"
+   uv run debate-research tub users remove debater.trial --env dev
+   ```
+   *It asks* for the username again, and then says that the account's cuts, counts, requests and reviews are deleted. Load the coach's page again:
+   the row is gone, and the month's total is as it was.
+7. The record of having opened the page:
+
+   **Operator command** (expected runtime seconds; read-only)
+   Where: your Mac, anywhere
+   ```bash
+   aws logs filter-log-events --profile debate-admin --region us-east-1 --log-group-name debate-dev-tub-audit \
+     --start-time $(( ($(date +%s) - 3600) * 1000 )) --filter-pattern '"usage-counts-viewed"' --query 'events[-1:].message' --output text
+   ```
+   *It shows* one JSON line with `"action":"usage-counts-viewed"`, your id and role, and no count and no name.
+
+Send the PM the lines of step 5 and the row of step 4. Record them in [What to record](#what-to-record).
+
+### Prod: the plan, the apply, then the tub
+
+After the promotion that carries `v1-e42-t30` to `main`, and after dev's check. `MAIN_WT` is a clean `main` worktree with prod's
+`owner.auto.tfvars`. Turn cutting off first ([step 1 of the order](#the-order-of-the-deploys)).
+
+**If prod's nine changes were never applied,** don't use the blocks here. Go to [their plan](#prod-the-plan-and-the-apply), which carries
+all ten, and then deploy prod's tub. **If they were applied:**
+
+**Operator command** (expected runtime ~1 min; changes nothing)
+Where: `$MAIN_WT`, not on a Wednesday
+```bash
+cd "$MAIN_WT"
+git pull --ff-only
+git status --short
+aws sso login --sso-session debate
+site_use_plan prod
+```
+Success looks like nothing from `git status`, and then dev's six lines, with `/tmp/site-use-prod-plan.txt` in the last. The last also names
+`v1-e42-t29` if its two changes are not applied yet. The PM reads
+[the same things](#what-the-pm-looks-for-in-the-file), the ones for prod included. After the PM's word:
+
+**Operator command** (expected runtime ~1 min)
+Where: `$MAIN_WT`, the terminal that holds the functions, not on a Wednesday
+```bash
+cd "$MAIN_WT"
+site_use_apply prod
+```
+Success looks like dev's: `1 added, 4 changed, 0 destroyed`, and `OK: applied.`
+
+Then go on with [the order of the deploys](#the-order-of-the-deploys), from step 2. From the day prod's tub counts, the guide's
+and the policy's words on the counts hold in prod.
+
+## A coach stops one student (`v1-e42-t24`)
+
+A cut's page in the coach's part of the site gets *Stop cutting* and *Give cutting back*. What each does, beside `tub users cutting`, is
+in [the guide](../guides/evidence-search-accounts.md#stopping-one-student).
+
+**The tub alone is deployed.** There is no Terraform apply and no new permission, and the worker isn't deployed: it doesn't know of the
+stop, so a cut that is running finishes. If the commit also holds a task that needs a new worker, keep [the order of the
+deploys](#the-order-of-the-deploys).
+
+**The order, the same in dev and in prod, never on a Wednesday:** first pull the worktree you run `debate-research` from, which is how the
+command line gets the change, and then deploy the tub from it. Dev first. A mix of old and new lets no stopped student cut:
+
+| | What happens |
+|---|---|
+| An older tub, or the tub rolled back, while a stop stands | It refuses the student's next cut too. It shows the form, and says that a cut is already running, because it has no words for a stop. It has no button to give cutting back. The new command line's `--end-stop` does it |
+| An older command line, the tub new | `tub users cutting <username> on` gives the grant and leaves the stop. It says that the student can cut, which is wrong: the page is right |
+| An older command line's `tub users remove` | The account and its cuts go. The stop's item stays in the job table for good. It holds a yes or a no and a time, under the removed account's internal id, and names nobody |
+
+### Dev: the check, with a made-up student
+
+It takes about ten minutes and costs one trial cut. As in [the check of what the coach
+sees](#the-coach-sees-a-made-up-students-cut-in-dev), the coach alone holds the account, and it is removed at the end.
+
+**1. Make the account, and turn cutting on.**
+
+**Operator command** (expected runtime ~1 min)
+Where: `$WT`, not on a Wednesday
+```bash
+cd "$WT"
+aws sso login --sso-session debate
+export TUB_USER_POOL_ID="$(AWS_PROFILE=debate-admin terraform -chdir=infrastructure/envs/dev output -raw evidence_search_user_pool_id)"
+uv run debate-research tub users add debater.example --role student --cutting --env dev
+if [ "$(TZ=America/Chicago date +%u)" = 3 ]; then echo "STOP: it is Wednesday, the weekly run's day"; else uv run debate-research tub cutting on --env dev --worker-checked; fi
+```
+Success looks like `Created debater.example (student).` with a temporary password, and `Cutting is on in dev, for you and for the
+accounts you gave it to.` Never put the password in a chat or a report.
+
+**2. Start a cut as the student.** In an Incognito window, sign in to `https://tub.dev.wfbdebate.com/cut` as `debater.example`, with the
+temporary password and an authenticator app. Open the same page in a second tab, fill in its form, and leave it: once a cut is running,
+the page shows no form. In the first tab, type a sentence you made up, with no name in it, paste the link of a public article, and press
+*Cut a card*.
+
+**3. Stop it as the coach.** In your usual window, open **Coach**, **What debaters cut**, `debater.example`, and the cut. Under *This
+student's cutting*, press *Stop cutting*, then *OK*. Success looks like the same page, saying that a coach stopped it today.
+
+**4. See it as the student, at once.** In the second tab, press *Cut a card*. Success looks like the refusal, `Your coach has stopped card
+cutting for your account. You can still search. Talk to your coach.` Load the tab again: the same sentence is there and the form
+isn't. Search for one word: it works. The first tab's cut goes on to its end.
+
+**5. The command line agrees with the page.**
+
+**Operator command** (expected runtime ~1 min)
+Where: `$WT`, the terminal of step 1
+```bash
+cd "$WT"
+uv run debate-research tub users list --env dev
+uv run debate-research tub users cutting debater.example on --env dev
+```
+Success looks like `stopped` in the *Cutting* column of `debater.example`, and then `Gave cutting to debater.example. It still can't cut: a
+coach stopped its cutting on the site on` with today's date.
+
+**6. Give it back as the coach.** On the cut's page, press *Give cutting back*. Success looks like *Stop cutting* there again, and the
+form on the student's page when it is loaded.
+
+**7. See that both were recorded.** This counts the last hour's records and prints none.
+
+**Operator command** (expected runtime seconds; read-only)
+Where: your Mac, anywhere
+```bash
+for ACTION in student-cutting-stopped student-cutting-given-back; do
+  echo "${ACTION}: $(aws logs filter-log-events --profile debate-admin --region us-east-1 --no-cli-pager --log-group-name debate-dev-tub-audit \
+    --start-time "$(( ($(date +%s) - 3600) * 1000 ))" --filter-pattern "\"${ACTION}\"" --query 'length(events)' --output json)"
+done
+```
+Success looks like `1` after each. A new record can take a minute to be found.
+
+**8. Turn cutting off, and remove the account.**
+
+**Operator command** (expected runtime ~1 min)
+Where: `$WT`, the terminal of step 1
+```bash
+cd "$WT"
+uv run debate-research tub cutting off --env dev
+uv run debate-research tub users remove debater.example --env dev
+```
+Success looks like `Cutting is off in dev.` and more, and `Removed debater.example. Its cuts, counts, requests and reviews are deleted.` and more.
+
+## Feature requests (`v1-e42-t31`)
+
+A debater gets **Request a feature** in the menu, and sends the coach up to 5 requests a day. The coach reads them under **Requests and
+reviews** on the Coach page, marks each as done, or deletes it. Nothing is posted anywhere. It needs one Terraform apply in each
+environment and then **the tub**. **The worker isn't deployed for this task,** and gets no permission.
+
+The apply makes nothing new. It changes four things:
+
+- the tub's function may keep, list, mark and delete requests in `debate-<env>-tub-activity`, under partition keys of their own. Besides
+  [reviews](#reviews-of-the-site-v1-e42-t32), this is the only thing it may delete;
+- the function is told so, in `TUB_FEATURE_REQUESTS`;
+- the coach's `TubAccounts` may find and delete a removed debater's requests, and mark the day so that no more are taken;
+- the description of `TubAccounts` says so.
+
+**The order, the same in dev and in prod: the apply, then the tub.** Dev first, and not on a Wednesday. The table comes from [How the site
+is used](#how-the-site-is-used-v1-e42-t30), so that apply goes first or is in the same plan.
+
+**Until an environment's apply is done:**
+
+- `tub users remove` refuses there, and changes nothing. Its message names this section. `disable` still works, so that is the way
+  to stop an account in the meantime.
+- A new tub deployed too early shows no form, no link and no section, and the pages answer as pages that don't exist.
+
+After the apply, a tub that is older than this task goes on as it was. It has no such pages.
+
+### Which plan holds feature requests
+
+| | What is not applied there yet | The plan | How many lines | What its last line names |
+|---|---|---|---|---|
+| dev, once `v1-e42-t30` is applied there | This task's changes alone | `site_use_plan dev` | four | `v1-e42-t31 alone` |
+| dev, if it is not | `v1-e42-t30`'s too | `site_use_plan dev` | five | `v1-e42-t30 and v1-e42-t31 together` |
+| prod, if [its nine changes](#prod-the-plan-and-the-apply) were never applied | Those nine, `v1-e42-t29`'s, `v1-e42-t30`'s and this task's | `cutting_access_plan prod` | ten | `v1-e42-t29, v1-e42-t30 and v1-e42-t31` |
+| prod, once those nine are applied, and not `v1-e42-t30` | `v1-e42-t30`'s and this task's, and perhaps `v1-e42-t29`'s | `site_use_plan prod` | five | Each task it holds |
+| prod, once `v1-e42-t30` is applied | This task's alone | `site_use_plan prod` | four | `v1-e42-t31 alone` |
+
+**When prod shares `v1-e42-t30`'s plan, the lines are the same five, or the same ten, as without this task,** because both tasks change the
+same four resources. Only the last line and the file tell them apart. **From a commit that holds [reviews](#reviews-of-the-site-v1-e42-t32),**
+the last line names `v1-e42-t32` too in each row, and the PM reads its list as well. [What was recorded](#what-to-record) says what each environment has.
+
+### Dev: feature requests' plan, before the new tub
+
+Paste [the two functions](#the-two-functions-of-this-apply) of *How the site is used* first, in a new terminal. `WT` is the checkout of
+`dev` that applies dev.
+
+**Operator command** (expected runtime ~1 min; changes nothing)
+Where: `$WT`, not on a Wednesday
+```bash
+cd "$WT"
+git fetch origin dev --quiet && git switch --quiet --detach origin/dev && git log --oneline -1
+aws sso login --sso-session debate
+site_use_plan dev
+```
+Success looks like exactly this, if `v1-e42-t30` is applied in dev:
+
+```text
+Plan: 0 to add, 4 to change, 0 to destroy.
+update module.evidence_search.aws_iam_role_policy.function: policy
+update module.evidence_search.aws_lambda_function.pilot: environment
+update module.evidence_search.aws_ssoadmin_permission_set.accounts[0]: description
+update module.evidence_search.aws_ssoadmin_permission_set_inline_policy.accounts[0]: inline_policy
+OK: the four changes expected and no other. This plan is for v1-e42-t31 alone. Send the PM these lines and /tmp/site-use-dev-plan.txt
+```
+
+If the last line says `v1-e42-t30 and v1-e42-t31 together`, `v1-e42-t30` was not applied yet. Tell the PM so. One apply then does both.
+
+### What the PM looks for in the file, for feature requests
+
+- **The function's policy** gains three statements, all on `debate-<env>-tub-activity` and each with `Null` on its keys `false`:
+  - `KeepListMarkAndDeleteFeatureRequests`: `dynamodb:Query`, `PutItem`, `UpdateItem` and `DeleteItem`, on the key `REQUESTS`;
+  - `KeepWhatFindsAnAccountsFeatureRequests`: `dynamodb:PutItem` and `DeleteItem`, on the keys `REQUESTS#OF#*`;
+  - `CountADebatersFeatureRequestsOfADay`: `dynamodb:UpdateItem`, on the key `REQUESTS#DAYS`.
+- **There is no `dynamodb:Scan`,** and no other delete in the function's policy but [reviews'](#what-the-pm-looks-for-in-the-file-for-reviews): none of a cut and
+  none of a count.
+- **`TubAccounts`' policy** gains three statements on the same table:
+  - `FindARemovedAccountsFeatureRequests`: `dynamodb:Query` and `DeleteItem`, on `REQUESTS#OF#*`;
+  - `EraseARemovedAccountsFeatureRequests`: `dynamodb:DeleteItem`, on `REQUESTS`, with `ReturnValues` `NONE`. It has no query and no read
+    there, so the command can't read a request;
+  - `RefuseARemovedAccountsFeatureRequests`: `dynamodb:UpdateItem`, on `REQUESTS#DAYS`, with `ReturnValues` `NONE`.
+- **The function's settings** gain `TUB_FEATURE_REQUESTS = "on"`.
+- **No key, secret or address of GitHub** is anywhere in it, and nothing of the cut worker's changes.
+- **If the last line names `v1-e42-t30` or `v1-e42-t29` too,** [their list](#what-the-pm-looks-for-in-the-file) as well.
+
+**Stop here. Send the PM the lines and that file, and wait for the PM's word, the same day.** Never send the saved plan. If the PM
+refuses the plan, delete it by [the block of *How the site is used*](#what-the-pm-looks-for-in-the-file).
+
+### Dev: feature requests' apply, then the tub
+
+**Operator command** (expected runtime ~1 min)
+Where: `$WT`, the terminal that holds the functions, after the PM's word and not on a Wednesday
+```bash
+cd "$WT"
+site_use_apply dev
+```
+Success looks like `Apply complete! Resources: 0 added, 4 changed, 0 destroyed.` and `OK: applied. The saved plan is deleted.`, or
+`1 added` if the plan held `v1-e42-t30` too. At `STOP:`, do not apply again: make a new plan, and send it to the PM.
+
+Then deploy dev's tub from the same commit, by [its own runbook](evidence-search.md#step-8--deploy-dev-as-tubdeployer-and-check-it-through-cloudfront).
+If cutting is on in dev, or the commit also holds a task that needs a new worker, keep [the order of the
+deploys](#the-order-of-the-deploys), cutting off first included.
+
+### Dev: the check, with a made-up debater's requests
+
+It takes about ten minutes. No test reaches AWS, so this is also the first time that AWS itself judges the new permissions.
+
+1. Make a debater nobody is, `debater.trial`, as [the guide's](../guides/evidence-search-accounts.md) *Add a student* says, with
+   `--env dev`. In a private window, sign in as them at `https://tub.dev.wfbdebate.com/`.
+2. Open **Request a feature** in the menu. Type `Please add a heliotrope button.` and press **Send to your coach**. The page says "Sent. Your
+   coach will read it."
+3. Send four more. The sixth is refused: "You've sent 5 requests today. You can send more tomorrow."
+4. In the same window, open `https://tub.dev.wfbdebate.com/coach/requests`. It answers as a page that doesn't exist.
+5. In your own window, sign in as the coach. Open **Coach**, then **Requests and reviews**. The five are there, newest first, each with
+   `debater.trial` and the date. Your menu has no **Request a feature**.
+6. Mark one as done, and delete another. The list shows four, and one says **Done**.
+7. **The words are in no log, and what you did is recorded.** This prints counts and no record. The word is the made-up one of step 2.
+
+   **Operator command** (expected runtime seconds; read-only)
+   Where: your Mac, anywhere
+   ```bash
+   for LOOKED_FOR in debate-dev-tub-app:heliotrope debate-dev-tub-audit:heliotrope debate-dev-tub-audit:feature-requests-viewed \
+     debate-dev-tub-audit:feature-request-marked-done debate-dev-tub-audit:feature-request-deleted; do
+     echo "${LOOKED_FOR}: $(aws logs filter-log-events --profile debate-admin --region us-east-1 --no-cli-pager --log-group-name "${LOOKED_FOR%%:*}" \
+       --start-time "$(( ($(date +%s) - 3600) * 1000 ))" --filter-pattern "\"${LOOKED_FOR#*:}\"" --query 'length(events)' --output json)"
+   done
+   ```
+   Success looks like `0` for the first two and `1` or more for the other three. A new record can take a minute to be found.
+8. Remove the account, and see that its requests go:
+
+   **Operator command** (expected runtime ~1 min)
+   Where: `$WT`
+   ```bash
+   cd "$WT"
+   uv run debate-research tub users remove debater.trial --env dev
+   ```
+   *It asks* for the username again. Success looks like `Removed debater.trial. Its cuts, counts, requests and reviews are deleted.` and more. Load the
+   coach's list again: none of the four is there.
+
+At step 2, "Your request wasn't sent. Try again in a minute." means that the permission has not reached AWS yet, or is wrong. Wait five
+minutes and send it again. If it is refused again, tell the PM.
+
+Send the PM the lines of step 7 and that the other steps passed. Record them in [What to record](#what-to-record).
+
+### Prod: feature requests' plan, the apply, then the tub
+
+After the promotion that carries `v1-e42-t31` to `main`, and after dev's check. `MAIN_WT` is a clean `main` worktree with prod's
+`owner.auto.tfvars`. Turn cutting off first ([step 1 of the order](#the-order-of-the-deploys)).
+
+**If prod's nine changes were never applied,** don't use the blocks here. Go to [their plan](#prod-the-plan-and-the-apply), whose ten lines
+carry this task's too, and then deploy prod's tub. **If they were applied,** paste [the two functions](#the-two-functions-of-this-apply) and:
+
+**Operator command** (expected runtime ~1 min; changes nothing)
+Where: `$MAIN_WT`, not on a Wednesday
+```bash
+cd "$MAIN_WT"
+git pull --ff-only
+git status --short
+aws sso login --sso-session debate
+site_use_plan prod
+```
+Success looks like nothing from `git status`, then one of prod's rows in [the table above](#which-plan-holds-feature-requests), and
+`/tmp/site-use-prod-plan.txt` in the last line. The PM reads [the same things](#what-the-pm-looks-for-in-the-file-for-feature-requests).
+After the PM's word:
+
+**Operator command** (expected runtime ~1 min)
+Where: `$MAIN_WT`, the terminal that holds the functions, not on a Wednesday
+```bash
+cd "$MAIN_WT"
+site_use_apply prod
+```
+Success looks like dev's, with as many added as the plan said, and `OK: applied.`
+
+Then go on with [the order of the deploys](#the-order-of-the-deploys), from step 2. From the day prod's tub holds this task, the guide's and
+the policy's words on requests hold in prod.
+
+## Reviews of the site (`v1-e42-t32`)
+
+A debater who has used the site on three different days sees a small box on the search page, "How is this site working for you?". It
+comes at most once in 30 days, and **Not now** closes it. The coach reads the answers under **Requests and reviews** on the Coach page, and may
+delete one. Nothing is posted anywhere. It needs one Terraform apply in each environment and then **the tub**. **The worker isn't
+deployed for this task,** and gets no permission.
+
+The apply makes nothing new. It changes four things:
+
+- the tub's function may keep, list and delete reviews in `debate-<env>-tub-activity`, and record when a debater was asked, under partition
+  keys of their own;
+- the function is told so, in `TUB_REVIEWS`;
+- the coach's `TubAccounts` may find and delete a removed debater's reviews, and replace the record of when they were asked;
+- the description of `TubAccounts` says so.
+
+**The order, the same in dev and in prod: the apply, then the tub.** Dev first, and not on a Wednesday. The table, and the days of use that
+the box goes by, come from [How the site is used](#how-the-site-is-used-v1-e42-t30), so that apply goes first or is in the same plan.
+
+**Until an environment's apply is done:**
+
+- `tub users remove` refuses there, and changes nothing. Its message names this section. `disable` still works, so that is the way
+  to stop an account in the meantime.
+- A new tub deployed too early asks nobody, and the Coach page's list has the requests alone.
+
+After the apply, a tub that is older than this task goes on as it was. It has no box.
+
+### Which plan holds reviews
+
+| | What is not applied there yet | The plan | How many lines | What its last line names |
+|---|---|---|---|---|
+| dev, once `v1-e42-t31` is applied there | This task's changes alone | `site_use_plan dev` | four | `v1-e42-t32 alone` |
+| dev, if only `v1-e42-t30` is | `v1-e42-t31`'s too | `site_use_plan dev` | four | `v1-e42-t31 and v1-e42-t32 together` |
+| dev, if neither is | `v1-e42-t30`'s and `v1-e42-t31`'s too | `site_use_plan dev` | five | `v1-e42-t30, v1-e42-t31 and v1-e42-t32 together` |
+| prod, if [its nine changes](#prod-the-plan-and-the-apply) were never applied | Those nine, and all four tasks' | `cutting_access_plan prod` | ten | `v1-e42-t29, v1-e42-t30, v1-e42-t31 and v1-e42-t32` |
+| prod, once those nine are applied, and not `v1-e42-t30` | `v1-e42-t30`'s, `v1-e42-t31`'s and this task's, and perhaps `v1-e42-t29`'s | `site_use_plan prod` | five | Each task it holds |
+| prod, once `v1-e42-t30` is applied | This task's, and `v1-e42-t31`'s if it isn't applied | `site_use_plan prod` | four | `v1-e42-t32 alone`, or `v1-e42-t31 and v1-e42-t32 together` |
+
+These tasks change the same four resources, so only the last line and the file tell the plans apart. [What was
+recorded](#what-to-record) says what each environment has.
+
+### Dev: reviews' plan, before the new tub
+
+Paste [the two functions](#the-two-functions-of-this-apply) of *How the site is used* first, in a new terminal. `WT` is the checkout of
+`dev` that applies dev.
+
+**Operator command** (expected runtime ~1 min; changes nothing)
+Where: `$WT`, not on a Wednesday
+```bash
+cd "$WT"
+git fetch origin dev --quiet && git switch --quiet --detach origin/dev && git log --oneline -1
+aws sso login --sso-session debate
+site_use_plan dev
+```
+Success looks like exactly this, if `v1-e42-t31` is applied in dev:
+
+```text
+Plan: 0 to add, 4 to change, 0 to destroy.
+update module.evidence_search.aws_iam_role_policy.function: policy
+update module.evidence_search.aws_lambda_function.pilot: environment
+update module.evidence_search.aws_ssoadmin_permission_set.accounts[0]: description
+update module.evidence_search.aws_ssoadmin_permission_set_inline_policy.accounts[0]: inline_policy
+OK: the four changes expected and no other. This plan is for v1-e42-t32 alone. Send the PM these lines and /tmp/site-use-dev-plan.txt
+```
+
+If the last line names another task too, that one was not applied yet. Tell the PM so. One apply then does them all.
+
+### What the PM looks for in the file, for reviews
+
+- **The function's policy** gains three statements, all on `debate-<env>-tub-activity` and each with `Null` on its keys `false`:
+  - `KeepListAndDeleteReviews`: `dynamodb:Query`, `PutItem` and `DeleteItem`, on the key `REVIEWS`;
+  - `KeepWhatFindsAnAccountsReviews`: `dynamodb:PutItem` and `DeleteItem`, on the keys `REVIEWS#OF#*`;
+  - `AskADebaterForAReviewOnlyOnceInThirtyDays`: `dynamodb:Query` and `UpdateItem`, on the key `REVIEWS#ASKED`.
+- **There is no `dynamodb:Scan`,** and no update on `REVIEWS`: the site can't change a review.
+- **`TubAccounts`' policy** gains three statements on the same table:
+  - `FindARemovedAccountsReviews`: `dynamodb:Query` and `DeleteItem`, on `REVIEWS#OF#*`;
+  - `EraseARemovedAccountsReviews`: `dynamodb:DeleteItem`, on `REVIEWS`, with `ReturnValues` `NONE`. It has no query and no read there, so
+    the command can't read a review;
+  - `RefuseARemovedAccountsReviews`: `dynamodb:UpdateItem`, on `REVIEWS#ASKED`, with `ReturnValues` `NONE`.
+- **The function's settings** gain `TUB_REVIEWS = "on"`.
+- **Nothing is taken away,** no statement that was there changes, the table's own keys don't change, and nothing of the cut worker's does.
+- **If the last line names `v1-e42-t31`, `v1-e42-t30` or `v1-e42-t29` too,** [requests'
+  list](#what-the-pm-looks-for-in-the-file-for-feature-requests) and [the counts'](#what-the-pm-looks-for-in-the-file) as well.
+
+**Stop here. Send the PM the lines and that file, and wait for the PM's word, the same day.** Never send the saved plan. If the PM
+refuses the plan, delete it by [the block of *How the site is used*](#what-the-pm-looks-for-in-the-file).
+
+### Dev: reviews' apply, then the tub
+
+**Operator command** (expected runtime ~1 min)
+Where: `$WT`, the terminal that holds the functions, after the PM's word and not on a Wednesday
+```bash
+cd "$WT"
+site_use_apply dev
+```
+Success looks like `Apply complete! Resources: 0 added, 4 changed, 0 destroyed.` and `OK: applied. The saved plan is deleted.`, or
+`1 added` if the plan held `v1-e42-t30` too. At `STOP:`, do not apply again: make a new plan, and send it to the PM.
+
+Then deploy dev's tub from the same commit, by [its own runbook](evidence-search.md#step-8--deploy-dev-as-tubdeployer-and-check-it-through-cloudfront).
+If cutting is on in dev, or the commit also holds a task that needs a new worker, keep [the order of the
+deploys](#the-order-of-the-deploys), cutting off first included.
+
+### Dev: the check, with a made-up debater's review
+
+It takes about ten minutes. No test reaches AWS, so this is also the first time that AWS itself judges the new permissions.
+Every debater uses Chrome with JavaScript on, so nothing here is tried in another browser or with JavaScript off (the coach, 2027-01-01).
+The tests cover the page without JavaScript, and the coach's Delete button.
+
+1. Make a debater nobody is, `debater.trial`, as [the guide's](../guides/evidence-search-accounts.md) *Add a student* says, with
+   `--env dev`. In a private window of Chrome, sign in as `debater.trial` at `https://tub.dev.wfbdebate.com/`. The search page doesn't have
+   the box: it is the first day.
+2. Give the debater two earlier days of use. The block writes two counts of one search each, in dev and for this name alone. They
+   go with the account in step 7, and expire in two days if they don't.
+
+   **Operator command** (expected runtime seconds)
+   Where: your Mac, anywhere
+   ```bash
+   two_earlier_days_in_dev() (
+     case "$1" in debater.trial) ;; *) echo "STOP: this is for the made-up debater alone"; exit 1 ;; esac
+     account=$(aws dynamodb query --profile debate-admin --region us-east-1 --no-cli-pager --table-name debate-dev-tub-activity --consistent-read \
+       --key-condition-expression "pk = :debaters" --filter-expression "username = :name" --query "Items[].sk.S" --output text \
+       --expression-attribute-values "{\":debaters\": {\"S\": \"USAGE#DEBATERS\"}, \":name\": {\"S\": \"$1\"}}") || { echo "STOP: the table could not be read"; exit 1; }
+     if ! printf '%s' "$account" | grep -qE '^[A-Za-z0-9-]+$'; then echo "STOP: no one account of that name has signed in. Sign in as $1 first"; exit 1; fi
+     for ago in 1 2; do
+       item=$(TZ=America/Chicago jq -cn --arg account "$account" --argjson ago "$ago" '{pk: {S: "USAGE#DAYS"}, searches: {N: "1"},
+         sk: {S: "DAY#\(now - $ago * 86400 | strflocaltime("%Y-%m-%d"))#\($account)"}, expires_at: {N: (now + 172800 | floor | tostring)}}')
+       aws dynamodb put-item --profile debate-admin --region us-east-1 --no-cli-pager --table-name debate-dev-tub-activity --item "$item" || { echo "STOP: a day was not written"; exit 1; }
+     done
+     echo "OK: $1 has two earlier days of use"
+   )
+   two_earlier_days_in_dev debater.trial
+   ```
+   Success looks like one `OK:` line.
+3. As `debater.trial`, load the search page. The box is there, and you can search without touching it. Choose **Some**, type `Please add a
+   heliotrope button.` and press **Send**. The box says "Thank you. Your coach will read this." **Don't load the page again before you
+   answer:** the box is on one page only.
+4. Load the search page again. Then close the private window, open a new one and sign in there again. There is no box either time. Open
+   `https://tub.dev.wfbdebate.com/coach/requests` there: it answers as a page that doesn't exist.
+5. In your own window, sign in as the coach. Your search page has no box. Open **Coach**, then **Requests and reviews**. The review is
+   there, with its username and date. Leave it, so that step 7 shows a removal erasing it.
+6. **The words are in no log, and what you did is recorded.** This prints counts and no record. The word is the made-up one of step 3.
+
+   **Operator command** (expected runtime seconds; read-only)
+   Where: your Mac, anywhere
+   ```bash
+   for LOOKED_FOR in debate-dev-tub-app:heliotrope debate-dev-tub-audit:heliotrope debate-dev-tub-audit:reviews-viewed debate-dev-tub-audit:review-deleted; do
+     echo "${LOOKED_FOR}: $(aws logs filter-log-events --profile debate-admin --region us-east-1 --no-cli-pager --log-group-name "${LOOKED_FOR%%:*}" \
+       --start-time "$(( ($(date +%s) - 3600) * 1000 ))" --filter-pattern "\"${LOOKED_FOR#*:}\"" --query 'length(events)' --output json)"
+   done
+   ```
+   Success looks like `0`, `0`, `1` or more, then `0`, because you deleted no review by hand. A new record can take a minute to be found.
+7. Remove the account, and see that its review goes too:
+
+   **Operator command** (expected runtime ~1 min)
+   Where: `$WT`
+   ```bash
+   cd "$WT"
+   uv run debate-research tub users remove debater.trial --env dev
+   ```
+   *It asks* for the username again. Success looks like `Removed debater.trial. Its cuts, counts, requests and reviews are deleted.` and more.
+   Load the coach's list again: the review is gone.
+
+**If there is no box at step 3,** the function may just have started, or the look at the table was slow: nobody is asked for a minute
+after one. Wait a minute and load the page again. If there is still none, this counts the looks that failed or were slow in the last hour:
+
+**Operator command** (expected runtime seconds; read-only)
+Where: your Mac, anywhere
+```bash
+aws logs filter-log-events --profile debate-admin --region us-east-1 --no-cli-pager --log-group-name debate-dev-tub-app \
+  --start-time "$(( ($(date +%s) - 3600) * 1000 ))" --filter-pattern '"nobody was asked for a review"' --query 'events[].message' --output text
+```
+A line that names `StoreAccessDenied` means that the permission has not reached AWS yet, or is wrong. Tell the PM.
+
+Send the PM the lines of step 6 and that the other steps passed. Record them in [What to record](#what-to-record).
+
+### Prod: reviews' plan, the apply, then the tub
+
+After the promotion that carries `v1-e42-t32` to `main`, and after dev's check. `MAIN_WT` is a clean `main` worktree with
+prod's `owner.auto.tfvars`. Turn cutting off first ([step 1 of the order](#the-order-of-the-deploys)).
+
+**If prod's nine changes were never applied,** don't use the blocks here. Go to [their plan](#prod-the-plan-and-the-apply), whose ten lines
+carry this task's too, and then deploy prod's tub. **If they were applied,** paste [the two functions](#the-two-functions-of-this-apply) and:
+
+**Operator command** (expected runtime ~1 min; changes nothing)
+Where: `$MAIN_WT`, not on a Wednesday
+```bash
+cd "$MAIN_WT"
+git pull --ff-only
+git status --short
+aws sso login --sso-session debate
+site_use_plan prod
+```
+Success looks like nothing from `git status`, then one of prod's rows in [the table above](#which-plan-holds-reviews), and
+`/tmp/site-use-prod-plan.txt` in the last line. The PM reads [the same things](#what-the-pm-looks-for-in-the-file-for-reviews).
+After the PM's word:
+
+**Operator command** (expected runtime ~1 min)
+Where: `$MAIN_WT`, the terminal that holds the functions, not on a Wednesday
+```bash
+cd "$MAIN_WT"
+site_use_apply prod
+```
+Success looks like dev's, with as many added as the plan said, and `OK: applied.`
+
+Then go on with [the order of the deploys](#the-order-of-the-deploys), from step 2. From the day prod's tub holds this task, the guide's and
+the policy's words on reviews hold in prod.
 
 ## The student's delete (`v1-e42-t04`)
 
@@ -1255,22 +1990,33 @@ cut a card in prod.
 Success looks like nothing from `git status`, and then exactly this:
 
 ```text
-Plan: 2 to add, 7 to change, 0 to destroy.
+Plan: 3 to add, 7 to change, 0 to destroy.
 create module.evidence_search.aws_cognito_user_group.card_cutting
+create module.evidence_search.aws_dynamodb_table.activity
 create module.tub_cut.aws_ssm_parameter.provider_key["anthropic-key"]
 update module.evidence_search.aws_iam_role_policy.function: policy
-update module.evidence_search.aws_lambda_function.pilot: environment
+update module.evidence_search.aws_lambda_function.pilot: environment, memory_size
 update module.evidence_search.aws_ssoadmin_permission_set.accounts[0]: description
 update module.evidence_search.aws_ssoadmin_permission_set_inline_policy.accounts[0]: inline_policy
 update module.tub_cut.aws_iam_role_policy.worker: policy
 update module.tub_cut.aws_lambda_function.worker[0]: environment
 update module.tub_cut.aws_s3_bucket_lifecycle_configuration.results: rule
-OK: the nine changes expected and no other. Send the PM these lines and /tmp/cutting-access-prod-plan.txt
+OK: the ten changes expected and no other. It holds v1-e42-t29, v1-e42-t30, v1-e42-t31 and v1-e42-t32. It holds v1-e39-t44's memory too. Send the PM these lines and /tmp/cutting-access-prod-plan.txt
 ```
+
+**Read the last line.** From a `main` that does not hold `v1-e42-t31` or `v1-e42-t32` yet, it says `and not` with their names instead. The
+ten lines are the same, and [feature requests](#feature-requests-v1-e42-t31) or [reviews](#reviews-of-the-site-v1-e42-t32) then need an apply
+of their own later.
 
 **In the file, the PM checks that the function's policy gains no delete:** neither `DeleteACutJob` nor `DeleteACutsFiles` is in it,
 on either side of the change. If one is on the old side, prod's tub was given the permission after all: stop, because this
 apply would then take it away from a tub that is live. The file also shows changes to outputs, as dev's does.
+
+The same ten lines carry `v1-e42-t29`'s and `v1-e42-t30`'s changes, one new statement in the function's policy and one new setting for
+each. They also carry `v1-e42-t31`'s and `v1-e42-t32`'s: for each, three statements there, three in `TubAccounts`' policy and one setting.
+What the PM looks for is [here](#what-the-pm-looks-for-in-the-file) for the first two,
+[here](#what-the-pm-looks-for-in-the-file-for-feature-requests) for feature requests and
+[here](#what-the-pm-looks-for-in-the-file-for-reviews) for reviews.
 
 **Stop. Send the PM the lines and that file, and wait for the PM's word.** To delete a plan the PM refuses, use
 dev's block with `prod` in both names, from `$MAIN_WT`.
@@ -1281,7 +2027,7 @@ Where: `$MAIN_WT`, after the PM's word and not on a Wednesday
 cd "$MAIN_WT"
 cutting_access_apply prod
 ```
-Success looks like `Apply complete! Resources: 2 added, 7 changed, 0 destroyed.` and `OK: applied.` Then make [the coach's permissions' checks](#the-coachs-cutting-commands-and-their-permissions-v1-e42-t09)
+Success looks like `Apply complete! Resources: 3 added, 7 changed, 0 destroyed.` and `OK: applied.` Then make [the coach's permissions' checks](#the-coachs-cutting-commands-and-their-permissions-v1-e42-t09)
 in prod too.
 
 ### Prod: the limits, the key and its check
@@ -1365,13 +2111,22 @@ The same in dev and in prod (the PM's ruling of 2026-12-27). Do one environment 
 
 **Why cutting is off first.** Neither function can safely go first while students are cutting. An old tub may not be able
 to read the record a new worker writes, and an old worker refuses a card type that a new tub offers. With cutting off, no
-job is made between the two.
+job is made between the two. A tub older than `v1-e09-t52` can't read a card with a dated role, such as "(as of 2018)", from
+a worker that holds it.
+
+**The tub also goes before the worker for credentials that a model writes** (`v1-e42-t10`). The new worker puts them in a card,
+and only the new tub says on the card's page that an AI model wrote them. An older tub calls them unconfirmed and doesn't say
+who wrote them. Since `cite.choose` 1.1.0 was pinned on 2026-12-31, the new tub's form also says that an AI model looks for the
+credentials. An old worker doesn't, so cutting stays off until the worker is deployed too. Roll back in the other order: the
+worker first, then the tub, with cutting off.
 
 **Where a Terraform apply goes.** An apply that adds something goes before the tub. One that takes something away goes after it.
 Before the tub means after step 1 and before step 2, and a key, such as one for a route to another model, is stored there too.
 After it means between steps 2 and 3. [The 90 days](#the-coach-sees-students-cuts-v1-e42-t23) take a permission away, so in dev they go
 after the tub. In prod they are in one plan with things that add, and that plan goes before the tub, because prod's tub never
-had the permission. [Prod's read of dev](#what-cuts-cost-and-how-many-cards-v1-e42-t29) adds one, so it goes before prod's tub.
+had the permission. [How the site is used](#how-the-site-is-used-v1-e42-t30) only adds, so it goes before the tub in both, and in prod
+[the read of dev](#what-cuts-cost-and-how-many-cards-v1-e42-t29) goes with it. [Feature requests](#feature-requests-v1-e42-t31) and
+[reviews](#reviews-of-the-site-v1-e42-t32) only add too, so they go before the tub in both.
 
 ## Which commit the deployed worker is from
 
@@ -1386,7 +2141,8 @@ had the permission. [Prod's read of dev](#what-cuts-cost-and-how-many-cards-v1-e
 
 The deploy script tags each image with the commit it was built from. This reads the digest the function runs,
 finds its tag, and looks in that commit for the code the first two added. Then it reads, from the same commit, the
-`card.select` versions the worker sends and the model its routing file sends them to.
+version of `cite.choose` the worker asks for an author's credentials (`v1-e42-t10`), the `card.select` versions it sends
+and the model its routing file sends them to.
 
 **Operator command** (expected runtime seconds; read-only)
 Where: any checkout of this repository
@@ -1407,6 +2163,11 @@ cut_worker_commit() (
   routing=$(git show "${built_from}:config/cut_worker.toml" 2> /dev/null | sed -nE 's/^routing_file = "([^"]+)"$/\1/p')
   model=$(git show "${built_from}:${routing}" 2> /dev/null | awk '/^[^ #]/ { part = $1; name = "" } /^  [^ #]/ { name = $1 } $1 == "model_id:" && part == "routes:" && name == "complex_reasoning:" { shared = $2 } $1 == "model_id:" && part == "prompt_routes:" && name == "card.select:" { own = $2 } END { print (own != "" ? own : shared) }')
   if [ -z "$select" ] || [ -z "$typed" ] || [ -z "$model" ]; then echo "STOP: what that commit selects with could not be read. Tell the PM"; exit 1; fi
+  worker=packages/debate_workers/src/debate_workers/container.py
+  cites=$(git show "${built_from}:packages/debate_core/src/debate_core/application/cite_choice.py" 2> /dev/null | sed -nE 's/^PROMOTED_CITE_CHOOSE_VERSION: Final\[str \| None\] = "?([^"]+)"?$/\1/p')
+  if ! git grep -q '[( ]chooser=cite_chooser(' "$built_from" -- "$worker" 2> /dev/null; then cites=None; fi
+  if [ -z "$cites" ]; then echo "STOP: which cite.choose that commit asks could not be read. Tell the PM"; exit 1; fi
+  if [ "$cites" = None ]; then echo "It asks no model for an author's credentials"; else echo "It looks for an author's credentials with cite.choose ${cites}"; fi
   if [ "$typed" = None ]; then for_a_type="has no version for a cut with a card type"; else for_a_type="with ${typed} for a cut with a card type"; fi
   echo "It selects with card.select ${select} on ${model}, and ${for_a_type}"
   case "${select} ${typed}" in
@@ -1418,8 +2179,13 @@ cut_worker_commit() (
 cut_worker_commit dev
 ```
 Success looks like `debate-dev-tub-cut runs an image built from <commit>`, `OK: that commit holds v1-e42-t03`,
-`OK: that commit holds v1-e09-t43`, the line that starts `It selects with`, and an `OK:` line. For prod, run
+`OK: that commit holds v1-e09-t43`, a line about the author's credentials, the line that starts `It selects with`, and an
+`OK:` line. For prod, run
 `cut_worker_commit prod` in the same terminal.
+
+**The line about credentials** reads `It looks for an author's credentials with cite.choose 1.1.0`, or the version that
+`config/promoted.yaml` pinned in that commit. For a worker from before the pin of 2026-12-31 it reads `It asks no model for an
+author's credentials`.
 
 **Today the line reads** `It selects with card.select 1.1.0 on anthropic.claude-sonnet-4-6, and has no version for a cut
 with a card type`, and the last one starts `OK: the coach chose card.select 1.1.0`. A last line that starts
@@ -1607,7 +2373,8 @@ Success looks like `Cutting is off in dev. No new cut starts, and a running one 
 
 **4. See it as the coach.** In your usual window, signed in as the coach, open **Coach**, then **What debaters cut**. Success looks like
 `debater.example` in the table, with `1` under *Cuts in the last 30 days*. Choose it: the cut is on that debater's page. Open the cut:
-the sentence, the link, and the card or why there was none are there, and there is no button to copy, download or remove anything.
+the sentence, the link, and the card or why there was none are there, and there is no button to copy, download or remove anything. The
+only button is [*Stop cutting*](#a-coach-stops-one-student-v1-e42-t24).
 
 **5. Remove it as the student.** In the Incognito window, on the cut's page, press *Remove from my list*, then *OK*. Success looks like
 *The cut is off your list.* Then open `https://tub.dev.wfbdebate.com/coach/cuts` in the same window. The student is refused.
@@ -1635,7 +2402,7 @@ Where: `$WT`, the terminal of step 1
 cd "$WT"
 uv run debate-research tub users remove debater.example --env dev
 ```
-Success looks like `Removed debater.example. Its cuts are deleted. Any open session ends within five minutes.` Load *What debaters
+Success looks like `Removed debater.example. Its cuts, counts, requests and reviews are deleted. Any open session ends within five minutes.` Load *What debaters
 cut* once more: `debater.example` is gone from it.
 
 ## A new image, later
@@ -1804,9 +2571,16 @@ limits were set before the key, the key's version, the check's line, and the cou
 For `v1-e42-t23`, in dev: the date, the commit the tub runs, the plan's `Plan:` line and who read it, the apply's last line, the count
 of `ok` lines, and each step of the made-up student's cut, with the two counts of step 7. In prod: the same as for `v1-e42-t14`, since
 it is one plan. From that day the policy's version 1.30 holds in that environment. No sentence and no link.
-For `v1-e42-t29`, in prod: the date, the plan's `Plan:` line and who read it, the apply's last line, and the commit both functions run.
-In both environments: that the page and `tub cutting usage` agreed, and the day the count of cards starts from. No username and no
+For `v1-e42-t29`, in prod: the commit both functions run. Its apply is in the plan of `v1-e42-t30`. In both environments: that the page and `tub cutting usage` agreed, and the day the count of cards starts from. No username and no
 figure of one debater's.
+For `v1-e42-t30`, in each environment: the date, which plan it was, its `Plan:` line and who read it, the apply's last line, the commit
+the tub runs, and the day counting started. In dev: the milliseconds of the connection, the first write and the second. No count.
+For `v1-e42-t31`, in each environment: the date, which tasks the plan's last line named, its `Plan:` line and who read it, the apply's last
+line, the commit the tub runs, and that dev's check passed. No request, no username and no key of a request.
+For `v1-e42-t32`, in each environment: the same as for `v1-e42-t31`, and no review, no username and no key of a review. The school's
+answer on reviews is in already: around the start of December 2026 the coach asked the school about surveying students for another
+purpose, and the school was fine with it. The coach takes that answer to cover reviews of the site too. The coach notifies the
+school if a student writes something worrying, and the school set no other rule.
 
 **`v1-e42-t09`, dev, 2026-12-26,** from `57a7aa03`. The PM read the full plan before the apply.
 
@@ -1819,8 +2593,8 @@ figure of one debater's.
 | The switch | `Cutting is off in dev.` Nobody is in the `card-cutting` group |
 
 **Prod is not applied yet.** The promotion of 2026-12-26 carries `v1-e42-t09`, and the apply is done before prod's
-worker is deployed for `v1-e42-t11`, in [one plan with the Anthropic key's and the 90 days](#prod-the-plan-and-the-apply), from a
-`main` that holds `v1-e42-t23`.
+worker is deployed for `v1-e42-t11`, in [one plan with the Anthropic key's, the 90 days and the counts of
+use](#prod-the-plan-and-the-apply), from a `main` that holds `v1-e42-t30`.
 
 **`v1-e42-t14`, dev, 2026-12-28,** the plan and the apply, from `75ffa30b`. The PM read the full plan before the apply.
 
@@ -1847,9 +2621,47 @@ apply. Cutting was off until the journey.
 | The coach's own three cuts | Each gave a card. One lacked its date, and the coach filled it in |
 | The day's cuts, by `tub cutting usage` | 6, for $0.5249: the student's three and the coach's three. None was past the limit |
 | The switch, afterwards | Off |
-| Not done yet | The check past the coach's own daily limit (`v1-e42-t18`) and the arXiv cut (`v1-e42-t33`) |
+| Not done that day | The check past the coach's own daily limit (`v1-e42-t18`) and the arXiv cut (`v1-e42-t33`), both done on 2027-01-01, below |
 
 From this day the policy's 90 days hold in dev.
+
+**Dev, 2027-01-01: one plan for `v1-e42-t30` and `v1-e42-t31`, the tub, then the worker,** all from `ecd3deea`. The PM read the full
+plan before the apply. Cutting was off until the checks of the worker.
+
+| What | Outcome |
+|---|---|
+| Plan | For both tasks: `Plan: 1 to add, 4 to change, 0 to destroy.`, the five changes expected and no other |
+| Apply | `1 added, 4 changed, 0 destroyed`, and the saved plan deleted |
+| The tub | Deployed first, and the five checks from outside passed |
+| The counts of use | Counting started this day. The first write took 51 ms and the second 40 ms. Two lines say that a connection took 19 s and 228 s. The PM read them as no real wait: the time can include an environment that stood still (`v1-e42-t44`) |
+| Feature requests | The check with a made-up debater passed |
+| The worker | It selects with `card.select` 1.1.0, with no version for a cut with a card type, and looks for an author's credentials with `cite.choose` 1.1.0 |
+| The stop of one student (`v1-e42-t24`) | The coach stopped the made-up debater and gave cutting back. The next request was refused, and the command line agreed |
+| The coach's own cuts | One arXiv paper with its cite complete (`v1-e42-t33`), two ordinary cuts, and two past the limit (`v1-e42-t18`). One of those ended with no card, because no passage held up against its article |
+| Credentials an AI model wrote (`v1-e42-t10`) | On three of the four finished cards. The page said so, and the coach found all three right |
+| The spending page (`v1-e42-t29`) | It agreed with `tub cutting usage`, and said that cutting is turned off (`v1-e42-t38`) |
+| The made-up account | Removed. Its counts and requests are gone, and the month's totals are as they were. Opening the page of counts was audited |
+| The switch, afterwards | Off |
+
+From this day the policy's rules on usage counts and feature requests hold in dev.
+
+**Dev, 2027-01-01, in the evening: one plan for `v1-e42-t32` and `v1-e39-t44`, the tub, then the worker,** all from `4e9d00f`. The PM read
+the full plan before the apply. Cutting was off throughout.
+
+| What | Outcome |
+|---|---|
+| Plan | For both tasks: `Plan: 0 to add, 4 to change, 0 to destroy.`, the four changes expected and no other. The tub's function goes to 4,096 MB in it |
+| Apply | `0 added, 4 changed, 0 destroyed`, and the saved plan deleted |
+| The tub | Deployed first, and the checks from outside passed |
+| The first searches | 2.51 s and 2.87 s: [the round](../data/evidence-search-pilot.md#the-first-search-after-a-cold-start) |
+| The worker | Deployed after the tub |
+| The box | There for a made-up debater with two earlier days of use. The review was sent, and the box was gone after a new sign-in |
+| The coach's list | It showed the review |
+| The logs | The review's words: 0 in the app's log and 0 in the audit log. The list's opening was audited once |
+| The removal | The made-up accounts were removed, and the review went with its account |
+| Not tried on dev | JavaScript off, by the coach's decision, and the coach's delete of a review. The tests cover both, and neither keeps `v1-e42-t32` open |
+
+From this day the policy's rule on reviews holds in dev. `v1-e42-t32` stays open for prod.
 
 **`v1-e42-t04`, dev, 2026-12-26.** The PM read the full plan before the apply.
 

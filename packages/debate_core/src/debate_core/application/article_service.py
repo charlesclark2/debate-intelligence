@@ -166,8 +166,15 @@ from debate_core.retrieval import (
     fetch_target_url,
 )
 from debate_core.retrieval.access import AccessClassifier, AccessDecision, AccessThresholds
-from debate_core.retrieval.extraction import ExtractedContent, ExtractionError
-from debate_core.retrieval.fetch_types import FetchResult
+from debate_core.retrieval.extraction import (
+    DocumentKind,
+    ExtractedContent,
+    ExtractionError,
+    UnreadableDocument,
+    UnsupportedContentType,
+    document_kind,
+)
+from debate_core.retrieval.fetch_types import FetchResult, RobotsDisallowed, RobotsRefusalReason
 
 __all__ = [
     "USER_TEXT_CONTENT_TYPE",
@@ -272,6 +279,10 @@ class RetrievalOutcome:
     elapsed_ms: float
     pdf_address: str | None = None
     """Where the page says its PDF is, when the article is in one and the page declares an address."""
+    unreadable_document: DocumentKind | None = None
+    """What the document was, when one arrived and the extractor could not read it."""
+    robots_refusal: RobotsRefusalReason | None = None
+    """Which of three cases a ROBOTS_DISALLOWED page is. Not stored: the article keeps the status alone."""
 
     def __post_init__(self) -> None:
         if (
@@ -313,6 +324,17 @@ def _refused(
         elapsed_ms=0.0,
         pdf_address=pdf.address if pdf is not None else None,
     )
+
+
+def _unreadable_document(
+    fetched: FetchResult, extraction: ExtractedContent | ExtractionError | None
+) -> DocumentKind | None:
+    if not isinstance(extraction, UnreadableDocument):
+        return None
+    try:
+        return document_kind(fetched)
+    except UnsupportedContentType:
+        return None
 
 
 class ArticleService:
@@ -412,6 +434,10 @@ class ArticleService:
                     fetched=True,
                     fetch_url=target,
                     final_url=fetched.final_url,
+                    unreadable_document=_unreadable_document(fetched, extraction),
+                    robots_refusal=(
+                        fetched.error.reason if isinstance(fetched.error, RobotsDisallowed) else None
+                    ),
                 ),
             )
 

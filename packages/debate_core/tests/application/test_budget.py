@@ -1133,8 +1133,9 @@ async def test_the_test_profile_s_zero_daily_budget_refuses_a_live_call_at_the_c
 ) -> None:
     """The committed pricing file, and the test profile's daily limit of $0.
 
-    The example routing file sends high_volume to Haiku with 2048 max_tokens: a ceiling of 23 bytes at
-    $0.0001/1K ($0.0000023) plus 2048 tokens at $0.0005/1K ($0.001024), $0.0010263, over $0.
+    The example routing file sends high_volume to Haiku with 2048 max_tokens, counted at its long prompt's
+    price: a ceiling of 23 bytes at $0.00055/1K ($0.00001265) plus 2048 tokens at $0.00275/1K ($0.005632),
+    $0.00564465, over $0.
     """
     settings = bedrock_settings(tmp_path, monkeypatch)
     delegate = MeteredRouter([(VALID, 1, 1)])
@@ -1146,7 +1147,7 @@ async def test_the_test_profile_s_zero_daily_budget_refuses_a_live_call_at_the_c
         )
     assert delegate.calls == []
     assert (raised.value.limit_name, raised.value.model_id) == ("per-day", "anthropic.claude-haiku-5-5")
-    assert raised.value.ceiling_usd == pytest.approx(0.0010263)
+    assert raised.value.ceiling_usd == pytest.approx(0.00564465)
 
 
 # ---------------------------------------------------------------------------------------------
@@ -1219,11 +1220,11 @@ bytes; resent as its `model.repair`, with the rendered system prompt and the sch
 listed, 146,672. Measured on 2026-12-03 over the local digest-checked snapshot copies, counts only.
 Each problem a repair lists adds a short line of field names and counts."""
 
-SONNET_4_6_OUTPUT_CEILING = 0.24576
-"""complex_reasoning's 16,384 max_tokens at Sonnet 4.6's committed $0.015 per 1K output tokens."""
+SONNET_4_6_OUTPUT_CEILING = 0.270336
+"""complex_reasoning's 16,384 max_tokens at Sonnet 4.6's committed $0.0165 per 1K output tokens."""
 
-LARGEST_GOLDEN_CARD_CEILING = 0.685776
-"""146,672 bytes at the committed $0.003 per 1K input tokens, $0.440016, plus $0.24576."""
+LARGEST_GOLDEN_CARD_CEILING = 0.7543536
+"""146,672 bytes at the committed $0.0033 per 1K input tokens, $0.4840176, plus $0.270336."""
 
 SONNET_5_5_OUTPUT_CEILING = 0.16384
 """dev's card.select route's 16,384 max_tokens at Sonnet 5.5's committed $0.01 per 1K output tokens."""
@@ -1270,10 +1271,10 @@ def profile_settings(environment: str, tmp_path: Path, monkeypatch: pytest.Monke
         (
             "prod",
             "anthropic.claude-sonnet-4-6",
-            SONNET_4_6_OUTPUT_CEILING + 0.000189,
+            SONNET_4_6_OUTPUT_CEILING + 0.0002079,
             LARGEST_GOLDEN_CARD_CEILING,
             7.0,
-            6.314224,
+            6.2456464,
         ),
     ],
 )
@@ -1302,7 +1303,7 @@ async def test_the_largest_card_call_on_each_profile_s_route_fits_its_daily_limi
     assert len(variables.encode("utf-8")) == LARGEST_GOLDEN_CARD_CALL_BYTES
     assert settings.models.budget_usd_daily == daily_limit
     assert settings.models.budget_usd_per_run is None
-    # The smallest such call, 63 bytes ($0.000126 on 5.5, $0.000189 on 4.6), reserves the output ceiling
+    # The smallest such call, 63 bytes ($0.000126 on 5.5, $0.0002079 on 4.6), reserves the output ceiling
     # and next to nothing else.
     smallest = pricer.structured_ceiling(TaskClass.COMPLEX_REASONING, card_call_of(63), None)
     assert (smallest.model_id, smallest.usd) == (model_id, pytest.approx(smallest_ceiling))

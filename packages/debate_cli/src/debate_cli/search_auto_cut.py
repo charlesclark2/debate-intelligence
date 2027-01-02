@@ -3,9 +3,13 @@
 The deciding is `debate_core`'s:
 :class:`~debate_core.application.batch_cut_service.BatchCutService` walks the ranked results, skips
 the inaccessible ones, cuts at most `--concurrency` at a time through `fetch`'s and `cut`'s services,
-and stops at N VERIFIED cards, when the results run out, or when the budget guard refuses a call;
+and stops at N VERIFIED cards, when the results run out, when it has read as many articles as the search
+keeps results (`--max-results`), at one of its other limits, or when the budget guard refuses a call;
 :class:`~debate_core.application.export_service.ExportService` writes the bundle. What is here is the
 command-line surface: which options go together, the files, and the exit code.
+
+An article that can't be read takes no place (v1-e43-t13): the walk goes on to what the search ranked past
+the results it keeps (`SearchOutcome.further_ranked`). `daily --auto-cut` gives no such results and no limits.
 
 ## Options
 
@@ -25,7 +29,9 @@ after the bundle (v1-e08-t18), so a second run into the same directory with anot
 first run's report, and the same `--output` replaces bundle, manifest and report together. A
 `report.json` an earlier build wrote is never opened, renamed or deleted. The bundle and the manifest
 are written only when a card was cut, VERIFIED or not, and the report always: one whose `bundle` is null
-says that this run wrote no bundle, whatever bundle of the same name an earlier run left. Each is
+says that this run wrote no bundle, whatever bundle of the same name an earlier run left. The report's
+`stages` counts what became of its articles, with the seconds and dollars of each part until the report is
+written; the same line goes to a file of its own (:mod:`debate_cli.find_count`). Each is
 written in one step, a file beside it renamed into place.
 
 ## Exit codes
@@ -33,7 +39,7 @@ written in one step, a file beside it renamed into place.
 0 when N cards are VERIFIED, whatever the search's own status (a partial search's providers are named
 in the footer and in the report's `partial_providers`; one the search left out of its status, missing
 only configuration, is in the footer but not in `partial_providers`, `v1-e07-t23`). 8
-(`AUTO_CUT_SHORT`) when every result was tried and fewer were VERIFIED, 9 (`BUDGET_EXCEEDED`) when the
+(`AUTO_CUT_SHORT`) when the results or a limit ran out and fewer were VERIFIED, 9 (`BUDGET_EXCEEDED`) when the
 budget stopped it short. A search that could not give results ends as `search` does, with nothing cut:
 1, 3 or 7.
 """
@@ -47,13 +53,14 @@ import tempfile
 from collections.abc import Coroutine, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Final, NoReturn
+from typing import Any, Final, NoReturn, cast
 
 import typer
 
 from debate_cli.container import LOCAL_OWNER_ID, BatchCutting
 from debate_cli.context import CliContext, command_name
 from debate_cli.exit_codes import ExitCode
+from debate_cli.find_count import FindCount
 from debate_cli.options.budget import MAX_COST_OPTION, with_max_cost
 from debate_cli.output import CommandFailure, JsonValue
 from debate_cli.presenters.batch_report_presenter import (
@@ -69,10 +76,13 @@ from debate_core.application.batch_cut_service import (
     BatchCutRequest,
     BatchNeed,
     BatchReport,
+    ReadingLimits,
     batch_candidates,
+    further_candidates,
     typed_batch_need,
 )
 from debate_core.application.federated_search_types import SearchOutcome
+from debate_core.application.find_meter import Work, working_on
 from debate_core.domain.card import DEFAULT_FORMAT_PROFILE
 
 __all__ = [
@@ -174,27 +184,34 @@ def auto_cut(
     *,
     need: BatchNeed | None = None,
     claim: dict[str, JsonValue] | None = None,
+    count: FindCount,
 ) -> None:
     """Cut the search's results into the bundle, write its report, print the table, end with the code.
 
     `need` is what every card is cut for: `search --auto-cut`'s expansion's argument and need, with the
     card type they give (v1-e09-t17), when not given, and `find`'s sentence itself when it is
     (v1-e08-t31). `claim` is how `find` read its sentence, carried as `claim` in the report and in the
-    JSON output's data, before the search.
+    JSON output's data, before the search. `count` counts the command, and gives the report its `stages`
+    (v1-e43-t02).
     """
     if need is None:
         expansion = outcome.search.expansion
         assert expansion is not None, "--auto-cut is refused without --argument and --need"
         need = typed_batch_need(cli.services.argument_taxonomy(), expansion, outcome.search.query)
-    report, files = _run(
-        cut_and_write(cli.services.batch_cutting(), batch_candidates(outcome), need, options)
-    )
+    batch = cli.services.batch_cutting()
+    candidates = (*batch_candidates(outcome), *further_candidates(outcome, batch.matching))
+    limits = batch.limits(outcome.search.filters.max_results)
+    report, files = _run(cut_and_write(batch, candidates, need, options, limits=limits))
     payload = report_payload(
         report,
         outcome,
         need,
         AutoCutSettings(options.wanted, options.concurrency, options.card_format, options.max_cost),
         files,
+    )
+    payload["stages"] = cast(
+        JsonValue,
+        count.walked(report, found=len(candidates), short_text_characters=batch.short_text_characters),
     )
     if claim is not None:
         payload = {"claim": claim, **payload}
@@ -212,12 +229,17 @@ def auto_cut(
 
 
 async def cut_and_write(
-    batch: BatchCutting, candidates: Sequence[BatchCandidate], need: BatchNeed, options: AutoCutOptions
+    batch: BatchCutting,
+    candidates: Sequence[BatchCandidate],
+    need: BatchNeed,
+    options: AutoCutOptions,
+    *,
+    limits: ReadingLimits | None = None,
 ) -> tuple[BatchReport, AutoCutFiles]:
     """Run the batch over `candidates`, then write the bundle and its manifest when a card was cut.
 
     The bundle's block heading is `need`'s. `search --auto-cut` gives its ranked results; `daily
-    --auto-cut` its digest's new results, each with its own need (v1-e08-t07).
+    --auto-cut` its digest's new results, each with its own need (v1-e08-t07), and no `limits`.
     """
     async with batch:
         report = await batch.service.cut(
@@ -228,19 +250,21 @@ async def cut_and_write(
                 owner_id=LOCAL_OWNER_ID,
                 concurrency=options.concurrency,
                 format_profile=options.card_format,
+                limits=limits,
             )
         )
         if not (report.verified or report.unverified):
             return report, AutoCutFiles(report=options.report)
-        document = await batch.export.export_docx_bundle(
-            report.verified,
-            report.unverified,
-            profile=batch.profiles[options.card_format],
-            block=need.heading,
-        )
-        manifest = await batch.export.export_json_bundle(report.verified, report.unverified)
-    write_atomically(options.output, document)
-    write_atomically(options.manifest, manifest)
+        with working_on(Work.WRITING):
+            document = await batch.export.export_docx_bundle(
+                report.verified,
+                report.unverified,
+                profile=batch.profiles[options.card_format],
+                block=need.heading,
+            )
+            manifest = await batch.export.export_json_bundle(report.verified, report.unverified)
+            write_atomically(options.output, document)
+            write_atomically(options.manifest, manifest)
     return report, AutoCutFiles(report=options.report, bundle=options.output, manifest=options.manifest)
 
 

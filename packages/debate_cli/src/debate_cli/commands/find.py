@@ -13,11 +13,12 @@ searches and cuts the card. `search --auto-cut` needs a query, a taxonomy `--arg
    store (:func:`~debate_cli.search_run.run_search`), asking the reading's queries; the stored search's
    query is the sentence.
 3. **Cut.** `search --auto-cut`'s batch (:func:`~debate_cli.search_auto_cut.auto_cut`) cuts the ranked
-   results in order until `--cards` cards are VERIFIED, the results run out, or the budget guard
-   refuses a call, into one .docx bundle with its manifest and report. Every card is cut for the
-   coach's sentence itself: the research need the model is told is the sentence, with no argument, and
-   the bundle's block heading is the sentence. The inferred argument and need are printed and kept in
-   the report's `claim`, and change nothing cut (until v1-e09-t17 wires cutting by argument type).
+   results in order until `--cards` cards are VERIFIED, 20 articles were read, the results or another
+   limit run out (v1-e43-t13), or the budget guard refuses a call, into one .docx bundle with its
+   manifest and report. Every card is cut for the coach's sentence itself: the research need the model
+   is told is the sentence, with no argument, and the bundle's block heading is the sentence. The
+   inferred argument and need are printed and kept in the report's `claim`, and change nothing cut
+   (until v1-e09-t17 wires cutting by argument type).
 
 `--max-cost` is one limit for the whole command, the reading's call and every cut's: the budget guard
 puts each call to it before the call is made. A reading the guard refuses falls open, and the first
@@ -29,12 +30,13 @@ cut's call is then put to the guard in its turn, so a run with no room ends with
 --auto-cut`'s are. Without `--output`, the bundle is named after the sentence's first six words, in the
 working directory (`autonomous-weapons-lower-the-threshold-for.docx`). The report carries everything
 `search --auto-cut`'s does, and `claim`: the sentence, the queries asked, the argument and need, and
-the warning when the reading fell open.
+the warning when the reading fell open. Every find also adds one line of counts, with none of its words, to a
+file in the data directory (:mod:`debate_cli.find_count`).
 
 ## Exit codes
 
-As `search --auto-cut`'s: 0 when `--cards` cards are VERIFIED, 8 when every result was tried and fewer
-were, 9 when the budget guard stopped it short. A search that could not give results ends as `search`
+As `search --auto-cut`'s: 0 when `--cards` cards are VERIFIED, 8 when the results or a limit ran out and
+fewer were, 9 when the budget guard stopped it short. A search that could not give results ends as `search`
 does, with nothing cut: 1, 3 or 7, with the reading in the details. 2 for a usage error, an unknown
 `--topic` among them, before any model call.
 """
@@ -51,15 +53,17 @@ import typer
 
 from debate_cli.context import CliContext, cli_context, command_name
 from debate_cli.exit_codes import ExitCode, exit_code_for_search
+from debate_cli.find_count import FindCount, counting
 from debate_cli.options.budget import MaxCost
 from debate_cli.output import JsonValue
 from debate_cli.presenters.search_narrowing import SearchCommandLine
 from debate_cli.presenters.search_presenter import footer_lines, outcome_failure, search_payload
-from debate_cli.search_auto_cut import auto_cut, auto_cut_options
+from debate_cli.search_auto_cut import AutoCutOptions, auto_cut, auto_cut_options
 from debate_cli.search_run import run_search
 from debate_core.application.batch_cut_service import BatchNeed
 from debate_core.application.claim_reading import ClaimReading
 from debate_core.application.federated_search_types import SearchRequest
+from debate_core.application.find_meter import Work, working_on
 
 __all__ = ["DEFAULT_CARDS", "default_output", "find", "reading_json", "reading_lines"]
 
@@ -126,10 +130,12 @@ def find(
     A model turns the sentence into 2 to 4 search queries and, where one fits, the argument and need on
     the topic it is part of; both are printed before the search. If the model cannot be used, the
     sentence alone is searched, and a warning says so. The results are then cut in rank order, skipping
-    any that are paywalled, blocked or robots-disallowed, until N cards are VERIFIED. Every card is cut
-    for the sentence itself. Verified cards go under one block heading, the sentence, in the bundle;
-    UNVERIFIED cards only in its separate "UNVERIFIED — not finished cards" section, and never count
-    toward N. A table and the report say what became of each result.
+    any that are paywalled, blocked or robots-disallowed, until N cards are VERIFIED or 20 articles were
+    read. An article that can't be read is not one of the 20: the next result is tried, up to 40 in all,
+    and past the first 20 none is started after 10 minutes. Every card is cut for the sentence itself.
+    Verified cards go under one block heading, the sentence, in the bundle; UNVERIFIED cards only in its
+    separate "UNVERIFIED — not finished cards" section, and never count toward N. A table and the report
+    say what became of each result.
 
     Exit codes:
     0  N cards are VERIFIED
@@ -137,7 +143,7 @@ def find(
     2  usage error, for example an unknown --topic (the valid ones are listed)
     3  no provider answered: each failed, timed out or was skipped
     7  every provider answered, and nothing matched
-    8  short: every result was tried, and fewer than N cards are VERIFIED
+    8  short: the results or a limit ran out, and fewer than N cards are VERIFIED
     9  budget exceeded: the budget guard stopped it short of N cards
     """
     cli = cli_context(ctx)
@@ -154,7 +160,17 @@ def find(
     )
     assert options is not None, "a find always cuts"
     cli.services.search_topics().check(topic)
-    reading = asyncio.run(cli.services.claim_reader().read(sentence, topic_id=topic))
+    with counting(cli, "find") as count:
+        count.topic = topic
+        _find(cli, ctx, sentence, topic, options, count)
+
+
+def _find(
+    cli: CliContext, ctx: typer.Context, sentence: str, topic: str, options: AutoCutOptions, count: FindCount
+) -> None:
+    """Read, search and cut, with `count` counting it."""
+    with working_on(Work.READING):
+        reading = asyncio.run(cli.services.claim_reader().read(sentence, topic_id=topic))
     for line in reading_lines(cli, reading):
         cli.output.note(line)
     claim = reading_json(reading)
@@ -169,7 +185,8 @@ def find(
     exit_code = exit_code_for_search(outcome)
     if exit_code in (ExitCode.OK, ExitCode.SEARCH_PARTIAL):
         need = BatchNeed(argument=None, need=reading.sentence, heading=reading.sentence)
-        return auto_cut(cli, ctx, outcome, payload, options, need=need, claim=claim)
+        return auto_cut(cli, ctx, outcome, payload, options, need=need, claim=claim, count=count)
+    count.found_nothing(exit_code)
     if not cli.output.is_json:
         # No rows to cut, but the footer still says what each provider did.
         cli.output.note("\n".join(footer_lines(outcome)))

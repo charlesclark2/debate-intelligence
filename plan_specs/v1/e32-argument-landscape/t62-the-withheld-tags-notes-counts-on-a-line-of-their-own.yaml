@@ -21,6 +21,8 @@ spec:
     keeps the accepted digest stable). Put the counts on a line of their own, so the note's
     sentence is a fixed line the scan passes over and the counts line carries no tournament
     word. FIXED_LINES and the golden reports follow.
+    (PM note, 2026-12-30.) Never built beside v1-e32-t70, which changes the same report and scan.
+    v1-e32-t70 goes first.
   priority: 3
   constraints:
     packages: [debate_core.arguments, debate_core.application, packages/debate_core/tests, tests/fixtures/landscape]

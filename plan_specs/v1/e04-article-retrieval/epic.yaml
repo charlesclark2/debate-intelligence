@@ -352,5 +352,26 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e04-t12-an-unreachable-robots-file-is-not-a-refusal
+    - id: t13
+      kind: Task
+      name: 'The site says why it could not read a page, and guesses at no paywall'
+      description: >-
+        A debater whose article was not read is told which reason stopped it, and a paywall is
+        named only when one was found.
+      inputs:
+        specRef: plan_specs/v1/e04-article-retrieval/t13-an-open-article-is-not-refused-as-paywalled.yaml
+        goalRef: v1-e04-t13-an-open-article-is-not-refused-as-paywalled
+      dependsOn:
+      - t03
+      - t12
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e04-t13-an-open-article-is-not-refused-as-paywalled reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e04-t13-an-open-article-is-not-refused-as-paywalled
 status:
   phase: Pending

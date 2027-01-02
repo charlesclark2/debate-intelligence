@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import base64
 import json
+import queue
 import tempfile
 from collections.abc import Callable
 from dataclasses import dataclass, replace
@@ -14,12 +15,15 @@ from datetime import timedelta
 from pathlib import Path
 from typing import Any, Final, cast
 
+import boto3
 import pytest
+from botocore.exceptions import InvalidRegionError
 from fastapi.routing import APIRoute
 
 import debate_api.container as container
 from debate_api.access import Access, RouteAccess
 from debate_api.app import PRIVATE_NO_STORE, create_app
+from debate_api.configuration import ConfigurationMissing
 from debate_api.cookies import ENROLMENT_COOKIE, SESSION_COOKIE, session_payload
 from debate_api.cutting import Cutting, may_cut
 from debate_api.routes import ROUTE_ACCESS
@@ -29,11 +33,13 @@ from debate_core.application.cut_jobs.model_company import ModelCompany
 from debate_core.application.cut_jobs.record import CutCost, CutFailure, CutJobEnd, CutStage, CutState
 from debate_core.application.cut_jobs.service import CutJobService
 from debate_core.application.cut_jobs.spending import WEB_CUT_CAPS, CutCaps
+from debate_core.application.cut_jobs.stops import CutStops
 from debate_core.application.cut_jobs.student_cuts import StudentCuts
 from debate_core.application.cut_jobs.team_spending import TeamSpending
 from debate_core.application.errors import StoreUnavailable
 from debate_core.application.tub.identity import Role
 from debate_core.application.tub.sessions import Session
+from debate_core.application.tub.usage_counting import UsageCounting
 from debate_core.domain import Card, SourceSnapshot, VerificationStatus
 from debate_core.evidence.manifest import (
     MANIFEST_VERSION,
@@ -116,6 +122,7 @@ class OpenCutting:
         students = StudentCuts(
             jobs=self.jobs, results=self.results, audit=self.world.audit, clock=self.world.clock
         )
+        stops = CutStops(jobs=self.jobs, audit=self.world.audit, clock=self.world.clock)
         spending = TeamSpending(
             jobs=self.jobs,
             audit=self.world.audit,
@@ -124,7 +131,12 @@ class OpenCutting:
             dev=self.dev,
         )
         cutting = Cutting(
-            jobs=service, may_cut=may_cut, students=students, spending=spending, choices=self._choices
+            jobs=service,
+            may_cut=may_cut,
+            students=students,
+            stops=stops,
+            spending=spending,
+            choices=self._choices,
         )
         self.world.services = replace(self.world.services, cutting=cutting)
         self.world.app = create_app(self.world.services)
@@ -318,6 +330,104 @@ def test_before_its_settings_are_deployed_nobody_reaches_a_web_cut_and_every_oth
             assert world.browser.get(path).status_code == 200, path
 
 
+def test_web_cuttings_clients_are_built_when_a_cut_page_first_asks_and_not_at_the_start(
+    search_world: Any, deployed: Callable[..., PilotServices], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`v1-e39-t44`: sign-in and search need none of the four, and each takes a cold start's time to build."""
+    built: list[str] = []
+
+    class Empty:
+        def get_item(self, **_named: object) -> dict[str, object]:
+            return {}
+
+    def building(builder: str) -> Callable[..., object]:
+        def build(**_named: object) -> object:
+            built.append(builder)
+            return Empty()
+
+        return build
+
+    for builder in CUT_CLIENTS:
+        monkeypatch.setattr(container, builder, building(builder))
+    world = search_world
+    world.services = replace(
+        world.services, cutting=deployed(**RESOURCES, TUB_CUT_DEV_TABLE="debate-dev-tub-cut").cutting
+    )
+    world.app = create_app(world.services)
+    world.browser = world.new_browser()
+    world.login.add_account("the.coach", "coach")
+    world.use_session(world.session_for("the.coach"))
+    assert world.browser.get("/search?q=zephyr&event=LD").status_code == 200
+    assert built == []
+
+    for _ in range(2):
+        assert world.browser.get("/cut/0123456789abcdef0123456789abcdef/status").status_code == 404
+
+    assert built == ["build_dynamodb_client"]
+
+
+@pytest.fixture
+def starting(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Callable[..., PilotServices]:
+    """The composition root with its real clients, which are built and never called: only Parameter
+    Store's two answers are a test's."""
+    keys = {
+        name: base64.b64encode(bytes([n]) * 32).decode() for n, name in enumerate(("current", "previous"))
+    }
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+    monkeypatch.setenv("AWS_ACCESS_KEY_ID", "synthetic")
+    monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "synthetic")
+    monkeypatch.delenv("AWS_PROFILE", raising=False)
+    monkeypatch.setattr(
+        container,
+        "read_secure_parameter",
+        lambda _client, name: json.dumps(keys) if "cookie" in name else "synthetic-secret",
+    )
+    return lambda **more: container.build_pilot_services({**REQUIRED_ENVIRONMENT, **RESOURCES, **more})
+
+
+def test_the_start_builds_every_client_it_needs_from_one_aws_session(
+    starting: Callable[..., PilotServices], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sessions: list[CountedSession] = []
+
+    class CountedSession(boto3.session.Session):
+        def __init__(self, **arguments: Any) -> None:
+            super().__init__(**arguments)
+            self.services: list[str] = []
+            sessions.append(self)
+
+        def client(self, service_name: Any, **arguments: Any) -> Any:  # type: ignore[override]
+            self.services.append(service_name)
+            return super().client(service_name, **arguments)
+
+    monkeypatch.setattr(boto3.session, "Session", CountedSession)
+
+    assert starting().cutting is not None
+
+    [session] = sessions
+    assert sorted(session.services) == ["cognito-idp", "logs", "s3", "ssm"]
+
+
+@pytest.mark.parametrize(
+    "wrong",
+    [
+        {"AWS_REGION": "not a region"},
+        {"TUB_EVIDENCE_BUCKET": ""},
+        {"TUB_PUBLIC_ORIGIN": "not an origin"},
+        {"TUB_RESULT_COUNT_CAP": "many"},
+        {"TUB_EARLIER_SEASONS": "not a season"},
+    ],
+    ids=lambda wrong: next(iter(wrong)),
+)
+def test_a_wrong_setting_still_stops_the_app_at_its_start_and_not_at_a_clients_first_use(
+    starting: Callable[..., PilotServices], wrong: dict[str, str]
+) -> None:
+    """The region is the one setting web cutting's four clients are built from, and the clients that are
+    still built at the start are built from it too."""
+    with pytest.raises((ConfigurationMissing, InvalidRegionError)):
+        starting(**wrong)
+
+
 @pytest.mark.parametrize("unset", [None, *RESOURCES])
 def test_a_web_cut_needs_all_three_settings_and_one_missing_stops_nothing_else(
     deployed: Callable[..., PilotServices], unset: str | None, caplog: pytest.LogCaptureFixture
@@ -343,6 +453,65 @@ def test_prods_spending_page_reads_devs_cut_jobs_only_once_it_is_told_their_tabl
 
     assert services.cutting is not None
     assert made == ([] if name is None else [name])
+
+
+@pytest.mark.parametrize("name", [None, "debate-dev-tub-activity"], ids=["before-its-apply", "after-it"])
+def test_the_function_counts_how_the_site_is_used_only_once_it_is_told_the_table(
+    deployed: Callable[..., PilotServices], monkeypatch: pytest.MonkeyPatch, name: str | None
+) -> None:
+    """`v1-e42-t30`. Its first connection is asked for while it starts, by a read it is allowed anyway."""
+    asked: queue.Queue[str] = queue.Queue()
+
+    class Client:
+        def query(self, *, TableName: str, **_named: object) -> dict[str, object]:  # noqa: N803
+            asked.put(TableName)
+            return {}
+
+    monkeypatch.setattr(container, "build_activity_client", lambda **_named: Client())
+
+    services = deployed(**({} if name is None else {"TUB_ACTIVITY_TABLE": name}))
+
+    assert (services.usage is not None) is (name is not None)
+    if name is not None:
+        assert asked.get(timeout=30) == name
+
+
+@pytest.mark.parametrize(
+    ("given", "keeps"),
+    [
+        ({}, False),
+        ({"TUB_ACTIVITY_TABLE": "debate-dev-tub-activity"}, False),
+        ({"TUB_FEATURE_REQUESTS": "on"}, False),
+        ({"TUB_ACTIVITY_TABLE": "debate-dev-tub-activity", "TUB_FEATURE_REQUESTS": "on"}, True),
+    ],
+    ids=["before-both-applies", "before-its-own", "with-no-table", "after-it"],
+)
+def test_the_function_keeps_feature_requests_only_once_its_own_apply_says_so(
+    deployed: Callable[..., PilotServices],
+    monkeypatch: pytest.MonkeyPatch,
+    given: dict[str, str],
+    keeps: bool,
+) -> None:
+    """`v1-e42-t31`. The table is there after `v1-e42-t30`'s apply, without the permission for requests."""
+    monkeypatch.setattr(UsageCounting, "connect", lambda _counting: None)
+
+    assert (deployed(**given).requests is not None) is keeps
+
+
+def test_the_function_asks_for_reviews_only_once_their_own_apply_says_so(
+    deployed: Callable[..., PilotServices], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`v1-e42-t32`. The coach reads them on the requests' page, so they need that one too."""
+    monkeypatch.setattr(UsageCounting, "connect", lambda _counting: None)
+    table, requests = {"TUB_ACTIVITY_TABLE": "debate-dev-tub-activity"}, {"TUB_FEATURE_REQUESTS": "on"}
+    reviews = {"TUB_REVIEWS": "on"}
+
+    asks = [
+        deployed(**given).reviews is not None
+        for given in (table | requests, table | reviews, requests | reviews, table | requests | reviews)
+    ]
+
+    assert asks == [False, False, False, True]
 
 
 def test_the_cut_form_follows_the_files_the_image_was_built_with(

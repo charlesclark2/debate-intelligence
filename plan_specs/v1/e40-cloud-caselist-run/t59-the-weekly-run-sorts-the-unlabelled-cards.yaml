@@ -1,0 +1,99 @@
+# TASK v1-e40-t59-the-weekly-run-sorts-the-unlabelled-cards - The weekly cloud run sorts the cards no team labelled
+# Epic: E40 — Weekly Caselist Run in the Cloud | Release: v1.8 (Weekly caselist run in the cloud) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e40-t59-the-weekly-run-sorts-the-unlabelled-cards
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.8
+    debate/epic: v1-e40-cloud-caselist-run
+  annotations:
+    debate/title: "The weekly cloud run sorts the cards no team labelled"
+spec:
+  # Filed by the PM, 2027-01-01, from the coach's read of the military AI report on 2026-12-31.
+  # Starts only if v1-e32-t76 closes with a model passing.
+  description: >-
+    v1-e32-t76 sorts cards for a report made by hand. The weekly run replaces that report with
+    one made without the sorting, so the chains would empty again. This task gives the weekly
+    run the same stage and keeps the saved answers with the run's landscape state. It uses the
+    model right, cost cap and removal access v1-e40-t57 builds for the summaries, extended to
+    the model that passed if it is another.
+    The report never waits on the stage. A refused call, the cap or a scan hit leaves team
+    labels alone on the page and a reason in the run's record. A Terraform change is planned by
+    the operator, read by the PM and never applied on a Wednesday.
+    (PM amendment, 2027-01-01.) v1-e40-t57 already keeps the saved roles with the run and
+    prints them, if v1-e32-t76 had passed by then. This task then adds only the asking. If not,
+    it does both.
+  priority: 3
+  constraints:
+    packages:
+      - infrastructure
+      - tests/infrastructure
+      - debate_core.application
+      - debate_cli
+      - packages/debate_core/tests
+      - packages/debate_cli/tests
+      - config
+      - docs/runbooks
+    forbidden:
+      - "A plan or apply by a session"
+      - "An operator step on a Wednesday"
+      - "A report held back or lost because the sorting failed"
+  context:
+    - kind: TaskRef
+      name: v1-e40-t57-the-weekly-run-writes-the-position-summaries
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e32-t76-an-unlabelled-card-gets-its-role-from-a-model
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        A refused call, the cap and a scan hit each leave a published report with team
+        labels only and a record of why, by tests shown failing first.
+    - id: ac2
+      description: >-
+        A second run on unchanged cards makes no model call, and a removal reaches the saved
+        answers, by test.
+    - id: ac3
+      description: >-
+        The first weekly run with the stage is read back: cards sorted, reused and refused,
+        and the spend (operator).
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e40-t59-the-weekly-run-sorts-the-unlabelled-cards-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.8
+    debate/epic: v1-e40-cloud-caselist-run
+spec:
+  description: >-
+    The weekly run fills the link chains under a cost cap, without ever holding back a report.
+  goalRef:
+    name: v1-e40-t59-the-weekly-run-sorts-the-unlabelled-cards
+  graph:
+    nodes:
+      - id: the-weekly-run-sorts-the-unlabelled-car
+        kind: Task
+        name: Weekly card roles
+        description: >-
+          The weekly run fills the link chains under a cost cap, without ever holding back
+          a report.
+        estimatedEffort: 3h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Weekly card roles checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, packages/debate_cli/tests, -k, landscape and (weekly or cloud or role)]
+status:
+  phase: Pending

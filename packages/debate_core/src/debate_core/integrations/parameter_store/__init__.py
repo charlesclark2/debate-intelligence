@@ -14,6 +14,7 @@ import boto3
 from botocore.exceptions import BotoCoreError, ClientError
 
 from debate_core.application.errors import NotFound, StoreAccessDenied, StoreUnavailable
+from debate_core.integrations.aws_session import AwsSession
 
 if TYPE_CHECKING:
     from mypy_boto3_ssm import SSMClient
@@ -21,8 +22,10 @@ if TYPE_CHECKING:
 __all__ = ["build_ssm_client", "read_secure_parameter"]
 
 
-def build_ssm_client(*, region: str) -> SSMClient:
-    """A Parameter Store client signed with the function's role."""
+def build_ssm_client(*, region: str, session: AwsSession | None = None) -> SSMClient:
+    """A Parameter Store client signed with the function's role, made from `session` when one is shared."""
+    if session is not None:
+        return session.client("ssm")
     return boto3.session.Session(region_name=region).client("ssm")  # pyright: ignore[reportUnknownMemberType]
 
 

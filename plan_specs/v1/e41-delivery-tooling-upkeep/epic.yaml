@@ -1182,5 +1182,45 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e41-t46-test-runs-in-two-worktrees-dont-slow-each-other
+    - id: t47
+      kind: Task
+      name: 'CI''s tests are dealt to ten parts'
+      description: >-
+        CI deals its tests to at most ten parts instead of eight, if the account can run them
+        without waiting.
+      inputs:
+        specRef: plan_specs/v1/e41-delivery-tooling-upkeep/t47-cis-tests-are-dealt-to-ten-parts.yaml
+        goalRef: v1-e41-t47-cis-tests-are-dealt-to-ten-parts
+      dependsOn:
+      - t23
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e41-t47-cis-tests-are-dealt-to-ten-parts reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e41-t47-cis-tests-are-dealt-to-ten-parts
+    - id: t48
+      kind: Task
+      name: 'Tests stop failing because the machine is slow'
+      description: >-
+        Tests that hold real time to a tight limit count work or use a clock of their own, so a
+        slow machine no longer fails them.
+      inputs:
+        specRef: plan_specs/v1/e41-delivery-tooling-upkeep/t48-tests-stop-failing-on-a-slow-runner.yaml
+        goalRef: v1-e41-t48-tests-stop-failing-on-a-slow-runner
+      dependsOn:
+      - t23
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e41-t48-tests-stop-failing-on-a-slow-runner reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e41-t48-tests-stop-failing-on-a-slow-runner
 status:
   phase: Pending

@@ -18,6 +18,9 @@ v1-e39-t04's Terraform sets these on the function (`infrastructure/modules/evide
 | `TUB_EARLIER_SEASONS` | optional: the earlier seasons a student may pick, comma-separated (`v1-e39-t18`) |
 | `TUB_CUT_TABLE`, `TUB_CUT_RESULT_BUCKET`, `TUB_CUT_WORKER_FUNCTION` | optional, together: web cutting |
 | `TUB_CUT_DEV_TABLE` | optional, on prod: dev's table, read for dev's month alone (`v1-e42-t29`) |
+| `TUB_ACTIVITY_TABLE` | optional: where the counts of how the site is used are kept (`v1-e42-t30`) |
+| `TUB_FEATURE_REQUESTS` | optional: `on` once debaters' requests may be kept in that table (`v1-e42-t31`) |
+| `TUB_REVIEWS` | optional: `on` once debaters' reviews may be kept there too (`v1-e42-t32`) |
 | `TUB_CUT_FILES` | optional: where the image keeps the files the cut form follows, `/opt/tub` unset |
 
 **Web cutting** (`v1-e42-t03`) exists only on a function told its table, its result bucket and its worker,
@@ -87,6 +90,9 @@ _DOWNLOAD_SOURCE_XML_BYTES_VARIABLE: Final = "TUB_DOWNLOAD_SOURCE_XML_BYTES"
 _EARLIER_SEASONS_VARIABLE: Final = "TUB_EARLIER_SEASONS"
 _CUT_FILES_VARIABLE: Final = "TUB_CUT_FILES"
 _CUT_DEV_TABLE_VARIABLE: Final = "TUB_CUT_DEV_TABLE"
+_ACTIVITY_TABLE_VARIABLE: Final = "TUB_ACTIVITY_TABLE"
+_FEATURE_REQUESTS_VARIABLE: Final = "TUB_FEATURE_REQUESTS"
+_REVIEWS_VARIABLE: Final = "TUB_REVIEWS"
 _DEFAULT_CUT_FILES: Final = Path("/opt/tub")
 """Where `packages/debate_api/Dockerfile` puts what `scripts/tub_deploy.sh` stages."""
 _CUT_VARIABLES: Final = ("TUB_CUT_TABLE", "TUB_CUT_RESULT_BUCKET", "TUB_CUT_WORKER_FUNCTION")
@@ -184,6 +190,14 @@ class PilotConfiguration:
     cut_dev_table: str | None = None
     """On prod, the name of dev's cut table, where one item may be read: the team's month. None without it,
     and prod's page of spending then says that dev can't be read."""
+    activity_table: str | None = None
+    """The name of the table of counts. None without it: then nothing is counted, and no page says it is."""
+    feature_requests: bool = False
+    """Whether debaters' feature requests may be kept in :attr:`activity_table`, which has a permission of its
+    own for them. False without either: then no page says they can send one."""
+    reviews: bool = False
+    """Whether debaters' reviews of the site may be kept there too. False without :attr:`feature_requests`,
+    whose page the coach reads them on: then nobody is asked for one."""
     cut_files: Path = _DEFAULT_CUT_FILES
     """The directory holding `prompts/` and `config/`, read when a cut page first asks."""
 
@@ -195,6 +209,10 @@ class PilotConfiguration:
                 raise ConfigurationMissing(name)
             return value
 
+        activity_table = environ.get(_ACTIVITY_TABLE_VARIABLE, "").strip() or None
+        feature_requests = (
+            activity_table is not None and environ.get(_FEATURE_REQUESTS_VARIABLE, "").strip() == "on"
+        )
         configuration = cls(
             environment=required("TUB_ENVIRONMENT"),
             public_origin=_origin(required("TUB_PUBLIC_ORIGIN"), "TUB_PUBLIC_ORIGIN"),
@@ -222,6 +240,9 @@ class PilotConfiguration:
             earlier_seasons=_seasons(environ.get(_EARLIER_SEASONS_VARIABLE, "")),
             cut_jobs=_cut_jobs(environ),
             cut_dev_table=environ.get(_CUT_DEV_TABLE_VARIABLE, "").strip() or None,
+            activity_table=activity_table,
+            feature_requests=feature_requests,
+            reviews=feature_requests and environ.get(_REVIEWS_VARIABLE, "").strip() == "on",
             cut_files=Path(environ.get(_CUT_FILES_VARIABLE, "").strip() or _DEFAULT_CUT_FILES),
         )
         return configuration

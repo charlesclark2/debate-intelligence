@@ -20,6 +20,7 @@ import json
 import logging
 import re
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 from typing import TYPE_CHECKING, Any, Final
 
@@ -29,7 +30,7 @@ from moto import mock_aws
 
 from debate_core.application.tub.audit import AuditAction
 from debate_core.domain.landscape_pages import LandscapePage
-from debate_core.integrations.s3 import S3EvidenceObjectStore
+from debate_core.integrations.s3.earlier_reports import S3EarlierReports
 
 if TYPE_CHECKING:  # pragma: no cover - import for the type checker only
     from mypy_boto3_s3.client import S3Client
@@ -78,10 +79,11 @@ def bucket(monkeypatch: pytest.MonkeyPatch, landscape_files: dict[str, bytes]) -
 
 @pytest.fixture
 def over_moto(bucket: S3Client, make_world: Any) -> Iterator[Any]:
-    world = make_world(landscape_objects=S3EvidenceObjectStore(bucket=BUCKET, client=bucket))
-    world.signed_in_student()
-    yield world
-    world.services.search_index.close()
+    with ThreadPoolExecutor(1) as threads:
+        world = make_world(landscape_objects=S3EarlierReports(bucket=BUCKET, client=bucket, threads=threads))
+        world.signed_in_student()
+        yield world
+        world.services.search_index.close()
 
 
 @pytest.fixture
@@ -323,6 +325,7 @@ def test_a_team_page_link_the_rule_would_not_build_is_text_in_the_school_view(
 
     assert re.findall(r'<a href="([^"]*)"', position) == [
         "/landscape/synthpolicy26/schools",
+        "/landscape/synthpolicy26/report/negative/invented-da",
         "https://opencaselist.com/synthpolicy26/Ashgrove/AB",
     ]
     for words in ("another caselist", "with a query", "a display name", "a deeper path", "plain http"):
@@ -349,6 +352,10 @@ EXPECTED_RECORDS: Final = [
     (
         "/landscape/synthpolicy26/report/negative",
         {"page": "report-part", "caselist": "synthpolicy26", "snapshot": "2026-10-20"},
+    ),
+    (
+        "/landscape/synthpolicy26/report/negative/invented-da",
+        {"page": "report-argument", "caselist": "synthpolicy26", "snapshot": "2026-10-20"},
     ),
     (SCHOOL_VIEW, {"page": "school-view", "caselist": "synthpolicy26", "snapshot": "2026-10-20"}),
     (
@@ -419,6 +426,7 @@ def test_no_record_names_a_school_team_code_or_position(student: Any) -> None:
         "/landscape/synthpolicy26/schools/oldfield/ef",
         "/landscape/synthpolicy26/positions/no-such-position",
         "/landscape/synthpolicy26/report/no-such-part",
+        "/landscape/synthpolicy26/report/negative/no-such-position",
     ],
 )
 def test_a_page_not_in_the_newest_bundle_writes_no_record(student: Any, path: str) -> None:

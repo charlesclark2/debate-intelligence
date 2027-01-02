@@ -2,9 +2,10 @@
 
 **Starting.** :meth:`CutJobService.submit` refuses in this order, all of it before the worker is started
 and so before any model call (ADR-0021 (2) and (4), `v1-e42-t03`): the same click again is the same job;
-cutting is off; the form; the hour's submissions; the link; then, in the one step that writes the job
-with its reservation, the switch again, a cut already running, the account's day, the team's day and
-month (:mod:`~debate_core.application.cut_jobs.spending`). Then the `cut-requested` audit record, then
+cutting is off; a coach stopped the account's cutting (`v1-e42-t24`); the form; the hour's submissions; the
+link; then, in the one step that writes the job with its reservation, the switch and the stop again, a cut
+already running, the account's day, the team's day and month
+(:mod:`~debate_core.application.cut_jobs.spending`). Then the `cut-requested` audit record, then
 the worker, with the job's id alone. A cut that cannot be audited is not started, as a card that cannot
 be is not sent.
 
@@ -240,6 +241,8 @@ class CutDesk:
     cuts_left: int
     recent: tuple[DeskCut, ...]
     """The student's own jobs of the last seven days that they have not removed, newest first."""
+    is_stopped: bool = False
+    """Whether a coach stopped this account's cutting (`v1-e42-t24`). Nothing of it is kept in a session."""
     own_limits: OwnLimits | None = None
     """How the account stands against its own limits, where it may go past them; None where it may not."""
 
@@ -291,6 +294,8 @@ class CutJobService:
             return job_id
         if not self._jobs.is_on():
             raise CutRefused(CutRefusal.TURNED_OFF, now)
+        if self._jobs.stopped_since(subject) is not None:
+            raise CutRefused(CutRefusal.STOPPED, now)
         # A mistake in the form alone is not one of the hour's submissions; from the link on, it is.
         sentence = checked_sentence(request.sentence)
         topic = _checked_topic(request.topic_id)
@@ -358,6 +363,7 @@ class CutJobService:
         ]
         return CutDesk(
             is_on=self._jobs.is_on(),
+            is_stopped=self._jobs.stopped_since(subject) is not None,
             cuts_left=self._caps.cuts_left(today),
             recent=tuple(sorted(recent, key=lambda cut: cut.created_at, reverse=True)),
             own_limits=self._own_limits(subject, role, now, today),

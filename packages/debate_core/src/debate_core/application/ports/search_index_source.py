@@ -75,7 +75,11 @@ class SearchIndexSource(Protocol):
         ...
 
     def stream_object(self, key: str) -> Iterator[bytes]:
-        """An object's bytes in order, in chunks. Closing the iterator releases the connection."""
+        """An object's bytes in order, in chunks of a megabyte at most.
+
+        An adapter may read ahead on threads of its own, within a bound it states. Closing the iterator, or
+        an error from it, leaves none of them running and no connection reading.
+        """
         ...
 
 

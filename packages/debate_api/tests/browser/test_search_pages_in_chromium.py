@@ -249,8 +249,9 @@ class Pilot:
         headers = {name: value for name, value in request.headers.items() if name.lower() != "host"}
         # Chrome's network stack adds Sec-Fetch-Site after Playwright intercepts the request, so it is
         # never here. Chrome sends `same-origin` for a request whose Origin is the page's own, and the
-        # gate checks it on every POST (v1-e39-t07's sign-out); a request from another origin gets none.
-        if headers.get("origin") == self.origin:
+        # gate checks it on every POST (v1-e39-t07's sign-out); a request from another origin gets none. It
+        # sends it with a plain form of the page's own too, whose Referer is the page (v1-e42-t32).
+        if headers.get("origin") == self.origin or headers.get("referer", "").startswith(self.origin + "/"):
             headers["sec-fetch-site"] = "same-origin"
         answer = self.client.request(
             request.method,
@@ -592,14 +593,17 @@ def test_copy_card_writes_the_clipboard_inside_the_click_before_the_fetch_answer
     button = page.get_by_role("button", name="Copy card").bounding_box()
     status = page.locator("[data-tub-copy-message]").bounding_box()
     bar = page.locator(".card-actions").bounding_box()
-    text = page.locator(".card-text").bounding_box()
-    assert button is not None and status is not None and bar is not None and text is not None
+    tag = page.locator("h1").bounding_box()
+    counts, text = page.locator(".card-counts").bounding_box(), page.locator(".card-text").bounding_box()
+    assert button is not None and status is not None and bar is not None and tag is not None
+    assert counts is not None and text is not None
     assert status["y"] < button["y"] + button["height"] and button["y"] < status["y"] + status["height"]
     assert status["x"] > button["x"] + button["width"]
-    # The bar holds Copy card's row and, since v1-e39-t08, the download's row below it; the card's
-    # text starts directly under the bar.
+    # The bar holds Copy card's row and, since v1-e39-t08, the download's row below it. It is above the tag,
+    # and the card's text is under the lines about its cite without touching them (v1-e42-t42).
     assert bar["y"] < button["y"] and button["y"] + button["height"] < bar["y"] + bar["height"]
-    assert 0 < text["y"] - (bar["y"] + bar["height"]) < 40
+    assert bar["y"] + bar["height"] < tag["y"]
+    assert 8 <= text["y"] - (counts["y"] + counts["height"]) < 40
 
 
 def test_a_card_no_longer_in_the_index_is_not_copied_and_says_so(chromebook: Pilot) -> None:
@@ -913,7 +917,7 @@ def test_exposure_a_whole_journey_logs_no_query_school_team_code_or_card_text(
             page.locator(".result-tag a").first.click()
             expect(page.locator(".card-label")).to_have_text("Disclosed evidence, not platform-verified")
             page.get_by_role("link", name="Back to results").click()
-            page.wait_for_url(second_page)
+            page.wait_for_url(f"{second_page}&again=1")
             expect(page.locator(".result")).to_have_count(3)
             page.goto(pilot.origin + world.card_path("featured"))
             expect(page.locator(".provenance").first).to_have_text(FEATURED_LINE)
@@ -1058,3 +1062,27 @@ def test_download_one_card_and_a_cart_by_keyboard_dropping_a_refused_card(pilot:
     assert pilot.foreign == []
     actions = [record.action.value for record in world.audit.records]
     assert actions.count("cards-downloaded") == 2, actions
+
+
+def test_adding_to_the_cart_sends_one_request_that_says_nothing_and_works_without_its_answer(
+    chromebook: Pilot,
+) -> None:
+    """`v1-e42-t30`: the count of cards added. The cart is the browser's, and holds the card either way."""
+    page = chromebook.page
+    sent: list[tuple[str, bytes | None]] = []
+    page.on("request", lambda one: sent.append((one.url, one.post_data_buffer)))
+    page.goto(chromebook.origin + chromebook.world.card_path("download"))
+    add, count = page.locator("button[data-tub-cart-add]"), page.locator("[data-tub-cart-count]")
+    address = chromebook.origin + "/cart/added"
+
+    for answered in (True, False):
+        if not answered:
+            page.route(address, lambda route: route.abort())
+        sent.clear()
+        with page.expect_request(address):
+            add.click()
+        expect(count).to_have_text("1 card")
+        add.click()
+        expect(page.locator("[data-tub-cart]")).to_be_hidden()
+        assert sent == [(address, None)], "nothing is sent when a card is taken out"
+    assert [one.status for one in chromebook.exchanges if one.url == address] == [204]

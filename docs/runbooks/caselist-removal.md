@@ -949,6 +949,50 @@ for the caselist's own, its shared and the unattributed cassettes, and the same 
 caselists' as before. Then tell the PM the caselist and the three counts, and nothing else, and in the
 request's register entry record that its cassettes were deleted, with the counts and no path.
 
+### The saved summaries of positions (E32)
+
+A model's summary of a position (`v1-e32-t70`) is printed in `schools.md`, which the removal deletes
+by itself in every bundle. It is also saved on this machine, in
+`<data dir>/landscape/position_summaries/<caselist>.jsonl`, and the next report prints the saved ones
+again. The calls recorded for the coach's test are cassettes, which the section above deletes. The
+test's own page, `<data dir>/landscape/position_summary_test/`, holds inputs and summaries of two
+caselists, so it goes whole. Nothing of these is in a bucket (`v1-e40-t57` decides a place for the
+saved file).
+
+The roles a model chose for cards no team labelled (`v1-e32-t76`) are saved beside them, in
+`<data dir>/landscape/card_roles/<caselist>.jsonl`: digests and roles, no tag. Their test is
+`<data dir>/landscape/card_role_test/`. Its pages and its own cassettes hold scrubbed tags of two
+caselists, so it goes whole too.
+
+After `DONE` for a removal that touched a caselist, and **before its report is published again**,
+delete them. Run the block for each environment the removal ran in, `dev` first, then with
+`REMOVAL_ENV=prod`. Change `hspolicy26` to the caselist the removal touched. It deletes only the files
+it names, an interrupted write's leftover among them, and prints no summary.
+
+**Operator command** (expected runtime seconds; deletes, and cannot be undone)
+Where: your Mac, anywhere
+```bash
+CASELIST=hspolicy26
+REMOVAL_ENV=dev
+LANDSCAPE="$HOME/.debate-research/${REMOVAL_ENV}/landscape"
+if [ -z "$(printf '%s' "$CASELIST" | grep -E '^[a-z]+[0-9]{2}$')" ]; then
+  echo "STOP: CASELIST is not a caselist"
+elif [ -d "$LANDSCAPE" ]; then
+  for NAME in "position_summaries/${CASELIST}.jsonl" "position_summaries/${CASELIST}.jsonl.incoming" position_summary_test \
+    "card_roles/${CASELIST}.jsonl" "card_roles/${CASELIST}.jsonl.incoming" card_role_test; do
+    if [ -e "$LANDSCAPE/$NAME" ]; then rm -r "${LANDSCAPE:?}/$NAME" && echo "deleted: $NAME"; else echo "nothing to delete: $NAME"; fi
+  done
+else
+  echo "nothing to delete: this Mac has no ${REMOVAL_ENV} landscape directory"
+fi
+```
+Success looks like six lines, each `deleted: …` or `nothing to delete: …`, or the one line for a
+machine with no landscape directory. **The check:** the block again prints `nothing to delete` for
+all six. If the coach saved marks from a test's page, delete `position-summary-marks.csv` and
+`card-role-picks-page-1.csv` and `-2.csv` from the Downloads folder too. When a test's folder was
+deleted before its marks were counted, tell the PM. In the request's register entry, record that the
+saved summaries and roles were deleted, with no position.
+
 ## The annual purge: landscape school views
 
 The annual purge's school-view steps, which were here, are in

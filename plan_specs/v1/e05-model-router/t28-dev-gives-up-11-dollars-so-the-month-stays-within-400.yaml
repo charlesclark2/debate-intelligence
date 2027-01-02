@@ -112,9 +112,10 @@ spec:
       description: >-
         The PM has read the plan before the apply, the read-back shows the budget, and the coach
         has set the Console's two limits. The report holds no billed amount (operator).
-        The first two were met on 2026-12-29. The Console's two limits are left.
+        The first two were met on 2026-12-29, and the coach confirmed the Console's two limits at
+        $229 on 2026-12-30.
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

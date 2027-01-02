@@ -3,14 +3,7 @@
 {% block main %}
 <nav class="back-link" aria-label="Back"><a href="{{ back_href }}">{{ back_words }}</a></nav>
 <article class="card" aria-labelledby="card-tag">
-<p class="card-label">Disclosed evidence, not platform-verified</p>
-<h1 id="card-tag" class="card-tag">{{ card.tag or "A card with no tag" }}</h1>
-<p class="card-cite-line">{{ card.cite }}</p>
-{% if season %}<p class="card-season">Earlier season: {{ season }}</p>{% endif %}
-{% if provenance_line %}<p class="provenance">{{ provenance_line }}</p>{% endif %}
-{% if source_link %}<p class="source-link"><a href="{{ source_link.url }}" target="_blank" rel="noopener noreferrer">{{ source_link.label }}<span class="new-tab"> (opens in a new tab)</span></a></p>{% endif %}
-<p class="card-counts">{{ counts }}</p>
-<div class="card-actions">
+<div class="card-actions" role="group" aria-labelledby="card-tag">
 <button type="button" data-tub-copy="{{ copy_href }}" aria-describedby="copy-help">Copy card</button>
 <span id="copy-help" class="copy-help">Keeps its formatting.</span>
 <span class="copy-status" data-tub-copy-message role="status"></span>
@@ -26,6 +19,13 @@
 {% else %}<p class="download-off">Download is off until the search's next weekly update. Copy card still works.</p>
 {% endif %}</div>
 </div>
+<p class="card-label">Disclosed evidence, not platform-verified</p>
+<h1 id="card-tag" class="card-tag">{{ card.tag or "A card with no tag" }}</h1>
+<p class="card-cite-line">{{ card.cite }}</p>
+{% if season %}<p class="card-season">Earlier season: {{ season }}</p>{% endif %}
+{% if provenance_line %}<p class="provenance">{{ provenance_line }}</p>{% endif %}
+{% if source_link %}<p class="source-link"><a href="{{ source_link.url }}" target="_blank" rel="noopener noreferrer">{{ source_link.label }}<span class="new-tab"> (opens in a new tab)</span></a></p>{% endif %}
+<p class="card-counts">{{ counts }}</p>
 <!--card-body-->
 {% if long_card %}
 <h2>Read aloud</h2>

@@ -310,7 +310,6 @@ spec:
       dependsOn:
       - ext-v1-e09-t29-v1-promoted-from-dev-to-main
       - t33
-      - t35
       - t38
       - t41
       - t07
@@ -960,5 +959,85 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e39-t41-a-first-sign-in-is-not-cut-off-at-five-minutes
+    - id: t42
+      kind: Task
+      name: 'A search finds earlier seasons'' cards without picking a season, and lists them lower'
+      description: >-
+        A search covers every season the site holds, with the most relevant cards first and
+        older seasons lower.
+      inputs:
+        specRef: plan_specs/v1/e39-evidence-search-pilot/t42-earlier-seasons-are-searched-without-picking-one.yaml
+        goalRef: v1-e39-t42-earlier-seasons-are-searched-without-picking-one
+      dependsOn:
+      - t18
+      - t35
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e39-t42-earlier-seasons-are-searched-without-picking-one reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e39-t42-earlier-seasons-are-searched-without-picking-one
+    - id: t43
+      kind: Task
+      name: 'A landscape report opens as a short list, and each argument has its own page'
+      description: >-
+        Each part of the report is a short list, and each argument opens on its own page.
+      inputs:
+        specRef: plan_specs/v1/e39-evidence-search-pilot/t43-each-argument-has-its-own-landscape-page.yaml
+        goalRef: v1-e39-t43-each-argument-has-its-own-landscape-page
+      dependsOn:
+      - t17
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e39-t43-each-argument-has-its-own-landscape-page reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e39-t43-each-argument-has-its-own-landscape-page
+    - id: t44
+      kind: Task
+      name: 'The first search after a cold start stays under 8 seconds through the season'
+      description: >-
+        A new environment's first search stays under 8 s with the cold start through the
+        season, by the ruled change.
+      inputs:
+        specRef: plan_specs/v1/e39-evidence-search-pilot/t44-the-first-search-stays-under-8-seconds-through-the-season.yaml
+        goalRef: v1-e39-t44-the-first-search-stays-under-8-seconds-through-the-season
+      dependsOn:
+      - t35
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e39-t44-the-first-search-stays-under-8-seconds-through-the-season reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e39-t44-the-first-search-stays-under-8-seconds-through-the-season
+    - id: t45
+      kind: Task
+      name: 'What a full class meets when it opens the site at once, and whether the limit is raised'
+      description: >-
+        More than ten people can open the site at once, or are told plainly to try again, by
+        the PM's ruling.
+      inputs:
+        specRef: plan_specs/v1/e39-evidence-search-pilot/t45-more-than-ten-people-can-open-the-site-at-once.yaml
+        goalRef: v1-e39-t45-more-than-ten-people-can-open-the-site-at-once
+      dependsOn:
+      - t35
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e39-t45-more-than-ten-people-can-open-the-site-at-once reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e39-t45-more-than-ten-people-can-open-the-site-at-once
 status:
   phase: Pending

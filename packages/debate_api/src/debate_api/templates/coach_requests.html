@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}{{ heading }} · Team evidence search{% endblock %}
+{% block page_assets %}
+<link rel="stylesheet" href="{{ cut_css }}">
+<script src="{{ cut_js }}" defer></script>{% endblock %}
+{% block main %}
+<nav class="back-link" aria-label="Back"><a href="/coach">Back to Coach</a></nav>
+<h1>{{ heading }}</h1>
+{% if requests is not none %}{% if reviews_open %}<h2>Requests</h2>
+{% endif %}{% if requests %}<ul class="result-list">
+{% for one, sent in requests %}<li class="result">
+<p id="request-{{ loop.index }}" class="request-words">{{ one.words }}</p>
+<p class="help">{{ one.username }} · {{ sent }}</p>
+{% if one.is_done %}<p class="cut-mark">Done</p>
+{% endif %}<div class="request-actions">
+{% if not one.is_done %}<form method="post" action="/coach/requests/{{ one.key }}/done">
+<button type="submit" class="secondary" aria-describedby="request-{{ loop.index }}">Mark as done</button>
+<p data-tub-message role="status"></p>
+</form>
+{% endif %}<form method="post" action="/coach/requests/{{ one.key }}/delete" data-tub-confirm="Delete this request? You can&#39;t bring it back.">
+<button type="submit" class="secondary" aria-describedby="request-{{ loop.index }}">Delete</button>
+<p data-tub-message role="status"></p>
+</form>
+</div>
+</li>
+{% endfor %}</ul>
+{% if older %}<p><a href="/coach/requests?before={{ older }}">Older requests</a></p>
+{% endif %}{% else %}<p>No requests yet.</p>
+{% endif %}{% endif %}{% if reviews is not none %}<h2>Reviews</h2>
+{% if reviews %}<ul class="result-list">
+{% for one, sent in reviews %}<li class="result">
+<p id="review-{{ loop.index }}">Has it helped you prepare in the last month? <strong>{{ one.helped.words }}</strong></p>
+{% if one.words %}<p>What should we fix or add first?</p>
+<p class="request-words">{{ one.words }}</p>
+{% endif %}<p class="help">{{ one.username }} · {{ sent }}</p>
+<div class="request-actions">
+<form method="post" action="/coach/reviews/{{ one.key }}/delete" data-tub-confirm="Delete this review? You can&#39;t bring it back.">
+<button type="submit" class="secondary" aria-describedby="review-{{ loop.index }}">Delete</button>
+<p data-tub-message role="status"></p>
+</form>
+</div>
+</li>
+{% endfor %}</ul>
+{% if older_reviews %}<p><a href="/coach/requests?reviews_before={{ older_reviews }}">Older reviews</a></p>
+{% endif %}{% else %}<p>No reviews yet.</p>
+{% endif %}{% endif %}{% endblock %}

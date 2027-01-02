@@ -11,11 +11,15 @@ ADR-0019 (c) 6 and 7 are measured by.
 * **Every `WARNING` and above**, from any logger, as before: the refusals the evidence-search runbook
   lists ("What a refusal looks like in the app log") keep their words, now with their level and
   logger in front.
-* **`INFO` from the index holder alone** (:data:`INFO_LOGGERS`): `search index <id> loaded in ...`
+* **`INFO` from the index holder** (:data:`INFO_LOGGERS`): `search index <id> loaded in ...`
   with its time and its bytes on `/tmp`, `search index <id> load parts: ...` with the time of each
-  step of that load (`v1-e39-t32`), `... closed and deleted`, and `search answered in <n> ms`.
+  step of that load (`v1-e39-t32`) and the speed its object arrived at (`v1-e39-t44`),
+  `... closed and deleted`, and `search answered in <n> ms`.
   They name an index id, a time and a size, never a query, a card or a user (gate item 4,
   :mod:`debate_core.application.search_index_holder`).
+* **And from the counting of how the site is used** (`v1-e42-t30`): how long the connection and the first two
+  writes of each copy of the function took. Never whose, or of what
+  (:mod:`debate_core.application.tub.usage_counting`).
 
 No other logger's `INFO` is let through. `INFO` is opened one logger at a time, each named here once
 what it logs at that level has been read, so a later `INFO` line elsewhere that named a card or a
@@ -35,7 +39,10 @@ __all__ = ["APP_LOG_FORMAT", "INFO_LOGGERS", "configure_app_logging"]
 APP_LOG_FORMAT: Final = "%(levelname)s %(name)s: %(message)s"
 """One line a record. CloudWatch adds the time; the Text log format adds nothing else."""
 
-INFO_LOGGERS: Final = ("debate_core.application.search_index_holder",)
+INFO_LOGGERS: Final = (
+    "debate_core.application.search_index_holder",
+    "debate_core.application.tub.usage_counting",
+)
 """The loggers whose `INFO` lines reach the app log. Each holds no query, card or user."""
 
 

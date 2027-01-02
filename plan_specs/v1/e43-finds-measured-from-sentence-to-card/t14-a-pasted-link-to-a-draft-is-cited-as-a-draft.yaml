@@ -1,0 +1,113 @@
+# TASK v1-e43-t14-a-pasted-link-to-a-draft-is-cited-as-a-draft - A pasted link to a draft is cited as a draft
+# Epic: E43 Finds Measured and Improved, from a Sentence to a Card | Release: v1.10 (Finds measured from sentence to card) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e43-t14-a-pasted-link-to-a-draft-is-cited-as-a-draft
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.10
+    debate/epic: v1-e43-finds-measured-from-sentence-to-card
+  annotations:
+    debate/title: "A pasted link to a draft is cited as a draft"
+spec:
+  # Filed by the PM, 2026-12-31, from the rulings on v1-e43-t05's proposal.
+  description: >-
+    **Why.** A repository often holds a draft of an article, or the version a journal accepted
+    before its final editing. When a person pastes such a link, today's cite rules can put the
+    journal's name and date on it, although the words may differ from what the journal printed.
+    v1-e43-t05 asked the same of copies that a search names, and stopped at its free check on
+    2026-12-31, so nothing of it is built. This task stands on its own.
+    **What changes.** For a link that a person pastes, in the command line or on the site, a
+    copy that isn't stated to be the published version doesn't take the journal's name or date.
+    Both stay gaps, and the cite and the card say which version it is. The session proposes
+    those words, and the coach approves them before the merge. When the page or the record says
+    that it is the published version, the cite stays as it is today.
+    **The session first counts the cases.** It says how many stored dev sources this changes, by
+    id, and what tells a draft from the published version on each. If a rule would take the
+    right publication or date off a true published copy, it is narrowed, or the session stops
+    and asks.
+    **When.** Any time after v1-e09-t88, whose rules for a PDF's cover and DOI it builds on. It
+    never runs beside a task that changes the same cite reader: v1-e09-t99, t100, t102, t103 or
+    t105, or v1-e42-t10.
+  priority: 3
+  constraints:
+    packages:
+      - debate_core.application
+      - debate_core.evidence
+      - debate_core.retrieval
+      - debate_core.integrations
+      - packages/debate_core/tests
+      - debate_cli
+      - packages/debate_cli/tests
+      - debate_workers
+      - packages/debate_workers/tests
+      - debate_api
+      - packages/debate_api/tests
+      - docs/guides
+    forbidden:
+      - "A cite that calls a draft the published version, or a field verified that was not before"
+      - "A version guessed from the site's name alone"
+      - "A title, a link or a word of a stored article in the repository"
+      - "A golden snapshot remade"
+      - "A live model call or a live request by a session or a test"
+  context:
+    - kind: TaskRef
+      name: v1-e09-t88-a-pdfs-cover-sheet-or-doi-confirms-its-cite
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        A pasted repository link whose copy is stated to be a draft or the accepted version, or
+        whose version isn't stated, gives a cite with the journal's name and date as gaps and
+        the approved words, by tests shown failing first on made-up pages.
+    - id: ac2
+      description: >-
+        A pasted link to a copy stated to be the published version, and a pasted link to the
+        journal's own page, give the cite they give today, by tests.
+    - id: ac3
+      description: >-
+        The command line and the site say the same for the same link, by tests.
+    - id: ac4
+      description: >-
+        The 43 eval cards and the stored dev sources are compared before and after, each change
+        is read by hand and listed by id, and no true published copy loses its publication or
+        date.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e43-t14-a-pasted-link-to-a-draft-is-cited-as-a-draft-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.10
+    debate/epic: v1-e43-finds-measured-from-sentence-to-card
+spec:
+  description: >-
+    A card cut from a repository link that a person pastes doesn't get the journal's name and
+    date unless the copy is the published version.
+  goalRef:
+    name: v1-e43-t14-a-pasted-link-to-a-draft-is-cited-as-a-draft
+  graph:
+    nodes:
+      - id: a-draft-is-cited-as-one
+        kind: Task
+        name: Pasted drafts are cited as drafts
+        description: >-
+          A card cut from a repository link that a person pastes doesn't get the journal's name
+          and date unless the copy is the published version.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Pasted drafts are cited as drafts checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, packages/debate_cli/tests, -k, cite or citation]
+status:
+  phase: Pending

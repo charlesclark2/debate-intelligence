@@ -1,0 +1,93 @@
+# TASK v1-e09-t106-the-note-knows-an-author-cited-by-an-initial - The note on missing credentials knows an author who is cited by an initial
+# Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e09-t106-the-note-knows-an-author-cited-by-an-initial
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+  annotations:
+    debate/title: "The note on missing credentials knows an author who is cited by an initial"
+spec:
+  # Filed by the PM, 2026-12-31, from the review of v1-e42-t10.
+  description: >-
+    **Why.** The review of v1-e42-t10's second part found this. When a cite gives an author's
+    first name as an initial, and the credentials found for that author carry the whole name,
+    the note that `cut` prints says that the author has no credentials. The cite is right and
+    the note is wrong.
+    **What is built.** The note takes an initial and a whole first name for the same author when
+    the last name is the same and only one of the cite's authors fits. When two could fit, the
+    note stays as it is today. The note alone changes, never the cite.
+    **When.** After v1-e09-t102. It changes `author_sources.py`, so it never runs beside
+    v1-e09-t89, t102 or t103. No proposal is needed.
+  priority: 3
+  constraints:
+    packages:
+      - debate_core.application
+      - debate_core.evidence
+      - packages/debate_core/tests
+      - debate_cli
+      - packages/debate_cli/tests
+    forbidden:
+      - "A cite or its credentials changed"
+      - "A credential given to an author because of a last name alone"
+      - "A live model call or a live request by a session or a test"
+  context:
+    - kind: TaskRef
+      name: v1-e09-t101-a-role-that-is-not-the-authors-is-refused
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t102-credentials-printed-in-papers-and-pdfs-are-read
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        With an author cited by an initial and credentials under the whole name, the note names
+        nobody as lacking credentials, by a test shown failing first with made-up names.
+    - id: ac2
+      description: >-
+        An author who truly has none is still named, and so are two authors with one last name
+        whom an initial can't tell apart, by tests.
+    - id: ac3
+      description: >-
+        No cite changes: the 43 eval cards keep theirs, by replay with no request.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e09-t106-the-note-knows-an-author-cited-by-an-initial-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+spec:
+  description: >-
+    The cut command's note doesn't say that an author has no credentials when the cite has them
+    under the author's whole name.
+  goalRef:
+    name: v1-e09-t106-the-note-knows-an-author-cited-by-an-initial
+  graph:
+    nodes:
+      - id: the-note-knows-an-initial
+        kind: Task
+        name: Initials are known
+        description: >-
+          The cut command's note doesn't say that an author has no credentials when the cite has
+          them under the author's whole name.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Initials are known checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, packages/debate_cli/tests, -k, author_sources or credentials]
+status:
+  phase: Pending

@@ -126,7 +126,9 @@ This applies to release v1.9, in dev and prod. No part of it changes the search 
      fetched *(amended by the PM, 2026-12-22: this said "at most 3 articles tried", and many publishers
      refuse an AWS address before anything is spent)*. *Amended 2026-12-28 (`v1-e42-t26`):* when none is verified, the job
      gives the first card that lacks only parts of its cite ([(6) 3](#6-the-card-no-added-line-in-the-copy-its-origin-on-the-page)).
-     It gives it also when a limit, the clock or the switch stopped the job after that card was made.
+     It gives it also when a limit, the clock or the switch stopped the job after that card was made. *Amended 2026-12-31
+     (`v1-e42-t34`):* an article too long for what is left of the job's $0.75 is passed over for the next one
+     ([(2)](#2-spending-reserved-before-the-job-held-again-before-each-call)).
    - *A link:* that one article is fetched and cut for the sentence the student gives with it. The
      sentence is required, because the pipeline cuts an article *for* an argument.
    - Both run the same `debate_core` services as `find` and `cut`. The worker adds only their wiring.
@@ -210,7 +212,9 @@ one is refused as too long.
 *Amended 2026-12-28 (`v1-e42-t25`, the PM's ruling of that day).* **The guard's input bound is measured for four calls:**
 `card.select` 1.1.0, `card.markup` 2.0.0 and one repair of each, on Sonnet 4.6. It is 6,000 tokens for the prompt's wording, plus 0.35
 tokens a byte for a selection or 0.65 for a markup, where the text is ordinary English. All other text, and every other
-prompt, version and model, keeps one token a byte. The first call can now take about 463 KB from a link and 417 KB from a sentence, and
+prompt, version and model, keeps one token a byte, and `cite.choose`, `search.claim` and one repair of each have the same 6,000
+tokens on top of that *(corrected 2026-12-31, `v1-e42-t10`, and 2027-01-01, `v1-e42-t41`: this left out `cite.choose` and then
+`search.claim`, whose bounds have counted their wording since those tasks)*. The first call can now take about 463 KB from a link and 417 KB from a sentence, and
 a selection with its repair about 243 KB and 217 KB. The $0.75 and the 16,384 tokens of answer are unchanged. On 1,068 saved calls the
 real count was at most 67% of the bound.
 
@@ -232,6 +236,35 @@ them has that much unspent.
 
 *Amended 2026-12-28 (`v1-e05-t28`, the coach's decision of that day).* Dev gives up $11, so the $400 is dev's $239, prod's $100,
 hosting's $50 and $11 kept for exactly this: the two months' worst case, $7.22 + $3.61 = $10.83.
+
+*Amended 2026-12-31 (`v1-e05-t26`, the PM's ruling of that day).* **Claude's prices on Bedrock are 10% above the ones used
+until now.** Our routes go through `us.` profiles, which pay AWS's regional price: $3.30 and $16.50 per million tokens on
+Sonnet 4.6. The $0.75 and the 16,384 tokens of answer stay, so shorter articles fit them:
+
+| The longest article, in ordinary English | From a link | From a sentence |
+|---|---|---|
+| The first call | About 398 KB, was 463 | About 352 KB, was 417 |
+| A selection with its repair | About 206 KB, was 243 | About 180 KB, was 217 |
+
+All 40 golden cards still fit with every call repaired: the highest need is $0.685, from $0.623. The 204,000-character article's
+repair no longer fits from a sentence ($0.787), and does from a link ($0.733). One call can now take a cut at most $0.85 over
+its $0.75, so the table of what each limit could be passed by still holds, and so does the $11.
+
+*Amended 2026-12-31 (`v1-e42-t34`).* **A cut from a sentence goes on past an article too long for what is left of its $0.75.** Until
+now the first refused call ended the job.
+
+- **Only the job's own $0.75 lets it go on.** The team's or the environment's day or month, a call with no price, a provider's
+  spending limit, the clock and the switch each end the job as before. So does every refused call of `find`, `search --auto-cut` and
+  `daily --auto-cut`.
+- **It starts no article once less than $0.2973 is left.** No article, however short, could then give a card: the guard must hold
+  $0.2901 for the second of a card's calls, and the first has really cost $0.0072 or more. The worker works the figure out from the
+  routes, the prices and the guard's own bounds, so it moves with them. It counts the credentials' call too, which needs $0.0317 in
+  all. A card whose credentials' call no longer fits is given with the cite its article states, as before.
+- **No limit is raised.** The reservation is still one $0.75, money spent stays spent, and an article passed over is one of the 3 that
+  may be cut.
+- **What it ends as.** Whatever ended the job names it. If nothing did, and there is no card, one article passed over for its size
+  makes it `LIMIT_REACHED`, whatever the other articles came to. The debater reads the same words as before, and the day's count
+  comes back by the same rule.
 
 **The one gap** is a cut of unknown cost. It keeps $0.75, so an excess in it is not counted, and the log can't show it because no token count
 came back. AWS's own budget alerts are what would show it.
@@ -343,7 +376,8 @@ lookup fails the figures still print.
    `tub users add`. `tub users list` shows who has it. The coach's `TubAccounts` permission set already
    allows the group calls.
 3. **The grant reaches the session within five minutes,** because the app re-reads the groups when it
-   revalidates. Taking it away works the same way. For an immediate stop, use the switch.
+   revalidates. Taking it away works the same way. For an immediate stop, use the switch, or for one student
+   the coach's stop below.
 4. **Without the group,** the navigation shows no Cut a card link, and every cutting route answers 404.
    The check is an access level on the route, beside the existing ones, so the authorization matrix
    covers it.
@@ -352,6 +386,21 @@ lookup fails the figures still print.
    proposal.)* *Amended 2026-12-29 (`v1-e42-t18`):* where the environment allows it, which is dev, the coach may choose one more
    cut past the cuts and dollars a day and the six submissions an hour, and never past the team's caps. The role is the signed-in
    session's. The same choice from a student's account, or in prod, is refused and reserves nothing.
+
+*Amended 2026-12-30 (`v1-e42-t24`).* **A coach can stop one student's cutting at once, from a cut's page on the site.** The stop is an
+item of its own in the job table, `HOLD#<account>` / `STOP`: a yes or a no, and when it was set. The transaction that starts a cut
+checks it, so it holds from the student's next request and no session has to be renewed.
+
+- **It is apart from the grant.** A student cuts only with the switch on, the grant given and no stop. The site makes and ends stops
+  and never touches the grant. `tub users cutting on` gives the grant, leaves a stop standing and says so. With `--end-stop` it ends
+  the stop too. `off` takes the grant back and leaves a stop as it is.
+- **It has no end.** Only a coach's giving back ends it. The item has no `expires_at`, and neither has the account's running place while
+  the stop stands. Only the removal of the account gives the stop an expiry, once the account is gone. A cut that is running finishes.
+- **It shuts the account's running place in the same transaction,** because a tub from before this change asks nothing else. So such a
+  tub refuses a stopped student too, with the sentence for a cut that is already running.
+- **It names a student only by one of their cuts,** so a coach's own account can't be stopped. If it can't be read, no cut starts.
+- **No permission changed.** The tub may already read, check and write any item of the table and delete none, and `TubAccounts` may read
+  and update `HOLD#` items. So a stop that ended stays as an item that says no.
 
 ### (4) Limits against abuse
 
@@ -401,6 +450,10 @@ before the page is sent, as the other two are. `student-cuts-listed` now stands 
 
 *Amended 2026-12-29 (`v1-e42-t29`).* It also gains `cut-spending-viewed`: a coach opened the page of spending. It is written before the
 page is sent, and holds the coach's subject and role, with no figure and no other account.
+
+*Amended 2026-12-30 (`v1-e42-t24`).* It also gains `student-cutting-stopped` and `student-cutting-given-back`. Each holds the coach's
+subject and role and the student's opaque subject, and names no cut. A stop is made first and recorded second. Giving back is
+recorded first and done second. One ended with `tub users cutting on --end-stop` has no coach's subject, as no command's record has.
 
 ### (5) Data: what is sent, what is kept, for how long
 
@@ -565,6 +618,18 @@ fail.
    underlining's second question, which the PM ruled in on 2026-12-26. The key's home is Parameter Store, stored by the coach
    ([the runbook](../runbooks/cut-worker.md#the-anthropic-key-v1-e42-t14)). Only a job with such a route reads it. A call that
    fails there ends the job, and is never sent to another provider or model.
+9. **Added 2026-12-31 (`v1-e42-t10`, the PM's rulings of 2026-12-30 and 2026-12-31): a model may write a web card's
+   credentials.** When the article's own data gives a confirmed author none, the worker asks `cite.choose` for them, at the
+   version pinned under `high_volume` in `config/promoted.yaml`: 1.1.0 since 2026-12-31. With none pinned it asks nothing.
+   - **The credentials alone.** The answer's author and date are never used, so a finished card gets no new gap. Only words
+     the article says about that author are kept, and they are never verified. The card's page says that an AI model wrote
+     them. The copy and the file have them with no mark.
+   - **The article alone.** No page that the article links to is asked for, the author's own among them. That needs a sentence
+     in the data-use policy first, which the coach approves. An arXiv paper's abstract page is read as point 9 of (1) says.
+   - **Amazon alone.** The call and its repair go to Haiku 4.5 on Bedrock. The worker refuses to start on a file that routes
+     either to another provider, and a test refuses another model.
+   - **No failure costs a card.** Whatever fails, the card keeps the cite the article gives, and the job ends as it would
+     have. The call is inside the job's $0.75, and one that might not fit is not sent.
 
 ### (8) The way in: a link on wfbdebate.com to tub.wfbdebate.com
 

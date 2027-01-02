@@ -35,6 +35,7 @@ from debate_core.application.tub.sessions import (
     transaction_is_current,
 )
 from debate_core.application.tub.sign_in import SignInDecision, sign_in_decision
+from debate_core.testing.fakes.cut_jobs import InMemoryCutJobStore
 
 NOW = datetime(2026, 11, 2, 15, 0, tzinfo=UTC)
 
@@ -355,7 +356,10 @@ class RecordingAudit:
 def administration() -> tuple[AccountAdministration, RecordingDirectory, RecordingAudit]:
     directory, audit = RecordingDirectory(), RecordingAudit()
     directory.accounts["debater.one"] = DirectoryAccount("debater.one", "sub-1", frozenset({"student"}), True)
-    return AccountAdministration(directory=directory, audit=audit, clock=lambda: NOW), directory, audit
+    accounts = AccountAdministration(
+        directory=directory, audit=audit, clock=lambda: NOW, stops=lambda: InMemoryCutJobStore()
+    )
+    return accounts, directory, audit
 
 
 @pytest.mark.parametrize(
@@ -401,7 +405,7 @@ def test_add_puts_the_account_in_its_role_and_the_fallback_group_when_asked() ->
 def test_cutting_is_given_and_taken_back_by_the_group_and_recorded(allowed: bool) -> None:
     accounts, directory, audit = administration()
 
-    accounts.set_cutting("debater.one", allowed=allowed)
+    (accounts.give_cutting if allowed else accounts.take_cutting_back)("debater.one")
 
     changed = "add-to-card-cutting" if allowed else "remove-from-card-cutting"
     assert directory.calls == [("get", "debater.one"), (changed, "debater.one")]

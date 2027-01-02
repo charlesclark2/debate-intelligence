@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 import logging
 import threading
-from collections.abc import Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from datetime import datetime, timedelta
@@ -46,7 +46,7 @@ from debate_core.application.cut_jobs.record import (
     failure_message,
 )
 from debate_core.application.cut_jobs.service import CutJobService, CutRefused, CutRequest
-from debate_core.application.cut_jobs.spending import LONGEST_JOB, WEB_CUT_CAPS, CutRefusal
+from debate_core.application.cut_jobs.spending import LONGEST_JOB, WEB_CUT_CAPS, CutRefusal, Tally
 from debate_core.application.errors import (
     StoreAccessDenied,
     StoreCredentialsExpired,
@@ -220,10 +220,10 @@ class AllReserveAtOnce:
     So each has read all it will read, and each transaction is then whole, as the service's are.
     """
 
-    def __init__(self, client: Any, callers: int) -> None:
+    def __init__(self, client: Any, callers: int, before_any: Callable[[], None] | None = None) -> None:
         self._client = client
         self._whole = threading.Lock()
-        self._ready = threading.Barrier(callers, timeout=30)
+        self._ready = threading.Barrier(callers, before_any, timeout=30)
         self._asked = threading.local()
 
     def __getattr__(self, name: str) -> Any:
@@ -282,11 +282,121 @@ def test_two_web_cuts_the_coach_chooses_past_the_limit_at_once_start_one(
     assert (team.cuts, team.committed_microusd, team.past_limit) == (2, 1_550_000, 1)
 
 
+class _WithoutTheStop:
+    """A DynamoDB client of a tub from before `v1-e42-t24`: its transactions ask nothing of a stop. Every
+    other write of `create` is that build's, word for word."""
+
+    def __init__(self) -> None:
+        self._client = build_dynamodb_client(region=REGION)
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._client, name)
+
+    def transact_write_items(self, *, TransactItems: Sequence[Mapping[str, Any]]) -> Any:
+        asked = [write for write in TransactItems if "'STOP'" not in str(write)]
+        return self._client.transact_write_items(TransactItems=asked)
+
+
+@pytest.mark.parametrize("running", [False, True], ids=["nothing-running", "a-cut-running"])
+def test_a_tub_from_before_the_coachs_stop_starts_no_cut_for_a_stopped_student(
+    dynamodb_store: DynamoDbCutJobStore, running: bool
+) -> None:
+    """`v1-e42-t24`: the moment of a deploy, and a tub put back to the build before it."""
+    older = DynamoDbCutJobStore(cast(Any, _WithoutTheStop()), table=TABLE)
+    dynamodb_store.turn(on=True, at=CREATED_AT)
+    job = reserve(dynamodb_store, a_cut_job()) if running else None
+    dynamodb_store.stop_cutting(ACCOUNT, at=CREATED_AT)
+
+    def asks_the_older_tub(after: timedelta, instead_of: str | None = None) -> CutCreation:
+        asked = a_cut_job("2" * 32, created_at=CREATED_AT + after)
+        return older.create(asked, caps=ROOMY_CAPS, instead_of=instead_of)
+
+    refused = CutCreation(CutRefusal.ALREADY_RUNNING)
+    assert asks_the_older_tub(timedelta()) == refused, "no job is named, so none is put out of the place"
+    if job is not None:
+        older.claim(JOB_ID, claim_id="c", now=CREATED_AT)
+        assert older.finish(job, claim_id="c", end=DONE), "it settles though its place is taken"
+    assert asks_the_older_tub(timedelta(days=400), instead_of=JOB_ID) == refused
+
+    dynamodb_store.give_cutting_back(ACCOUNT, at=DONE.at)
+
+    assert asks_the_older_tub(timedelta(days=1)) == CutCreation()
+
+
+def test_a_coachs_stop_is_one_item_that_no_time_ends(dynamodb_store: DynamoDbCutJobStore, table: Any) -> None:
+    """The table erases what has an `expires_at`, so neither the stop nor the place it shuts may have one."""
+    reserve(dynamodb_store, a_cut_job())
+
+    def items_of_the_account() -> dict[str, set[str]]:
+        found = [item for item in table.scan()["Items"] if item["pk"] == f"HOLD#{ACCOUNT}"]
+        return {item["sk"]: set(item) - {"pk", "sk"} for item in found}
+
+    dynamodb_store.forget_stop(ACCOUNT, until=CREATED_AT)
+    assert items_of_the_account().keys() == {"RUNNING"}, "there was none to erase, and none is made"
+
+    dynamodb_store.stop_cutting(ACCOUNT, at=CREATED_AT)
+    kept = items_of_the_account()
+    assert kept["STOP"] == {"stopped", "changed_at"}
+    assert "expires_at" not in kept["RUNNING"]
+
+    dynamodb_store.forget_stop(ACCOUNT, until=DONE.at)
+    assert items_of_the_account()["STOP"] == {"stopped", "changed_at", "expires_at"}
+    assert dynamodb_store.stopped_since(ACCOUNT) == CREATED_AT, "it stands until it is erased"
+
+
+def test_a_second_stop_shuts_the_place_that_the_first_one_gave_back_without_an_end(
+    dynamodb_store: DynamoDbCutJobStore, table: Any
+) -> None:
+    """Giving cutting back leaves the place with an `expires_at` and no cut in it. Erased with a new stop
+    still standing, it would be open again to a tub from before `v1-e42-t24`."""
+
+    def place() -> dict[str, Any]:
+        return table.get_item(Key={"pk": f"HOLD#{ACCOUNT}", "sk": "RUNNING"})["Item"]
+
+    dynamodb_store.stop_cutting(ACCOUNT, at=CREATED_AT)
+    dynamodb_store.give_cutting_back(ACCOUNT, at=DONE.at)
+    assert "expires_at" in place() and "held_by" not in place()
+
+    dynamodb_store.stop_cutting(ACCOUNT, at=DONE.at)
+
+    assert "expires_at" not in place()
+
+
+def test_a_stop_this_build_cannot_read_starts_no_cut(dynamodb_store: DynamoDbCutJobStore, table: Any) -> None:
+    dynamodb_store.turn(on=True, at=CREATED_AT)
+    table.put_item(Item={"pk": f"HOLD#{ACCOUNT}", "sk": "STOP", "stopped": "yes"})
+
+    assert dynamodb_store.create(a_cut_job(), caps=ROOMY_CAPS) == CutCreation(CutRefusal.STOPPED)
+    with pytest.raises(StoreUnavailable):
+        dynamodb_store.stopped_since(ACCOUNT)
+
+
+def test_two_web_cuts_asked_for_as_the_coach_stops_the_student_are_both_refused(
+    dynamodb_store: DynamoDbCutJobStore,
+) -> None:
+    """`v1-e42-t24`. Each has read that there is no stop, and the coach's lands before either writes."""
+    dynamodb_store.turn(on=True, at=CREATED_AT)
+
+    def the_coach_presses_stop() -> None:
+        dynamodb_store.stop_cutting(ACCOUNT, at=CREATED_AT)
+
+    answers, started = _two_press_cut_at_once(
+        (ACCOUNT, ACCOUNT), Role.STUDENT, before_either=the_coach_presses_stop
+    )
+
+    assert (answers, started) == ([CutRefusal.STOPPED] * 2, [])
+    assert dynamodb_store.team_day(DAY) == (Tally(), frozenset())
+
+
 def _two_press_cut_at_once(
-    accounts: tuple[str, str], role: Role, *, past_limit: bool = False
+    accounts: tuple[str, str],
+    role: Role,
+    *,
+    past_limit: bool = False,
+    before_either: Callable[[], None] | None = None,
 ) -> tuple[list[str | CutRefusal], list[str]]:
     """What each of two submissions in dev was answered, and the jobs a worker was started for."""
-    client = cast(Any, AllReserveAtOnce(build_dynamodb_client(region=REGION), 2))
+    client = cast(Any, AllReserveAtOnce(build_dynamodb_client(region=REGION), 2, before_either))
     worker = RecordingCutWorkerStarter()
     service = CutJobService(
         jobs=DynamoDbCutJobStore(client, table=TABLE),

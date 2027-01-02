@@ -8,11 +8,13 @@ say what each test needs. The whole pipeline on recorded pages is the worker's o
 
 from __future__ import annotations
 
+import asyncio
+import json
 import logging
 import zipfile
 from collections.abc import AsyncGenerator, Callable, Mapping, Sequence
 from contextlib import asynccontextmanager
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field, fields, replace
 from datetime import datetime, timedelta
 from io import BytesIO
 from typing import Any, Final
@@ -24,15 +26,18 @@ from tests.fixtures.card import card_world
 from tests.fixtures.card.card_world import REPOSITORY_ROOT, CardWorld, paragraphs_of
 from tests.fixtures.card.every_page_router import EVERY_PAGE_SELECTION, EveryPageRouter
 
+from debate_core.application import citation_service
 from debate_core.application.article_fetch import FetchReport, SnapshotSummary
 from debate_core.application.batch_cut_service import Cutting
 from debate_core.application.budget import BudgetExceededError
 from debate_core.application.card_selection import CardSelector
 from debate_core.application.card_types import CardFailure, CardFailureReason, CutRequest, CutResult
 from debate_core.application.citation_service import CitationResolution, CitationService
+from debate_core.application.cite_choice import CITE_CHOOSE_PROMPT_ID, CiteChooser
 from debate_core.application.claim_reading import ClaimReading
-from debate_core.application.cut_jobs import runner
+from debate_core.application.cut_jobs import limits, runner
 from debate_core.application.cut_jobs.finished_card import FinishedCard
+from debate_core.application.cut_jobs.limits import MoneyForACard
 from debate_core.application.cut_jobs.record import (
     CutCost,
     CutFailure,
@@ -55,15 +60,17 @@ from debate_core.application.export_service import ExportService
 from debate_core.application.federated_ranking import RankedCandidate
 from debate_core.application.federated_search import SearchTopics
 from debate_core.application.federated_search_types import SearchOutcome, SearchRequest
+from debate_core.application.find_meter import cost_of_a_call
 from debate_core.application.ports.cite_pages import CitePage, CitePages, CitePageUnavailable
 from debate_core.application.ports.model_router import ModelRouter
 from debate_core.application.ports.passage_check import PassageChecker
-from debate_core.application.structured_output import StructuredOutputGuard
+from debate_core.application.structured_output import StructuredOutputGuard, repaired_prompt_id
 from debate_core.application.tub.audit import AuditAction, AuditRecord
 from debate_core.domain import (
     AccessStatus,
     Card,
     CitationField,
+    DatedCredential,
     SearchStatus,
     SpanStyle,
     VerificationStatus,
@@ -199,7 +206,9 @@ class CredentialsNobodyConfirmed:
         credentials = CitationField[str](
             value="professor of stone", source=CitationFieldSource.MODEL, raw="professor of stone"
         )
-        cite = result.card.citation.evolve(author_credentials=credentials)
+        names = result.card.citation.authors.value or ()
+        dated = tuple(DatedCredential(credentials="professor of stone", author=name) for name in names)
+        cite = result.card.citation.evolve(author_credentials=credentials, credentials_dated=dated)
         return replace(result, card=result.card.evolve(citation=cite))
 
 
@@ -222,6 +231,9 @@ class Stage:
     """Whether a card with every word underlined is then asked about again."""
     search_status: SearchStatus = SearchStatus.COMPLETE
     spent: float | None = 0.25
+    spent_by_article: Sequence[float] = ()
+    """When set, what the job has spent before its first article, by the end of it, and so on."""
+    money: MoneyForACard | None = MoneyForACard(limit_usd=0.75, least_usd=0.3)
     card_types: frozenset[CardType] = frozenset()
     now: datetime = CREATED_AT + timedelta(seconds=3)
     each_fetch_takes: timedelta = timedelta(0)
@@ -235,6 +247,8 @@ class Stage:
     credentials_unconfirmed: bool = False
     unconfirmed: Sequence[Sequence[str]] = ()
     """The cite fields each cut's page only guesses at, in the order they are cut."""
+    asks_for_credentials: bool = False
+    """Whether each cite's credentials are asked for, as a web cut's will be (`v1-e42-t10`)."""
     cites_have_pages: bool = False
     """Whether each cut asks for a page for its cite."""
     pages_asked: list[bool] = field(default_factory=list[bool])
@@ -250,6 +264,8 @@ class Stage:
     passages: PassageChecker | None = None
     off_after: int | None = None
     """How many articles are fetched before the coach turns cutting off."""
+    kept: int | None = None
+    """How many of `pages` the search keeps: the rest are its `further_ranked`. None keeps them all."""
 
     def turn_off_after(self, fetched: int) -> None:
         if self.off_after == fetched:
@@ -298,6 +314,16 @@ class Stage:
             ),
             passages=self.passages,
         )
+        if self.asks_for_credentials:
+            asking = CitationService(
+                articles=self.world.articles,
+                snapshots=self.world.snapshots,
+                edit_log=self.world.edit_log,
+                chooser=CiteChooser(guard=StructuredOutputGuard(router, self.world.registry)),
+                credentials_only=True,
+                linked_pages=False,
+            )
+            self.world.service.resolve = asking.resolve  # pyright: ignore[reportAttributeAccessIssue]
         if self.unconfirmed:
             guessed = PartsNobodyConfirmed(self.world.service, self.unconfirmed)
             self.world.service.resolve = guessed.resolve  # pyright: ignore[reportAttributeAccessIssue]
@@ -318,7 +344,9 @@ class Stage:
                 export=self.export(),
                 profile=PROFILE,
                 spend=self,
+                money=self.money,
                 card_types=self.card_types,
+                short_text_characters=2500,
             )
         finally:
             self.closed += 1
@@ -337,6 +365,8 @@ class Stage:
         self.records.append(record)
 
     def usd(self) -> float | None:
+        if self.spent_by_article:
+            return self.spent_by_article[min(len(self.fetched), len(self.spent_by_article) - 1)]
         return self.spent
 
     async def read(self, sentence: str, *, topic_id: str) -> ClaimReading:
@@ -360,7 +390,8 @@ class Stage:
             candidates=(),
             results=(),
             provider_health=(),
-            ranked_candidates=ranked,
+            ranked_candidates=ranked[: self.kept],
+            further_ranked=ranked[self.kept :] if self.kept is not None else (),
         )
 
     async def retrieve(self, url: str) -> FetchReport:
@@ -385,13 +416,25 @@ class Stage:
             reason="read",
             evidence=None,
             fetched=True,
-            snapshot=SnapshotSummary.model_construct(snapshot_id=snapshot.snapshot_id),
+            snapshot=SnapshotSummary.model_construct(
+                snapshot_id=snapshot.snapshot_id, extractor_version=snapshot.extractor_version
+            ),
         )
 
 
 # ------------------------------------------------------------------------------------------------
 # A verified card
 # ------------------------------------------------------------------------------------------------
+
+
+async def test_a_web_cut_never_goes_on_to_the_results_past_the_ones_its_search_keeps() -> None:
+    """v1-e43-t13 is `find`'s: a web cut tries what the search kept, inside its own limits, as before."""
+    stage = Stage({"a": Refused(), "b": Refused(), "news": VERIFYING}, kept=2)
+
+    job = await stage.run()
+
+    assert stage.fetched == [url("a"), url("b")]
+    assert job.failure is CutFailure.ARTICLE_NOT_READABLE
 
 
 async def test_a_cut_job_from_a_sentence_ends_with_a_verified_card() -> None:
@@ -496,6 +539,19 @@ async def test_a_cut_job_whose_card_lacks_only_parts_of_its_cite_gives_it_with_t
     shown = [p.text for p in docx.Document(BytesIO(stage.results.documents[JOB_ID])).paragraphs]
     assert shown[:2] == [card.tag, expected], "no banner, and no mark but the cite's own"
     assert "".join(shown[2:]).replace("\n", "") == card.evidence_text.replace("\n", "")
+
+
+async def test_a_cut_job_keeps_no_name_of_a_withheld_author_beside_their_credentials() -> None:
+    """In the stored card and every part of the Word file, its hidden data included (`v1-e42-t10`)."""
+    stage = Stage(unconfirmed=[("authors",)], credentials_unconfirmed=True)
+
+    assert (await stage.run()).cite_gaps == ("authors",)
+
+    with zipfile.ZipFile(BytesIO(stage.results.documents[JOB_ID])) as parts:
+        file = "".join(parts.read(name).decode() for name in parts.namelist())
+    written = {"stored card": stage.results.manifests[JOB_ID].decode(), "Word file": file}
+    named = ("Dana Whitfield", "professor of stone")
+    assert [(where, name) for where, text in written.items() for name in named if name in text] == []
 
 
 async def test_a_cut_job_from_a_link_reads_no_sentence_and_searches_nothing() -> None:
@@ -605,7 +661,12 @@ async def test_a_cut_job_whose_claim_cannot_be_tried_opens_nothing() -> None:
 
 UNAVAILABLE = ProviderUnavailable("bedrock", "no answer")
 REFUSED = NotFound("snapshot", "told to fail")
-OVER = BudgetExceededError.__new__(BudgetExceededError)
+OVER = BudgetExceededError(
+    limit_name="per-run", limit_usd=0.75, spent_usd=0.25, ceiling_usd=0.6, model_id="a-model"
+)
+"""The job's own limit has no room for a call of this size, and has room for a shorter article's."""
+TOO_LITTLE_AFTER_TWO: Final = (0.0, 0.25, 0.5)
+"""What is spent, so that after the second article less is left than any card needs."""
 ANTHROPIC = ModelProvider.ANTHROPIC_API.value
 DECLINED = ModelDeclined("card.select", "1.0.0", "declined")
 
@@ -794,15 +855,18 @@ async def test_a_cut_job_says_the_cite_was_not_confirmed_when_one_card_failed_fo
     assert (tally.cuts, tally.committed_microusd, tally.declined) == (1, 250_000, 0)
 
 
-def refusing_the_second(refusal: Exception) -> dict[str, Any]:
-    return {"router": EveryPageRouter(refuse={2: refusal})}
+def refusing_the_second(refusal: Exception, **changes: Any) -> dict[str, Any]:
+    return {"router": EveryPageRouter(refuse={2: refusal}), **changes}
 
 
 @pytest.mark.parametrize(
     ("changes", "stop"),
     [
         (lambda: {"off_after": 1}, CutFailure.CUTTING_OFF),
-        (lambda: refusing_the_second(OVER), CutFailure.LIMIT_REACHED),
+        (
+            lambda: refusing_the_second(OVER, spent_by_article=TOO_LITTLE_AFTER_TWO),
+            CutFailure.LIMIT_REACHED,
+        ),
         (lambda: refusing_the_second(DECLINED), CutFailure.MODEL_DECLINED),
         (
             lambda: refusing_the_second(
@@ -856,6 +920,92 @@ async def test_a_cut_job_stopped_after_a_card_with_a_gap_gives_it_and_counts_and
     }
     assert [record.cut_outcome for record in stage.records] == ["DONE"]
     assert f"was stopped, {stop.value}, after a card with a gap" in caplog.text
+
+
+# A sentence's cut goes on past an article too long for its limit (v1-e42-t34)
+
+
+FIVE_GOOD: Final = {name: VERIFYING for name in ("a", "b", "c", "d", "e")}
+NO_LINK: Final[dict[str, Any]] = {"unconfirmed": [LINK_FIELD] * 3}
+
+
+@pytest.mark.parametrize(
+    "stage",
+    [
+        Stage({"a": VERIFYING}, EveryPageRouter(refuse={1: OVER})),
+        Stage({"wall": Refused(), "a": VERIFYING}, EveryPageRouter(refuse={1: OVER})),
+        Stage({"a": VERIFYING, "wall": Refused()}, EveryPageRouter(refuse={1: OVER})),
+        Stage({"a": VERIFYING, "b": VERIFYING}, EveryPageRouter(refuse={1: OVER}, tangential={2})),
+        Stage({"a": VERIFYING, "b": VERIFYING}, EveryPageRouter(refuse={1: OVER}), **NO_LINK),
+        Stage({"a": VERIFYING, "b": VERIFYING}, EveryPageRouter(refuse={1: OVER, 2: REFUSED}), spent=0.1),
+    ],
+    ids=["alone", "after-a-paywall", "before-a-paywall", "no-support", "no-confirmed-link", "not-cut"],
+)
+async def test_a_cut_job_with_no_card_that_passed_one_article_over_ends_at_its_limit(stage: Stage) -> None:
+    """Whatever the other articles came to. The day's count comes back and the dollars stay."""
+    job = await stage.run()
+
+    assert (job.state, job.failure) == (CutState.FAILED, CutFailure.LIMIT_REACHED)
+    assert stage.fetched == [url(name) for name in stage.pages], "every article was tried"
+    tally = stage.jobs.team_day(DAY)[0]
+    assert job.cost is not None
+    spent = 750_000 if job.cost.microusd is None else job.cost.microusd
+    assert (tally.cuts, tally.committed_microusd) == (0, spent)
+
+
+@pytest.mark.parametrize(
+    ("changes", "failure"),
+    [
+        ({"router": EveryPageRouter(refuse={1: OVER, 2: DECLINED})}, CutFailure.MODEL_DECLINED),
+        ({"router": EveryPageRouter(refuse={1: OVER}), "off_after": 1}, CutFailure.CUTTING_OFF),
+        (
+            {"router": EveryPageRouter(refuse={1: OVER}), "each_fetch_takes": timedelta(minutes=9)},
+            CutFailure.TOOK_TOO_LONG,
+        ),
+    ],
+    ids=["declined", "turned-off", "out-of-time"],
+)
+async def test_what_ends_a_cut_job_after_it_passed_one_article_over_still_names_it(
+    changes: dict[str, Any], failure: CutFailure
+) -> None:
+    stage = Stage({"a": VERIFYING, "b": VERIFYING, "c": VERIFYING}, **changes)
+
+    job = await stage.run()
+
+    assert job.failure is failure
+    assert url("c") not in stage.fetched
+    assert stage.jobs.team_day(DAY)[0].cuts == 1
+
+
+@pytest.mark.parametrize(
+    ("changes", "failure"),
+    [
+        ({"router": EveryPageRouter(tangential={1, 2, 3})}, CutFailure.ARTICLE_DOES_NOT_SUPPORT),
+        (
+            {"router": EveryPageRouter(tangential={1}), "each_fetch_takes": timedelta(minutes=9)},
+            CutFailure.TOOK_TOO_LONG,
+        ),
+        ({"router": EveryPageRouter(tangential={1}), "off_after": 1}, CutFailure.CUTTING_OFF),
+    ],
+    ids=["three-articles-cut", "out-of-time", "turned-off"],
+)
+async def test_a_cut_job_another_limit_ends_does_not_blame_the_money_it_has_left(
+    changes: dict[str, Any], failure: CutFailure
+) -> None:
+    """Less is left than any card needs, and it would have ended there anyway."""
+    fetches = 3 if failure is CutFailure.ARTICLE_DOES_NOT_SUPPORT else 1
+    stage = Stage(FIVE_GOOD, spent_by_article=[0.0] * fetches + [0.7], **changes)
+
+    job = await stage.run()
+
+    assert (job.failure, len(stage.fetched)) == (failure, fetches)
+
+
+def test_money_for_a_card_is_left_up_to_the_last_cent_it_needs() -> None:
+    money = MoneyForACard(limit_usd=0.75, least_usd=0.25)
+
+    assert [money.is_left(spent) for spent in (0.0, 0.5, 0.500001, 2.0)] == [True, True, False, False]
+    assert money.is_left(None), "the guard itself refuses a call when the spend can't be read"
 
 
 async def test_a_cut_job_that_breaks_after_a_card_with_a_gap_still_ends_as_our_own_error() -> None:
@@ -1304,6 +1454,283 @@ async def test_a_cut_job_logs_the_status_of_each_article_that_gave_no_text_and_o
         f"cut job {JOB_ID}: an article gave no text to cut: NOT_FOUND, HTTP 404",
         f"cut job {JOB_ID}: an article gave no text to cut: ROBOTS_DISALLOWED, HTTP none",
     ]
+
+
+# ------------------------------------------------------------------------------------------------
+# The line of counts (v1-e43-t02)
+# ------------------------------------------------------------------------------------------------
+
+
+def stages_of(caplog: pytest.LogCaptureFixture) -> dict[str, Any]:
+    """The job's line of counts, which is written once and before the line that says how the job ended."""
+    said = [line.getMessage() for line in caplog.records if line.name.endswith("cut_jobs.runner")]
+    (place,) = [number for number, line in enumerate(said) if ": stages: " in line]
+    assert "ended" in said[place + 1]
+    return json.loads(said[place].removeprefix(f"cut job {JOB_ID}: stages: "))
+
+
+TEN_REFUSED: Final = {f"wall-{number}": Refused() for number in range(12)}
+NOTHING: Final = (0, 0, dict[str, int]())
+
+
+@pytest.mark.parametrize(
+    ("stage", "ended", "outcome", "counts"),
+    [
+        (Stage(kept=1), "COMPLETE", "DONE", (1, 1, {"card_verified": 1})),
+        (Stage({}), "NOTHING_FOUND", "NO_ARTICLE_FOUND", NOTHING),
+        (
+            Stage({}, search_status=SearchStatus.FAILED),
+            "SEARCH_FAILED",
+            "SEARCH_UNAVAILABLE",
+            NOTHING,
+        ),
+        (Stage(off_after=0), "NOT_STARTED", "CUTTING_OFF", NOTHING),
+        (Stage(search_error=ValueError("x")), "UNEXPECTED_ERROR", "INTERNAL_ERROR", None),
+        (
+            Stage(TEN_REFUSED),
+            "ARTICLE_LIMIT_REACHED",
+            "ARTICLE_NOT_READABLE",
+            (12, 10, {"paywall": 10}),
+        ),
+        (
+            Stage(FIVE_GOOD, unconfirmed=[("title",), ("published_at",), ("authors",)]),
+            "ARTICLE_LIMIT_REACHED",
+            "DONE",
+            (5, 3, {"only_the_cite": 3}),
+        ),
+        (
+            Stage({"a": Refused(), "b": Refused(), "c": VERIFYING}, each_fetch_takes=timedelta(minutes=4)),
+            "CUT_TOOK_TOO_LONG",
+            "TOOK_TOO_LONG",
+            (3, 2, {"paywall": 2}),
+        ),
+        (
+            Stage({"wall": Refused(), "news": VERIFYING}, off_after=1),
+            "CUTTING_TURNED_OFF",
+            "CUTTING_OFF",
+            (2, 1, {"paywall": 1}),
+        ),
+        (
+            Stage(FIVE_GOOD, router=EveryPageRouter(refuse={1: DECLINED})),
+            "MODEL_ENDED_THE_CUT",
+            "MODEL_DECLINED",
+            (5, 1, {"model_failed": 1}),
+        ),
+        (
+            Stage(FIVE_GOOD, router=EveryPageRouter(refuse={1: OVER}), money=None),
+            "BUDGET_EXCEEDED",
+            "LIMIT_REACHED",
+            (5, 1, {"money_refused": 1}),
+        ),
+        (
+            Stage(FIVE_GOOD, router=EveryPageRouter(refuse={1: OVER})),
+            "COMPLETE",
+            "DONE",
+            (5, 2, {"money_refused": 1, "card_verified": 1}),
+        ),
+        (
+            Stage(
+                FIVE_GOOD,
+                router=EveryPageRouter(refuse={1: OVER}, tangential={2}),
+                spent_by_article=TOO_LITTLE_AFTER_TWO,
+            ),
+            "TOO_LITTLE_LEFT",
+            "LIMIT_REACHED",
+            (5, 2, {"money_refused": 1, "does_not_support": 1}),
+        ),
+    ],
+    ids=[
+        "a-card",
+        "nothing-found",
+        "search-failed",
+        "switched-off-first",
+        "unexpected-error",
+        "ten-articles",
+        "three-cuts-and-a-gap",
+        "minute-eight",
+        "switched-off",
+        "the-model-ended-it",
+        "the-jobs-money-where-a-card-has-no-price",
+        "one-too-long-then-a-card",
+        "one-too-long-then-too-little-left",
+    ],
+)
+async def test_a_cut_jobs_log_has_one_line_of_what_became_of_its_articles(
+    stage: Stage,
+    ended: str,
+    outcome: str,
+    counts: tuple[int, int, dict[str, int]] | None,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Whatever ends it, each limit of a web cut included: what a limit kept it from was not reached."""
+    caplog.set_level(logging.INFO, logger="debate_core.application.cut_jobs")
+
+    job = await stage.run()
+
+    line = stages_of(caplog)
+    assert (line["command"], line["ended"], line["outcome"]) == ("web", ended, outcome)
+    assert outcome == ("DONE" if job.failure is None else job.failure.value)
+    if counts is None:
+        assert line["articles"] == "not recorded"
+        return
+    articles = line["articles"]
+    every = articles["not_opened"] | {name: sum(pages.values()) for name, pages in articles["read"].items()}
+    tried = {name: count for name, count in every.items() if count}
+    assert (articles["found"], articles["tried"], tried) == counts
+    assert articles["not_reached"] == counts[0] - counts[1]
+    assert line["seconds"]["parts"]["opening"] == stage.each_fetch_takes.total_seconds() * len(stage.fetched)
+    assert line["seconds"]["command"] == (stage.now - CREATED_AT).total_seconds() - 3
+
+
+A_CALL: Final = timedelta(seconds=4)
+"""How long each cite call below takes. Each one that is answered costs $0.004."""
+A_REFUSED_ANSWER: Final = {"author_candidate": 9}
+
+
+class AsksForCredentials(EveryPageRouter):
+    """Cuts as `EveryPageRouter` does, and answers a cite call or its repair with `cite`: an answer, an error
+    to raise, or None for a call that never ends. The markup's answer arrives `late` into the job."""
+
+    stage: Stage
+
+    def __init__(
+        self, cite: Mapping[str, Any] | Exception | None = None, *, late: timedelta | None = None
+    ) -> None:
+        super().__init__()
+        self.cite = cite
+        self.late = late
+        self.cite_calls = 0
+
+    async def generate_structured[OutputT: BaseModel](
+        self,
+        task_class: TaskClass,
+        prompt: ModelPrompt,
+        schema: type[OutputT],
+        params: ModelParams | None = None,
+    ) -> ModelResponse[OutputT]:
+        if CITE_CHOOSE_PROMPT_ID not in (prompt.prompt_id, repaired_prompt_id(prompt)):
+            response = await super().generate_structured(task_class, prompt, schema, params)
+            if prompt.prompt_id == "card.markup" and self.late is not None:
+                self.stage.now = CREATED_AT + timedelta(seconds=3) + self.late
+            return response
+        self.cite_calls += 1
+        if self.cite is None:
+            await asyncio.sleep(3600)
+        self.stage.now += A_CALL
+        if isinstance(self.cite, Exception):
+            raise self.cite
+        assert self.cite is not None and self.stage.spent is not None
+        self.stage.spent += 0.004
+        cost_of_a_call(0.004)
+        return await ScriptedModelRouter([self.cite]).generate_structured(task_class, prompt, schema, params)
+
+
+def asking(router: AsksForCredentials, pages: Mapping[str, str | Refused], *, asks: bool = True) -> Stage:
+    """A job whose first card has a gap in its cite, so that it goes on to its next article."""
+    router.stage = Stage(
+        pages, router=router, spent=0.0, unconfirmed=[("published_at",)], asks_for_credentials=asks
+    )
+    return router.stage
+
+
+ONE_GOOD: Final = {"a": VERIFYING}
+TWO_GOOD: Final = {"a": VERIFYING, "b": VERIFYING}
+ALMOST_FOURTEEN: Final = timedelta(minutes=14) - timedelta(milliseconds=20)
+
+
+@pytest.mark.parametrize(
+    ("cite", "late", "pages", "calls", "cost"),
+    [
+        pytest.param(ValueError("Silt Rises"), None, TWO_GOOD, 0, 0, id="the-reader-breaks"),
+        pytest.param(A_REFUSED_ANSWER, None, TWO_GOOD, 4, 16_000, id="refused-after-its-repair"),
+        pytest.param(DECLINED, None, TWO_GOOD, 2, None, id="declined"),
+        pytest.param(ProviderUnavailable("bedrock", "no answer"), None, TWO_GOOD, 2, None, id="unavailable"),
+        pytest.param(OVER, None, TWO_GOOD, 2, 0, id="no-money-left"),
+        pytest.param(None, ALMOST_FOURTEEN, ONE_GOOD, 1, None, id="cut-off-at-minute-14"),
+        pytest.param({}, timedelta(minutes=13), ONE_GOOD, 0, 0, id="no-time-left"),
+    ],
+)
+async def test_a_cut_job_whose_cite_step_fails_ends_as_it_would_have_without_the_step(
+    cite: Mapping[str, Any] | Exception | None,
+    late: timedelta | None,
+    pages: Mapping[str, str],
+    calls: int,
+    cost: int | None,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """v1-e42-t10. The same card with the same cite, a later article still tried, the same reason, and the
+    same counts of articles; the step's own time and money are in the line, and in the job's cost."""
+    caplog.set_level(logging.INFO, logger="debate_core.application.cut_jobs")
+    if late == ALMOST_FOURTEEN:
+        # The call is cut off after 20 real milliseconds, where the rule asks for two minutes.
+        monkeypatch.setattr(limits, "MINIMUM_CALL_TIME", timedelta(0))
+    without = asking(AsksForCredentials(late=late), pages, asks=False)
+    as_ever = await without.run()
+    line_as_ever = stages_of(caplog)
+    caplog.clear()
+    router = AsksForCredentials(cite, late=late)
+    stage = asking(router, pages)
+    if isinstance(cite, ValueError):
+
+        def breaks(*_: object, **__: object) -> None:
+            raise cite
+
+        monkeypatch.setattr(citation_service, "cite_regions", breaks)
+
+    job = await stage.run()
+
+    assert router.cite_calls == calls
+    times = {"claim_id": as_ever.claim_id, "finished_at": as_ever.finished_at}
+    assert replace(job, **times, cost=as_ever.cost) == as_ever
+    assert job.cost == CutCost(cost)
+    assert stage.fetched == without.fetched == [url(name) for name in pages]
+    ended, ended_as_ever = (
+        CardManifest.model_validate_json(run.results.manifests[JOB_ID]).cards[0] for run in (stage, without)
+    )
+    assert (ended.citation, ended.verification_status) == (
+        ended_as_ever.citation,
+        ended_as_ever.verification_status,
+    )
+    line = stages_of(caplog)
+    assert [line[name] for name in ("ended", "outcome", "articles")] == [
+        line_as_ever[name] for name in ("ended", "outcome", "articles")
+    ]
+    assert line["seconds"]["parts"]["cite"] == (0 if cite is None else calls * A_CALL.total_seconds())
+    assert line["usd"]["parts"]["cite"] == (None if cost is None else pytest.approx(cost / 1_000_000))
+
+
+async def test_a_cut_job_whose_counting_breaks_ends_as_it_would_have(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """And what a job keeps of itself and of its card has no field of the counts."""
+    caplog.set_level(logging.INFO, logger="debate_core.application.cut_jobs")
+
+    def broken(*_: object, **__: object) -> None:
+        raise RuntimeError("made up")
+
+    counted = Stage()
+    as_ever = await counted.run()
+    monkeypatch.setattr(runner, "find_line", broken)
+    uncounted = Stage()
+
+    ended = await uncounted.run()
+
+    assert replace(ended, claim_id=as_ever.claim_id) == as_ever
+    assert f"cut job {JOB_ID}: stages: not recorded" in caplog.text
+    assert {kept.name for kept in fields(CutJobEnd)} == {
+        "at",
+        "cost",
+        "failure",
+        "passage",
+        "every_word_underlined",
+        "joins_distant_parts",
+        "cite_gaps",
+        "stopped_by",
+        "anthropic_cost",
+    }
+    assert counted.records == uncounted.records
+    assert "stages" not in counted.results.manifests[JOB_ID].decode()
 
 
 def _with_topic(topic: str) -> CutJob:

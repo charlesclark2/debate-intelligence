@@ -2,7 +2,7 @@
 
 Every text here is made up. The sizes are the measured ones: the longest golden card's requests and an
 article of about 204,000 characters, by their counts alone. Every expected figure is worked out beside it
-from the committed prices, $0.003 and $0.015 per 1,000 of Sonnet 4.6's tokens.
+from the committed prices, $0.0033 and $0.0165 per 1,000 of Sonnet 4.6's tokens.
 """
 
 from __future__ import annotations
@@ -25,18 +25,25 @@ from debate_core.application.budget import (
     CalendarMonth,
     Spend,
 )
+from debate_core.application.cite_choice import CiteChoice
+from debate_core.application.claim_reading import ClaimAnswer
 from debate_core.application.errors import InvalidModelOutput, OutputProblem
 from debate_core.application.structured_output import repair_prompt, validate_model_output
 from debate_core.domain.model_contracts import (
     EmbeddingResponse,
     ModelParams,
     ModelPrompt,
+    ModelProvider,
     ModelResponse,
     ModelUsage,
     RenderedPrompt,
     RerankResponse,
     TaskClass,
 )
+from debate_core.integrations.bedrock.router import converse_request
+from debate_core.integrations.claude_platform.router import messages_request
+from debate_core.integrations.models.least_for_a_card import least_for_a_card
+from debate_core.integrations.models.prompt_registry import PromptRegistry
 from debate_core.integrations.models.routing_policy import RoutingPolicy
 from debate_core.integrations.models.usage import ModelPricing
 from debate_core.integrations.models.usage_router import RoutePricing
@@ -51,9 +58,12 @@ CARD = TaskClass.COMPLEX_REASONING
 SELECT, MARKUP = ("card.select", "1.1.0"), ("card.markup", "2.0.0")
 SENTENCE = "The cost of the plan is the part of it that the council has not been told about. "
 PROBLEM = OutputProblem(loc=("passages",), type="missing", msg="Field required")
-ANSWER_USD = 16_384 * 0.015 / 1000
-INPUT_USD = 0.003 / 1000
+ANSWER_USD = 16_384 * 0.0165 / 1000
+INPUT_USD = 0.0033 / 1000
 A_CUTS_LIMIT = 0.75
+SEARCH_USD = 0.05346
+"""The dearest search before a card's first call: $0.0486 of Haiku 4.5 at its price before v1-e05-t26, and
+10% more."""
 
 
 @pytest.fixture
@@ -160,6 +170,74 @@ def test_the_same_card_call_on_another_model_keeps_the_pricing_of_one_token_a_by
     rates = price.token_rates(None) if price is not None else None
     assert ceiling.model_id != "anthropic.claude-sonnet-4-6" and rates is not None
     expected = (bytes_of(prompt) * rates[0] + 16_384 * rates[1]) / 1000
+    assert ceiling.usd == pytest.approx(expected, abs=1e-12)
+
+
+# ---------------------------------------------------------------------------------------------
+# cite.choose and search.claim: a bound no request can pass (v1-e42-t10 and t41)
+# ---------------------------------------------------------------------------------------------
+
+PROMPTS = PromptRegistry.load(CONFIG.parent / "prompts")
+SHORT_CALLS: dict[str, type[BaseModel]] = {"cite.choose": CiteChoice, "search.claim": ClaimAnswer}
+SHORT_VERSIONS = [
+    (prompt.spec.prompt_id, prompt.spec.version)
+    for prompt in PROMPTS.prompts
+    if prompt.spec.prompt_id in SHORT_CALLS
+]
+SHORT = TaskClass.HIGH_VOLUME
+SHORT_ROUTES = {
+    policy.resolve(SHORT).model_id: policy
+    for policy in (RoutingPolicy.load(path) for path in sorted(CONFIG.glob("*_routing.*.yaml")))
+}
+"""Each model a committed routing file gives the two calls, and a file that gives it."""
+TOOL_TOKENS = 700
+"""More than Anthropic's own wording of a tool call adds to a request, which no byte of ours shows."""
+
+
+def short_call(of: tuple[str, str], *, repaired: bool = False, size: int = 3_000) -> ModelPrompt:
+    """A made-up request of `cite.choose` or `search.claim`, or the one repair of it with 20 problems."""
+    if of[0] == "cite.choose":
+        shown = {name: english(size) for name in ("url", "authors", "dates", "regions")}
+        prompt = call(of, **shown, max_quals_words=30, max_authors_with_quals=3)
+    else:
+        shown = {"sentence": SENTENCE, "topic": "A made-up topic.", "arguments": english(size)}
+        prompt = call(of, **shown, min_queries=2, max_queries=4)
+    if not repaired:
+        return prompt
+    return repair_prompt(prompt, PROMPTS.render(prompt), SHORT_CALLS[of[0]], [PROBLEM] * 20)
+
+
+def request_bytes(prompt: ModelPrompt, schema: type[BaseModel], policy: RoutingPolicy) -> int:
+    """Every byte of text a provider's router sends for `prompt`: both messages, and the schema as it goes."""
+    rendered, route = PROMPTS.render(prompt), policy.resolve(SHORT)
+    if route.provider is ModelProvider.BEDROCK:
+        answer_format = converse_request(route, rendered.user, rendered.system, schema)["toolConfig"]
+    else:
+        answer_format = messages_request(route, rendered.user, rendered.system, schema)["output_config"]
+    sent = (rendered.system or "", rendered.user, json.dumps(answer_format, ensure_ascii=False))
+    return sum(len(text.encode("utf-8")) for text in sent)
+
+
+@pytest.mark.parametrize("repaired", [False, True], ids=["first-call", "its-repair"])
+@pytest.mark.parametrize("model_id", SHORT_ROUTES)
+@pytest.mark.parametrize("of", SHORT_VERSIONS, ids="@".join)
+def test_a_short_calls_budget_bound_covers_every_byte_of_its_request(
+    of: tuple[str, str], model_id: str, repaired: bool
+) -> None:
+    """One token a byte, which no tokenizer passes, for the variables, and 6,000 for all the rest. A longer
+    wording or schema that no longer fits in those fails here, before any call."""
+    policy, pricing = SHORT_ROUTES[model_id], ModelPricing.load(CONFIG / "model_pricing.yaml")
+    prompt = short_call(of, repaired=repaired)
+
+    ceiling = RoutePricing(policy, pricing).structured_ceiling(SHORT, prompt, None)
+
+    assert ceiling.input_bound is not None, "the wording, the system prompt and the schema are left out"
+    assert ceiling.input_bound.tokens == bytes_of(prompt) + 6_000
+    assert request_bytes(prompt, SHORT_CALLS[of[0]], policy) + TOOL_TOKENS <= ceiling.input_bound.tokens
+    price = pricing.price_for(model_id)
+    rates = price.token_rates(None) if price is not None else None
+    assert ceiling.model_id == model_id and rates is not None
+    expected = ((bytes_of(prompt) + 6_000) * rates[0] + 2_048 * rates[1]) / 1000
     assert ceiling.usd == pytest.approx(expected, abs=1e-12)
 
 
@@ -290,22 +368,28 @@ def of_size(prompt_of: tuple[str, str], *, total: int, unlike: int, repaired: bo
 @pytest.mark.parametrize(
     ("total", "unlike", "repaired", "spent", "needs"),
     [
-        (139_087, 5_411, False, 0.0486, 0.469),
-        (151_000, 11_140, True, 0.0486 + 0.1156, 0.608),
-        (212_266, 115, False, 0.0486, 0.535),
-        (224_179, 5_844, True, 0.0486 + 0.1562, 0.715),
+        (139_087, 5_411, False, SEARCH_USD, 0.516),
+        (151_000, 11_140, True, SEARCH_USD + 0.12716, 0.669),
+        (212_266, 115, False, SEARCH_USD, 0.589),
+        (191_913, 5_844, True, SEARCH_USD + 0.171145, 0.749),
     ],
     ids=[
         "the-longest-golden-card",
         "the-longest-golden-cards-repair",
         "about-204000-characters",
-        "about-204000-characters-repaired",
+        "about-172000-characters-repaired",
     ],
 )
 async def test_a_very_long_articles_card_call_fits_a_web_cuts_limit(
     total: int, unlike: int, repaired: bool, spent: float, needs: float
 ) -> None:
-    """`spent` is the dearest search, then the first answer at what it really cost."""
+    """`spent` is the dearest search, then the first answer at what it really cost.
+
+    The last is just under the longest whose repair still fits: a first request of 180,000 bytes, which
+    really used 48,792 tokens in and 614 out, $0.1610136 and $0.010131. The guard counts 6,000 tokens for its
+    repair's wording, 65,125 for 186,069 bytes of English at 0.35 and 5,844 for the rest, $0.254, then
+    $0.270 of answer.
+    """
     prompt = of_size(SELECT, total=total, unlike=unlike, repaired=repaired)
     ceiling = pricer().structured_ceiling(CARD, prompt, None)
     router = Answering()
@@ -314,6 +398,21 @@ async def test_a_very_long_articles_card_call_fits_a_web_cuts_limit(
 
     assert router.calls == 1
     assert ceiling.usd is not None and spent + ceiling.usd == pytest.approx(needs, abs=0.002)
+
+
+async def test_a_204000_character_articles_repair_no_longer_fits_a_web_cuts_limit() -> None:
+    """Its first answer really cost $0.17182. The guard counts 6,000 + 76,418 + 5,844 tokens for the repair,
+    $0.291, and $0.270 of answer: $0.787 with the search, over $0.75 (`v1-e05-t26`)."""
+    prompt = of_size(SELECT, total=224_179, unlike=5_844, repaired=True)
+    spent = SEARCH_USD + 0.17182
+    ceiling = pricer().structured_ceiling(CARD, prompt, None)
+    router = Answering()
+
+    with pytest.raises(BudgetExceededError):
+        await guarding(router, spent=spent).generate_structured(CARD, prompt, ContractPassage)
+
+    assert router.calls == 0
+    assert ceiling.usd is not None and spent + ceiling.usd == pytest.approx(0.787, abs=0.002)
 
 
 async def test_a_card_call_whose_measured_bound_does_not_fit_is_still_refused() -> None:
@@ -325,6 +424,41 @@ async def test_a_card_call_whose_measured_bound_does_not_fit_is_still_refused() 
         )
 
     assert router.calls == 0
+
+
+# ---------------------------------------------------------------------------------------------
+# The sentence's reading is held with its wording (v1-e42-t41)
+# ---------------------------------------------------------------------------------------------
+
+READING = ("search.claim", "1.0.0")
+WORDING_USD = 6_000 * 0.0011 / 1000
+"""The wording's 6,000 tokens at Haiku 4.5's $0.0011 per 1,000: $0.0066."""
+
+
+@pytest.mark.parametrize("repaired", [False, True], ids=["first-call", "its-repair"])
+@pytest.mark.parametrize(
+    ("left_over", "calls"),
+    [(0.000001, 1), (-0.000001, 0), (0.000001 - WORDING_USD, 0)],
+    ids=["the-new-figure-fits", "just-short-of-it", "only-the-old-figure-fits"],
+)
+async def test_a_cut_is_refused_the_reading_its_budget_has_no_room_for_with_its_wording(
+    left_over: float, calls: int, repaired: bool
+) -> None:
+    """The old figure is the variables' bytes and $0.011264 of answer. By it, all three went out."""
+    prompt = short_call(READING, repaired=repaired)
+    old_figure = bytes_of(prompt) * 0.0011 / 1000 + 2_048 * 0.0055 / 1000
+    spent = A_CUTS_LIMIT - (old_figure + WORDING_USD) - left_over
+    assert spent + old_figure <= A_CUTS_LIMIT
+    router = Answering(answer={"queries": ["one made-up query", "another made-up query"]})
+    guard = guarding(router, spent=spent)
+
+    if calls:
+        await guard.generate_structured(SHORT, prompt, ClaimAnswer)
+    else:
+        with pytest.raises(BudgetExceededError):
+            await guard.generate_structured(SHORT, prompt, ClaimAnswer)
+
+    assert router.calls == calls
 
 
 # ---------------------------------------------------------------------------------------------
@@ -378,3 +512,41 @@ async def test_a_call_whose_pricing_bound_says_nothing_of_its_real_count_never_w
     await guarding(Answering(used)).generate_structured(CARD, prompt, ContractPassage)
 
     assert warnings(caplog) == []
+
+
+# ---------------------------------------------------------------------------------------------
+# The least a card needs (v1-e42-t34)
+# ---------------------------------------------------------------------------------------------
+
+WEBS_ROUTES = RoutingPolicy.load(CONFIG / "model_routing.prod.yaml")
+WEBS_PRICES = ModelPricing.load(CONFIG / "model_pricing.yaml")
+EMPTY_CALL = (6_000 + len("{}")) * INPUT_USD + ANSWER_USD
+"""What the guard holds for a card call with nothing in it: the wording's bound, and the longest answer."""
+
+
+@pytest.mark.parametrize("cite_version", [None, "1.1.0"], ids=["no-credentials-asked", "credentials-asked"])
+def test_the_least_a_card_needs_is_its_second_calls_hold_and_its_first_calls_least_cost(
+    cite_version: str | None,
+) -> None:
+    """$0.2901426 for card.markup, after the 2,172 tokens of wording that card.select really uses, $0.0071676.
+    The credentials' call comes third. It needs $0.0317 in all, so it never asks for more."""
+    least = least_for_a_card(WEBS_ROUTES, WEBS_PRICES, cite_version=cite_version)
+
+    assert least == pytest.approx(EMPTY_CALL + 2_172 * INPUT_USD)
+    assert least == pytest.approx(0.2973102)
+
+
+def test_the_least_a_card_needs_counts_the_credentials_call_where_it_is_the_dearest() -> None:
+    """With Haiku's route on Sonnet and 20,000 tokens out, the third call's hold is $0.3498066, after both
+    card calls' own wording, 2,172 and 2,018 tokens."""
+    high = WEBS_ROUTES.routes[CARD].model_copy(update={"max_tokens": 20_000})
+    dear = WEBS_ROUTES.model_copy(update={"routes": {**WEBS_ROUTES.routes, TaskClass.HIGH_VOLUME: high}})
+
+    asked = least_for_a_card(dear, WEBS_PRICES, cite_version="1.1.0")
+
+    assert asked == pytest.approx(6_002 * INPUT_USD + 0.33 + (2_172 + 2_018) * INPUT_USD)
+    assert least_for_a_card(dear, WEBS_PRICES, cite_version=None) == pytest.approx(0.2973102)
+
+
+def test_the_least_a_card_needs_is_unknown_without_a_price() -> None:
+    assert least_for_a_card(WEBS_ROUTES, ModelPricing({}), cite_version=None) is None

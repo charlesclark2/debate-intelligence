@@ -52,6 +52,12 @@ _PAGES: Final = frozenset(
         AuditAction.ONE_STUDENTS_CUTS_LISTED,
         AuditAction.STUDENT_CUT_VIEWED,
         AuditAction.CUT_SPENDING_VIEWED,
+        AuditAction.USAGE_COUNTS_VIEWED,
+        AuditAction.FEATURE_REQUESTS_VIEWED,
+        AuditAction.FEATURE_REQUEST_MARKED_DONE,
+        AuditAction.FEATURE_REQUEST_DELETED,
+        AuditAction.REVIEWS_VIEWED,
+        AuditAction.REVIEW_DELETED,
     }
 )
 """The accesses to a page and not to one card."""

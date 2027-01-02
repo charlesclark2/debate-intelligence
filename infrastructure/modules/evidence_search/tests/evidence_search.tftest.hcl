@@ -26,6 +26,8 @@
 # v1-e42-t09's ac7: what TubAccounts gains for the coach's cutting commands, statement by statement, and
 # that the tub function's role deletes nothing (v1-e42-t23).
 #
+# v1-e42-t30's ac7: the table of counts, and every statement that names it.
+#
 # No real student name, username or email appears here (task spec: forbidden). The account id,
 # user names and addresses below are invented.
 
@@ -240,10 +242,13 @@ variables {
       "arn:aws:s3:::debate-dev-tub-cuts-a7508de8/jobs/*",
     ]
     # ADR-0021's permissions table, the tub function's column, with ruling 4's index: v1-e42-t08.
-    "dynamodb:GetItem"      = ["arn:aws:dynamodb:us-east-1:111122223333:table/debate-dev-tub-cut"]
-    "dynamodb:PutItem"      = ["arn:aws:dynamodb:us-east-1:111122223333:table/debate-dev-tub-cut"]
-    "dynamodb:UpdateItem"   = ["arn:aws:dynamodb:us-east-1:111122223333:table/debate-dev-tub-cut"]
-    "dynamodb:Query"        = ["arn:aws:dynamodb:us-east-1:111122223333:table/debate-dev-tub-cut/index/owner-created-at"]
+    "dynamodb:GetItem" = ["arn:aws:dynamodb:us-east-1:111122223333:table/debate-dev-tub-cut"]
+    # The second of each is the counts of how the site is used, and debaters' requests and reviews: v1-e42-t30, t31, t32.
+    "dynamodb:PutItem"    = ["arn:aws:dynamodb:us-east-1:111122223333:table/debate-dev-tub-cut", "arn:aws:dynamodb:us-east-1:111122223333:table/debate-dev-tub-activity"]
+    "dynamodb:UpdateItem" = ["arn:aws:dynamodb:us-east-1:111122223333:table/debate-dev-tub-cut", "arn:aws:dynamodb:us-east-1:111122223333:table/debate-dev-tub-activity"]
+    "dynamodb:Query"      = ["arn:aws:dynamodb:us-east-1:111122223333:table/debate-dev-tub-cut/index/owner-created-at", "arn:aws:dynamodb:us-east-1:111122223333:table/debate-dev-tub-activity"]
+    # Of a feature request or a review, and never of a cut or a count. The runs below hold which keys.
+    "dynamodb:DeleteItem"   = ["arn:aws:dynamodb:us-east-1:111122223333:table/debate-dev-tub-activity"]
     "lambda:InvokeFunction" = ["arn:aws:lambda:us-east-1:111122223333:function:debate-dev-tub-cut"]
     # The check of the coach's switch inside a submission's transaction: v1-e42-t09.
     "dynamodb:ConditionCheckItem" = ["arn:aws:dynamodb:us-east-1:111122223333:table/debate-dev-tub-cut"]
@@ -432,37 +437,57 @@ run "function_role_starts_the_cut_worker_and_calls_no_model" {
     condition = toset(flatten([
       for statement in jsondecode(aws_iam_role_policy.function.policy).Statement :
       [for action in flatten([statement.Action]) : action if startswith(action, "dynamodb:")]
-    ])) == toset(["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:ConditionCheckItem", "dynamodb:Query"])
-    error_message = "The function may read, create and update a job, check the coach's switch and query the owner index. It may not scan, and it may not delete."
+    ])) == toset(["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:ConditionCheckItem", "dynamodb:Query", "dynamodb:DeleteItem"])
+    error_message = "The function may read, create and update a job, check the coach's switch and query the owner index. It may not scan. Its deletes are of feature requests (v1-e42-t31) and reviews (v1-e42-t32) alone, as the next run holds."
   }
 }
 
-run "function_role_deletes_nothing" {
-  # v1-e42-t23: a student's removal erases nothing, so the role that serves every student cannot either.
+run "function_role_deletes_feature_requests_and_reviews_and_nothing_else" {
+  # v1-e42-t23: a student's removal erases nothing, so the role that serves every student cannot either. A
+  # coach deletes a debater's feature request (v1-e42-t31) or review (v1-e42-t32) from the site, so the two
+  # partitions of each are open.
   assert {
-    condition = [
+    condition = jsonencode([
       for statement in jsondecode(aws_iam_role_policy.function.policy).Statement :
-      [flatten([statement.Action]), flatten([statement.Resource])]
+      [flatten([statement.Resource]), try(statement.Condition, null)]
       if anytrue([
         for action in flatten([statement.Action]) :
         strcontains(lower(action), "delete") || strcontains(lower(action), "batchwrite") || strcontains(lower(action), "partiql")
       ])
-    ] == []
-    error_message = "The function's role deletes nothing: not a cut job, not its files, not an object of evidence, not a log and not an account."
+      ]) == jsonencode([
+      [["arn:aws:dynamodb:us-east-1:111122223333:table/debate-dev-tub-activity"], {
+        "ForAllValues:StringEquals" = { "dynamodb:LeadingKeys" = ["REQUESTS"] }
+        Null                        = { "dynamodb:LeadingKeys" = "false" }
+      }],
+      [["arn:aws:dynamodb:us-east-1:111122223333:table/debate-dev-tub-activity"], {
+        "ForAllValues:StringLike" = { "dynamodb:LeadingKeys" = ["REQUESTS#OF#*"] }
+        Null                      = { "dynamodb:LeadingKeys" = "false" }
+      }],
+      [["arn:aws:dynamodb:us-east-1:111122223333:table/debate-dev-tub-activity"], {
+        "ForAllValues:StringEquals" = { "dynamodb:LeadingKeys" = ["REVIEWS"] }
+        Null                        = { "dynamodb:LeadingKeys" = "false" }
+      }],
+      [["arn:aws:dynamodb:us-east-1:111122223333:table/debate-dev-tub-activity"], {
+        "ForAllValues:StringLike" = { "dynamodb:LeadingKeys" = ["REVIEWS#OF#*"] }
+        Null                      = { "dynamodb:LeadingKeys" = "false" }
+      }],
+    ])
+    error_message = "The function's role deletes a feature request or a review and what finds it, and nothing else: not a count, not a cut job, not its files, not an object of evidence, not a log and not an account."
   }
 }
 
 run "function_role_queries_the_owner_index_and_nothing_else" {
-  # v1-e42-t08 ac6: Query on the index's own ARN, in a statement of its own.
+  # v1-e42-t08 ac6: Query on the index's own ARN, in a statement of its own. The counts of use, in a table
+  # of their own, with debaters' requests and reviews beside them, are who_may_do_what_..'s below.
   assert {
     condition = [
       for statement in jsondecode(aws_iam_role_policy.function.policy).Statement :
       [flatten([statement.Action]), flatten([statement.Resource])]
-      if anytrue([for action in flatten([statement.Action]) : contains(["dynamodb:Query", "dynamodb:Scan", "dynamodb:*", "*"], action)])
+      if !contains(["CountHowTheSiteIsUsedAndReadTheCounts", "KeepListMarkAndDeleteFeatureRequests", "KeepListAndDeleteReviews", "AskADebaterForAReviewOnlyOnceInThirtyDays"], statement.Sid) && anytrue([for action in flatten([statement.Action]) : contains(["dynamodb:Query", "dynamodb:Scan", "dynamodb:*", "*"], action)])
       ] == [
       [["dynamodb:Query"], ["arn:aws:dynamodb:us-east-1:111122223333:table/debate-dev-tub-cut/index/owner-created-at"]],
     ]
-    error_message = "Exactly one statement grants Query, alone, on the owner index's own ARN: never the table, index/* or a wildcard."
+    error_message = "Exactly one statement grants Query on the table of cuts, alone, on the owner index's own ARN: never the table, index/* or a wildcard."
   }
 }
 
@@ -956,12 +981,12 @@ run "function_has_the_settings_adr_0019_gives_it" {
       aws_lambda_function.pilot.function_name == "debate-dev-tub" &&
       aws_lambda_function.pilot.package_type == "Image" &&
       aws_lambda_function.pilot.architectures == tolist(["arm64"]) &&
-      aws_lambda_function.pilot.memory_size == 2048 &&
+      aws_lambda_function.pilot.memory_size == 4096 &&
       aws_lambda_function.pilot.ephemeral_storage[0].size == 10240 &&
       aws_lambda_function.pilot.timeout == 30 &&
       aws_lambda_function.pilot.reserved_concurrent_executions == 10
     )
-    error_message = "debate-<env>-tub: an arm64 image, 2,048 MB, 10,240 MB of /tmp, 30 s, reserved concurrency 10."
+    error_message = "debate-<env>-tub: an arm64 image, 4,096 MB, 10,240 MB of /tmp, 30 s, reserved concurrency 10."
   }
 
   assert {
@@ -1173,6 +1198,222 @@ run "prod_protects_its_pool_and_is_not_marked_noindex" {
   }
 }
 
+run "who_may_do_what_to_the_counts_of_use_to_feature_requests_and_to_reviews" {
+  # v1-e42-t30, v1-e42-t31 and v1-e42-t32. Every statement on the table, in each policy there is, whole: the function's, the
+  # accounts' and the deployer's. The cut worker's role is in ../../tub_cut, which is given no name of it.
+  variables {
+    identity_center_instance_arn = "arn:aws:sso:::instance/ssoins-mock"
+    identity_store_id            = "d-mock000000"
+    accounts_user_names          = ["maintainer"]
+    deployer_user_names          = ["maintainer"]
+  }
+
+  assert {
+    condition = jsonencode([
+      for statement in concat(
+        jsondecode(aws_iam_role_policy.function.policy).Statement,
+        jsondecode(aws_ssoadmin_permission_set_inline_policy.accounts[0].inline_policy).Statement,
+        jsondecode(aws_ssoadmin_permission_set_inline_policy.deployer[0].inline_policy).Statement,
+      ) : statement if strcontains(jsonencode(statement), "-activity")
+      ]) == jsonencode([
+      {
+        Sid      = "CountHowTheSiteIsUsedAndReadTheCounts"
+        Effect   = "Allow"
+        Action   = ["dynamodb:UpdateItem", "dynamodb:Query"]
+        Resource = "arn:aws:dynamodb:us-east-1:111122223333:table/debate-dev-tub-activity"
+        Condition = {
+          "ForAllValues:StringEquals" = { "dynamodb:LeadingKeys" = ["USAGE#DAYS", "USAGE#DEBATERS", "USAGE#TEAM"] }
+          Null                        = { "dynamodb:LeadingKeys" = "false" }
+        }
+      },
+      {
+        Sid      = "KeepListMarkAndDeleteFeatureRequests"
+        Effect   = "Allow"
+        Action   = ["dynamodb:Query", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:DeleteItem"]
+        Resource = "arn:aws:dynamodb:us-east-1:111122223333:table/debate-dev-tub-activity"
+        Condition = {
+          "ForAllValues:StringEquals" = { "dynamodb:LeadingKeys" = ["REQUESTS"] }
+          Null                        = { "dynamodb:LeadingKeys" = "false" }
+        }
+      },
+      {
+        Sid      = "KeepWhatFindsAnAccountsFeatureRequests"
+        Effect   = "Allow"
+        Action   = ["dynamodb:PutItem", "dynamodb:DeleteItem"]
+        Resource = "arn:aws:dynamodb:us-east-1:111122223333:table/debate-dev-tub-activity"
+        Condition = {
+          "ForAllValues:StringLike" = { "dynamodb:LeadingKeys" = ["REQUESTS#OF#*"] }
+          Null                      = { "dynamodb:LeadingKeys" = "false" }
+        }
+      },
+      {
+        Sid      = "CountADebatersFeatureRequestsOfADay"
+        Effect   = "Allow"
+        Action   = "dynamodb:UpdateItem"
+        Resource = "arn:aws:dynamodb:us-east-1:111122223333:table/debate-dev-tub-activity"
+        Condition = {
+          "ForAllValues:StringEquals" = { "dynamodb:LeadingKeys" = ["REQUESTS#DAYS"] }
+          Null                        = { "dynamodb:LeadingKeys" = "false" }
+        }
+      },
+      {
+        Sid      = "KeepListAndDeleteReviews"
+        Effect   = "Allow"
+        Action   = ["dynamodb:Query", "dynamodb:PutItem", "dynamodb:DeleteItem"]
+        Resource = "arn:aws:dynamodb:us-east-1:111122223333:table/debate-dev-tub-activity"
+        Condition = {
+          "ForAllValues:StringEquals" = { "dynamodb:LeadingKeys" = ["REVIEWS"] }
+          Null                        = { "dynamodb:LeadingKeys" = "false" }
+        }
+      },
+      {
+        Sid      = "KeepWhatFindsAnAccountsReviews"
+        Effect   = "Allow"
+        Action   = ["dynamodb:PutItem", "dynamodb:DeleteItem"]
+        Resource = "arn:aws:dynamodb:us-east-1:111122223333:table/debate-dev-tub-activity"
+        Condition = {
+          "ForAllValues:StringLike" = { "dynamodb:LeadingKeys" = ["REVIEWS#OF#*"] }
+          Null                      = { "dynamodb:LeadingKeys" = "false" }
+        }
+      },
+      {
+        Sid      = "AskADebaterForAReviewOnlyOnceInThirtyDays"
+        Effect   = "Allow"
+        Action   = ["dynamodb:Query", "dynamodb:UpdateItem"]
+        Resource = "arn:aws:dynamodb:us-east-1:111122223333:table/debate-dev-tub-activity"
+        Condition = {
+          "ForAllValues:StringEquals" = { "dynamodb:LeadingKeys" = ["REVIEWS#ASKED"] }
+          Null                        = { "dynamodb:LeadingKeys" = "false" }
+        }
+      },
+      {
+        Sid      = "EraseARemovedAccountsCountsOfUse"
+        Effect   = "Allow"
+        Action   = ["dynamodb:DeleteItem", "dynamodb:UpdateItem"]
+        Resource = "arn:aws:dynamodb:us-east-1:111122223333:table/debate-dev-tub-activity"
+        Condition = {
+          "ForAllValues:StringEquals" = { "dynamodb:LeadingKeys" = ["USAGE#DAYS", "USAGE#DEBATERS"] }
+          Null                        = { "dynamodb:LeadingKeys" = "false" }
+          StringEqualsIfExists        = { "dynamodb:ReturnValues" = "NONE" }
+        }
+      },
+      {
+        Sid      = "FindARemovedAccountsFeatureRequests"
+        Effect   = "Allow"
+        Action   = ["dynamodb:Query", "dynamodb:DeleteItem"]
+        Resource = "arn:aws:dynamodb:us-east-1:111122223333:table/debate-dev-tub-activity"
+        Condition = {
+          "ForAllValues:StringLike" = { "dynamodb:LeadingKeys" = ["REQUESTS#OF#*"] }
+          Null                      = { "dynamodb:LeadingKeys" = "false" }
+        }
+      },
+      {
+        Sid      = "EraseARemovedAccountsFeatureRequests"
+        Effect   = "Allow"
+        Action   = "dynamodb:DeleteItem"
+        Resource = "arn:aws:dynamodb:us-east-1:111122223333:table/debate-dev-tub-activity"
+        Condition = {
+          "ForAllValues:StringEquals" = { "dynamodb:LeadingKeys" = ["REQUESTS"] }
+          Null                        = { "dynamodb:LeadingKeys" = "false" }
+          StringEqualsIfExists        = { "dynamodb:ReturnValues" = "NONE" }
+        }
+      },
+      {
+        Sid      = "RefuseARemovedAccountsFeatureRequests"
+        Effect   = "Allow"
+        Action   = "dynamodb:UpdateItem"
+        Resource = "arn:aws:dynamodb:us-east-1:111122223333:table/debate-dev-tub-activity"
+        Condition = {
+          "ForAllValues:StringEquals" = { "dynamodb:LeadingKeys" = ["REQUESTS#DAYS"] }
+          Null                        = { "dynamodb:LeadingKeys" = "false" }
+          StringEqualsIfExists        = { "dynamodb:ReturnValues" = "NONE" }
+        }
+      },
+      {
+        Sid      = "FindARemovedAccountsReviews"
+        Effect   = "Allow"
+        Action   = ["dynamodb:Query", "dynamodb:DeleteItem"]
+        Resource = "arn:aws:dynamodb:us-east-1:111122223333:table/debate-dev-tub-activity"
+        Condition = {
+          "ForAllValues:StringLike" = { "dynamodb:LeadingKeys" = ["REVIEWS#OF#*"] }
+          Null                      = { "dynamodb:LeadingKeys" = "false" }
+        }
+      },
+      {
+        Sid      = "EraseARemovedAccountsReviews"
+        Effect   = "Allow"
+        Action   = "dynamodb:DeleteItem"
+        Resource = "arn:aws:dynamodb:us-east-1:111122223333:table/debate-dev-tub-activity"
+        Condition = {
+          "ForAllValues:StringEquals" = { "dynamodb:LeadingKeys" = ["REVIEWS"] }
+          Null                        = { "dynamodb:LeadingKeys" = "false" }
+          StringEqualsIfExists        = { "dynamodb:ReturnValues" = "NONE" }
+        }
+      },
+      {
+        Sid      = "RefuseARemovedAccountsReviews"
+        Effect   = "Allow"
+        Action   = "dynamodb:UpdateItem"
+        Resource = "arn:aws:dynamodb:us-east-1:111122223333:table/debate-dev-tub-activity"
+        Condition = {
+          "ForAllValues:StringEquals" = { "dynamodb:LeadingKeys" = ["REVIEWS#ASKED"] }
+          Null                        = { "dynamodb:LeadingKeys" = "false" }
+          StringEqualsIfExists        = { "dynamodb:ReturnValues" = "NONE" }
+        }
+      },
+    ])
+    error_message = "The tub adds to the counts and queries them, keeps, lists, marks and deletes feature requests, and keeps, lists and deletes reviews and asks for them, each by its own partition keys, with no scan. The coach's command erases an account's, and is told no count and no word of a request or a review. Nobody else has the table."
+  }
+
+  assert {
+    condition = (
+      aws_dynamodb_table.activity.name == "debate-dev-tub-activity" &&
+      aws_lambda_function.pilot.environment[0].variables["TUB_ACTIVITY_TABLE"] == "debate-dev-tub-activity" &&
+      aws_lambda_function.pilot.environment[0].variables["TUB_FEATURE_REQUESTS"] == "on" &&
+      aws_lambda_function.pilot.environment[0].variables["TUB_REVIEWS"] == "on"
+    )
+    error_message = "The function is told the table, whose name `tub users remove` derives on its own, and that it may keep requests and reviews there."
+  }
+
+  assert {
+    condition = (
+      aws_dynamodb_table.activity.billing_mode == "PAY_PER_REQUEST" &&
+      [aws_dynamodb_table.activity.hash_key, aws_dynamodb_table.activity.range_key] == ["pk", "sk"] &&
+      aws_dynamodb_table.activity.ttl[0].attribute_name == "expires_at" &&
+      aws_dynamodb_table.activity.ttl[0].enabled &&
+      !aws_dynamodb_table.activity.point_in_time_recovery[0].enabled &&
+      try(aws_dynamodb_table.activity.stream_enabled, null) != true &&
+      length(aws_dynamodb_table.activity.global_secondary_index) == 0
+    )
+    error_message = "A count ends by its expiry and is copied nowhere: no recovery, no stream, no index."
+  }
+}
+
+run "the_plan_that_makes_the_table_shows_who_may_use_it" {
+  # Before the table is there, as the PM reads it. An unknown value here is one the plan could not show.
+  command = plan
+
+  assert {
+    condition = [
+      local.function_activity_statement.Resource,
+      local.accounts_activity_statement.Resource,
+      aws_lambda_function.pilot.environment[0].variables["TUB_ACTIVITY_TABLE"],
+      ] == [
+      "arn:aws:dynamodb:us-east-1:111122223333:table/debate-dev-tub-activity",
+      "arn:aws:dynamodb:us-east-1:111122223333:table/debate-dev-tub-activity",
+      "debate-dev-tub-activity",
+    ]
+    error_message = "Both statements and the function's setting name the table in the plan itself."
+  }
+
+  assert {
+    condition = jsonencode(distinct([
+      for statement in concat(local.function_request_statements, local.accounts_request_statements) : statement.Resource
+    ])) == jsonencode(["arn:aws:dynamodb:us-east-1:111122223333:table/debate-dev-tub-activity"])
+    error_message = "The six statements on feature requests name it there too."
+  }
+}
+
 run "prod_is_refused_devs_cut_worker" {
   command = plan
 
@@ -1295,10 +1536,11 @@ run "deployer_can_push_and_update_its_own_function_and_nothing_else" {
           var.cut_worker.job_table_arn,
           var.cut_worker.owner_index_arn,
           var.cut_worker.job_objects_arn,
+          "arn:aws:dynamodb:us-east-1:111122223333:table/debate-dev-tub-activity",
         ], resource)
       ])
     ])
-    error_message = "TubAccounts acts on its own pool, its own audit stream, and its own environment's job table, owner index and cut results only."
+    error_message = "TubAccounts acts on its own pool, its own audit stream, and its own environment's job table, owner index, cut results and counts of use and requests only."
   }
 
   assert {
@@ -1369,8 +1611,15 @@ run "accounts_reaches_the_cut_jobs_by_the_keys_its_commands_use" {
       "FindAnAccountsCutJobsByTheOwnerIndex",
       "DeleteARemovedAccountsCutJobs",
       "DeleteARemovedAccountsCutResults",
+      "EraseARemovedAccountsCountsOfUse",
+      "FindARemovedAccountsFeatureRequests",
+      "EraseARemovedAccountsFeatureRequests",
+      "RefuseARemovedAccountsFeatureRequests",
+      "FindARemovedAccountsReviews",
+      "EraseARemovedAccountsReviews",
+      "RefuseARemovedAccountsReviews",
     ]
-    error_message = "TubAccounts holds its two statements and the five for cutting, and no other."
+    error_message = "TubAccounts holds its two statements, the five for cutting, the one for a removed account's counts, the three for its feature requests and the three for its reviews, and no other."
   }
 
   assert {
@@ -1408,11 +1657,12 @@ run "accounts_reaches_the_cut_jobs_by_the_keys_its_commands_use" {
   }
 
   assert {
-    # Query on the index's own ARN, alone, and in no other statement.
+    # Query on the index's own ARN, alone, and in no other statement on the cuts. What finds a removed
+    # account's feature requests and reviews is who_may_do_what_..'s (v1-e42-t31, t32).
     condition = jsonencode([
       for statement in jsondecode(aws_ssoadmin_permission_set_inline_policy.accounts[0].inline_policy).Statement :
       statement
-      if anytrue([for action in flatten([statement.Action]) : contains(["dynamodb:Query", "dynamodb:Scan"], action)])
+      if !contains(["FindARemovedAccountsFeatureRequests", "FindARemovedAccountsReviews"], statement.Sid) && anytrue([for action in flatten([statement.Action]) : contains(["dynamodb:Query", "dynamodb:Scan"], action)])
       ]) == jsonencode([{
         Sid      = "FindAnAccountsCutJobsByTheOwnerIndex"
         Effect   = "Allow"
@@ -1427,7 +1677,7 @@ run "accounts_reaches_the_cut_jobs_by_the_keys_its_commands_use" {
     condition = jsonencode([
       for statement in jsondecode(aws_ssoadmin_permission_set_inline_policy.accounts[0].inline_policy).Statement :
       statement
-      if anytrue([for action in flatten([statement.Action]) : strcontains(action, "Delete") && !startswith(action, "cognito-idp:")])
+      if !contains(["EraseARemovedAccountsCountsOfUse", "FindARemovedAccountsFeatureRequests", "EraseARemovedAccountsFeatureRequests", "FindARemovedAccountsReviews", "EraseARemovedAccountsReviews"], statement.Sid) && anytrue([for action in flatten([statement.Action]) : strcontains(action, "Delete") && !startswith(action, "cognito-idp:")])
       ]) == jsonencode([
       {
         Sid      = "DeleteARemovedAccountsCutJobs"

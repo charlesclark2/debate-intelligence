@@ -14,7 +14,8 @@ checks everything and writes nothing.
 
 `save` keeps its copy beside the data directory, and it names schools. Every ending of `upload` but a dry
 run that passes deletes it, and so does a `save` that stops. Control-C, SIGTERM and a closed terminal
-window all end a step through that deletion.
+window all end a step through that deletion, after every download that has started: a second one is not
+needed and changes nothing.
 
 Neither prints or logs a school, a team code, a path or a word of a scan hit. A page over ADR-0019's
 budget is named by its kind and bytes, and a position's by its id too: a school's page or a team's has
@@ -23,14 +24,13 @@ that name for its heading. `docs/runbooks/caselist-cutover.md` has the weekly or
 
 from __future__ import annotations
 
-import signal
 from collections import Counter
 from pathlib import Path
 from typing import Annotated, Final, NoReturn
 
 import typer
 
-from debate_cli.bucket_lock import terminated_on
+from debate_cli.bucket_lock import stopped_through_the_loop
 from debate_cli.context import CliContext, cli_context, command_name
 from debate_cli.exit_codes import ExitCode
 from debate_cli.options.bucket_environment import CONFIRM_PROD_FLAG
@@ -76,8 +76,8 @@ def save(
     step = cli.services.landscape_copy_save(config_dir=landscape_config_dir(config_dir))
     day = parse_snapshot_date(snapshot)
     try:
-        with terminated_on(signal.SIGTERM, signal.SIGHUP):
-            result = step.run(caselist, day, execute=execute)
+        with stopped_through_the_loop() as loop:
+            result = step.run(caselist, day, execute=execute, loop=loop)
     except LandscapeCopyStopped as stopped:
         _end(cli, ctx, _failure(stopped, cli))
     cli.output.success(command_name(ctx), _json(result, cli), display=_table(result, "save"))
@@ -99,8 +99,8 @@ def upload(
     step = cli.services.landscape_copy_upload()
     day = parse_snapshot_date(snapshot)
     try:
-        with terminated_on(signal.SIGTERM, signal.SIGHUP):
-            result = step.run(caselist, day, execute=execute, confirmed=confirm_prod)
+        with stopped_through_the_loop() as loop:
+            result = step.run(caselist, day, execute=execute, confirmed=confirm_prod, loop=loop)
     except LandscapeCopyStopped as stopped:
         _end(cli, ctx, _failure(stopped, cli))
     cli.output.success(command_name(ctx), _json(result, cli), display=_table(result, "upload"))
@@ -178,9 +178,11 @@ def _json(result: LandscapeCopyResult, cli: CliContext) -> dict[str, JsonValue]:
 
 
 def _position(page: PageSize) -> str | None:
-    """A position page's id, from the taxonomy; None for any other page, whose heading names somebody."""
+    """The id, from the taxonomy, of a position's or an argument's page; None for any other, whose heading
+    can name somebody."""
     name = page.page.split(", page ")[0]
-    return name if page.kind is LandscapePage.POSITION and is_position_id(name) else None
+    named_by_id = page.kind in (LandscapePage.POSITION, LandscapePage.REPORT_ARGUMENT)
+    return name if named_by_id and is_position_id(name) else None
 
 
 def _table(result: LandscapeCopyResult, step: str) -> TableSpec:

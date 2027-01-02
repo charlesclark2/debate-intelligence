@@ -111,12 +111,12 @@ def test_landscape_report_writes_the_bundle_offline_with_no_model(
     ]
     for identity in ("Quillmere", "Brindle", "Harrowgate", "Lantern", "Thistle", "QW", "PX", "ZT"):
         assert identity not in listing.read_text(encoding="utf-8")
-    # `v1-e32-t57`: every page the pilot cuts from schools.md, measured, and none over ADR-0019's budget.
+    # `v1-e32-t57`: every page the pilot cuts from the bundle, measured, and none over ADR-0019's budget.
     pages = data["pages"]
     assert (pages["budget"], pages["frame_allowance"], pages["checked"], pages["over_budget"]) == (
         153_600,
         28_672,
-        11,
+        18,
         [],
     )
     for identity in ("Quillmere", "Brindle", "Harrowgate", "Lantern Classic", "Thistle Open", '"QW"', '"PX"'):

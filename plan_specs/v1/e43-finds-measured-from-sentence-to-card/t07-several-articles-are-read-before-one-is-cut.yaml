@@ -52,9 +52,6 @@ spec:
       name: v1-e43-t03-a-test-set-for-support
       relation: dependsOn
     - kind: TaskRef
-      name: v1-e43-t05-a-closed-pages-free-copy-is-tried
-      relation: dependsOn
-    - kind: TaskRef
       name: v1-e43-t06-ways-to-sort-the-results-again-are-compared
       relation: dependsOn
   acceptanceCriteria:

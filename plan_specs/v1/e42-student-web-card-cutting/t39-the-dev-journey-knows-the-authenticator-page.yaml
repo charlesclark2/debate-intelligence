@@ -22,9 +22,9 @@ spec:
     notice that never came. In the second try it asked for "the kind of card", and the form had
     no such choice, because no version for a card type is deployed.
     **What is built in `scripts/web_cut_dev_journey.py`.** (1) After a sign-in, the
-    authenticator page is recognized. The script says in one line to finish it, sign out and in
-    again, and run the journey once more. (2) A page with neither the form nor a notice ends in
-    one FAIL line that names the kind of page and never its text. (3) The script asks for the
+    authenticator page is recognized. The script says in one line to finish it and run the journey
+    once more. No new sign-in is needed for cutting to show, since v1-e42-t37. (2) A page with
+    neither the form nor a notice ends in one FAIL line that names the kind of page and never its text. (3) The script asks for the
     kind of card only when the form offers it.
     **The runbook** (docs/runbooks/evidence-search.md). Step 2 says that the student has to
     reach the search page with its search box, and not only the words "Signed in as". Step 6

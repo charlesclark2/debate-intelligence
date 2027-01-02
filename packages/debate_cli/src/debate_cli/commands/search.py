@@ -66,6 +66,7 @@ import json
 import os
 import tempfile
 from collections.abc import Coroutine
+from contextlib import nullcontext
 from datetime import UTC, datetime, time
 from enum import StrEnum
 from pathlib import Path
@@ -76,6 +77,7 @@ from pydantic import ValidationError
 
 from debate_cli.context import CliContext, cli_context, command_name
 from debate_cli.exit_codes import ExitCode, exit_code_for_search
+from debate_cli.find_count import FindCount, counting
 from debate_cli.options.budget import MaxCost
 from debate_cli.output import CliOutput, CommandFailure, JsonValue, OutputMode
 from debate_cli.presenters.search_narrowing import DEFAULT_MAX_RESULTS, SearchCommandLine
@@ -88,6 +90,7 @@ from debate_cli.presenters.search_presenter import (
 from debate_cli.search_auto_cut import (
     DEFAULT_CONCURRENCY,
     MAX_CONCURRENCY,
+    AutoCutOptions,
     auto_cut,
     auto_cut_options,
 )
@@ -122,7 +125,13 @@ def search(
         typer.Option("--until", formats=[DATE_FORMAT], help="Only sources published on or before this date."),
     ] = None,
     max_results: Annotated[
-        int, typer.Option("--max-results", min=1, max=200, help="The most results to show, 1 to 200.")
+        int,
+        typer.Option(
+            "--max-results",
+            min=1,
+            max=200,
+            help="The most results to show, 1 to 200. With --auto-cut, also the most articles to read.",
+        ),
     ] = DEFAULT_MAX_RESULTS,
     argument: Annotated[
         str | None,
@@ -258,7 +267,9 @@ def search(
     in their saved rank with the file's date and how many of how many were kept.
 
     With --auto-cut N, the results are then cut in rank order, skipping any that are paywalled,
-    blocked or robots-disallowed, until N cards are VERIFIED. Verified cards go under one block
+    blocked or robots-disallowed, until N cards are VERIFIED or --max-results articles were read. One that
+    can't be read does not count: the next result is tried, up to twice --max-results in all, and past the
+    first --max-results none is started after 10 minutes. Verified cards go under one block
     heading in --output; UNVERIFIED cards only in its separate "UNVERIFIED — not finished cards"
     section, and never count toward N. A table and the report say what became of each result.
 
@@ -270,7 +281,7 @@ def search(
     3  no provider answered: each failed, timed out or was skipped
     6  partial: results from the providers that answered; the footer names each one that did not
     7  every provider answered, and nothing matched; with --within, no saved result holds the words
-    8  auto-cut short: every result was tried, and fewer than N cards are VERIFIED
+    8  auto-cut short: the results or a limit ran out, and fewer than N cards are VERIFIED
     9  budget exceeded: the budget guard stopped --auto-cut short of N cards
     """
     cli = cli_context(ctx)
@@ -296,7 +307,6 @@ def search(
     )
     if save is not None and not save.parent.is_dir():
         raise typer.BadParameter(f"{save.parent} is not a directory", param_hint="--save")
-    outcome = _searched(cli, ctx, request, expand_llm=expand_llm)
     command_line = SearchCommandLine(
         since=since.date() if since is not None else None,
         until=until.date() if until is not None else None,
@@ -304,25 +314,11 @@ def search(
         providers=request.providers,
         topic=topic,
     )
-    payload = search_payload(outcome, command_line=command_line)
-    exit_code = exit_code_for_search(outcome)
-    if save is not None and exit_code in (ExitCode.OK, ExitCode.SEARCH_PARTIAL):
-        _write_json(save, payload)
-    if cutting is not None and exit_code in (ExitCode.OK, ExitCode.SEARCH_PARTIAL):
-        return auto_cut(cli, ctx, outcome, payload, cutting)
-    if exit_code is ExitCode.OK:
-        cli.output.success(
-            command_name(ctx), payload, display=results_table(outcome, command_line=command_line)
-        )
-        return
-    if exit_code is ExitCode.SEARCH_PARTIAL and not cli.output.is_json:
-        cli.output.success(
-            command_name(ctx), payload, display=results_table(outcome, command_line=command_line)
-        )
-    elif not cli.output.is_json:
-        # No rows to show, but the footer still says what each provider did.
-        cli.output.note("\n".join(footer_lines(outcome)))
-    _end(cli, ctx, outcome_failure(outcome, payload, exit_code))
+    with counting(cli, "search --auto-cut") if cutting is not None else nullcontext() as count:
+        outcome = _searched(cli, ctx, request, expand_llm=expand_llm)
+        if count is not None:
+            count.topic = topic
+        _answer(cli, ctx, outcome, command_line, save=save, cutting=cutting, count=count)
 
 
 # ------------------------------------------------------------------------------------------------
@@ -418,6 +414,40 @@ def _expansion(
         raise typer.BadParameter(
             invalid.errors()[0]["msg"].removeprefix("Value error, "), param_hint="--var"
         ) from None
+
+
+def _answer(
+    cli: CliContext,
+    ctx: typer.Context,
+    outcome: SearchOutcome,
+    command_line: SearchCommandLine,
+    *,
+    save: Path | None,
+    cutting: AutoCutOptions | None,
+    count: FindCount | None,
+) -> None:
+    """Print what the search found, or cut from it when the command asked for cards."""
+    payload = search_payload(outcome, command_line=command_line)
+    exit_code = exit_code_for_search(outcome)
+    if save is not None and exit_code in (ExitCode.OK, ExitCode.SEARCH_PARTIAL):
+        _write_json(save, payload)
+    if cutting is not None and count is not None:
+        if exit_code in (ExitCode.OK, ExitCode.SEARCH_PARTIAL):
+            return auto_cut(cli, ctx, outcome, payload, cutting, count=count)
+        count.found_nothing(exit_code)
+    if exit_code is ExitCode.OK:
+        cli.output.success(
+            command_name(ctx), payload, display=results_table(outcome, command_line=command_line)
+        )
+        return
+    if exit_code is ExitCode.SEARCH_PARTIAL and not cli.output.is_json:
+        cli.output.success(
+            command_name(ctx), payload, display=results_table(outcome, command_line=command_line)
+        )
+    elif not cli.output.is_json:
+        # No rows to show, but the footer still says what each provider did.
+        cli.output.note("\n".join(footer_lines(outcome)))
+    _end(cli, ctx, outcome_failure(outcome, payload, exit_code))
 
 
 def _searched(

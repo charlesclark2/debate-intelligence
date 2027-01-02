@@ -45,7 +45,9 @@ per-query search where it was (0.767).
 2. Total score, highest first.
 3. Ties: `published_at`, newest first, undated last; then `canonical_url`, or `url` for a source
    with no canonical form, ascending.
-4. The first `max_results` are kept and numbered from 1.
+4. Numbered from 1. The first `max_results` are the search's `ranked_candidates`: what is shown and
+   stored. The rest go on in the same order, and the same numbers, as `further_ranked`, which only
+   `find`'s and `search --auto-cut`'s walk reads (v1-e43-t13).
 
 Identical inputs and table give an identical order, whatever order the candidates came in.
 The date window is not applied again here: the adapters pass it to the providers. An undated result
@@ -129,6 +131,7 @@ __all__ = [
     "RecencyParameters",
     "load_federated_ranking_config",
     "parse_federated_ranking_config",
+    "rank_every_merged_candidate",
     "rank_merged_candidates",
     "recency_counts",
     "search_result_for",
@@ -448,7 +451,31 @@ def rank_merged_candidates(
     expansion: SearchExpansion | None = None,
     places: Mapping[RecordKey, int] | None = None,
 ) -> tuple[RankedCandidate, ...]:
-    """Score, order, cap and explain `candidates` (see the module docstring).
+    """The first `max_results` of :func:`rank_every_merged_candidate`: the ranking a search keeps."""
+    return rank_every_merged_candidate(
+        candidates,
+        queries=queries,
+        filters=filters,
+        answered_providers=answered_providers,
+        now=now,
+        config=config,
+        expansion=expansion,
+        places=places,
+    )[: filters.max_results]
+
+
+def rank_every_merged_candidate(
+    candidates: Sequence[MergedCandidate],
+    *,
+    queries: Sequence[str],
+    filters: SearchFilters,
+    answered_providers: int,
+    now: datetime,
+    config: FederatedRankingConfig,
+    expansion: SearchExpansion | None = None,
+    places: Mapping[RecordKey, int] | None = None,
+) -> tuple[RankedCandidate, ...]:
+    """Score, order and explain every one of `candidates`, uncapped (see the module docstring).
 
     `queries` is every query asked (the expanded ones too), `answered_providers` the number of
     distinct providers that answered, and `now` the time recency is measured from when the
@@ -500,7 +527,7 @@ def rank_merged_candidates(
         total = sum(contributions[name] for name in FEATURE_NAMES)
         scored.append((candidate, total, raw if terms else None, vector, contributions, place))
 
-    ordered = sorted(scored, key=lambda entry: _order_key(entry[0], entry[1]))[: filters.max_results]
+    ordered = sorted(scored, key=lambda entry: _order_key(entry[0], entry[1]))
     return tuple(
         RankedCandidate(
             candidate=candidate,
@@ -518,7 +545,8 @@ def rank_merged_candidates(
 
 
 class FederatedRankStage:
-    """The rank stage: `merged_candidates` ordered into `ranked_candidates`, nothing else changed."""
+    """The rank stage: `merged_candidates` ordered into `ranked_candidates` and, past the request's
+    `max_results`, `further_ranked`. Nothing else is changed."""
 
     def __init__(self, config: FederatedRankingConfig, *, clock: Clock) -> None:
         self._config = config
@@ -535,7 +563,7 @@ class FederatedRankStage:
         answered = {
             status.provider for status in state.provider_statuses if status.outcome is ProviderOutcome.OK
         }
-        ranked = rank_merged_candidates(
+        ranked = rank_every_merged_candidate(
             state.merged_candidates,
             queries=[query.query for query in state.queries],
             filters=state.request.filters,
@@ -548,4 +576,5 @@ class FederatedRankStage:
                 providers=set(self._config.provider_relevance.providers) & state.asked_together,
             ),
         )
-        return state.evolve(ranked_candidates=ranked)
+        kept = state.request.filters.max_results
+        return state.evolve(ranked_candidates=ranked[:kept], further_ranked=ranked[kept:])

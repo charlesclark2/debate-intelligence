@@ -16,13 +16,17 @@ another. Removing an account deletes its jobs and leaves its tallies, so nothing
 that row says no more than that.
 
 **Cuts left today** is a debater's figure: the fewest whole reservations that their own two daily limits, the
-team's day and the team's month still cover. It does not say whether cutting is on, or whether the coach has
-given the account cutting. The two shared rows have none.
+team's day and the team's month still cover. It is a number also while cutting is off, so the page says when
+that is so (`v1-e42-t38`). It does not say whether the coach has given the account cutting, or stopped it. The
+two shared rows have none.
+
+**The switch** is asked once, after every figure, by the read that the cut form makes. When it can't be read
+the page is as it is while cutting is on.
 
 **The count of cards** is the store's own, and never one of the tallies, which count cuts that made no card.
 
 **What it reads.** The month, each of its days, each account's tally of each day it cut on, once each, and
-one query and one job for each account; then the count of cards, and on prod one item of dev's.
+one query and one job for each account; then the count of cards, on prod one item of dev's, and the switch.
 
 **Recorded first**, as the coach's other pages are: with the coach's account, and no figure. When the record
 cannot be written nothing is given.
@@ -105,6 +109,8 @@ class SpendingPage:
     """That this is prod's page and dev could not be read."""
     cards: CardsCounted | None
     rows: tuple[SpendingRow, ...]
+    cutting_is_off: bool
+    """That the coach's switch was read and is off. False also when it could not be read."""
 
 
 class TeamSpending:
@@ -143,6 +149,7 @@ class TeamSpending:
             dev_is_unread=self._environment == _PROD and devs is None,
             cards=cards,
             rows=rows,
+            cutting_is_off=self._cutting_is_off(),
         )
         self._record(subject, role, now)
         return page
@@ -201,6 +208,14 @@ class TeamSpending:
             logger.warning("dev's spending on cuts was not read: %s", type(problem).__name__)
             return None
         return MonthSpending(_DEV, month, spent.committed_microusd, WEB_CUT_CAPS[_DEV].team_month_microusd)
+
+    def _cutting_is_off(self) -> bool:
+        """Whether the coach's switch is off; False when it can't be read now, which no page fails for."""
+        try:
+            return not self._jobs.is_on()
+        except StoreError as problem:
+            logger.warning("the page of spending can't say if cutting is off: %s", type(problem).__name__)
+            return False
 
     def _record(self, subject: str, role: Role, now: datetime) -> None:
         action = AuditAction.CUT_SPENDING_VIEWED

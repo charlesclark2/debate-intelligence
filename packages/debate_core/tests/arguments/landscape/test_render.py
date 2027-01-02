@@ -267,10 +267,10 @@ def test_each_named_row_is_marked_with_its_source_and_escaped_as_a_cell() -> Non
     """`v1-e32-t25`: the name, escaped as every quoted tag is, then its source in brackets."""
     report = _bundle().report
     first = report.impact_cards[0].model_copy(
-        update={"tag": "Costs | fall *fast*\nunder_plan", "named_by": LeadInSource.TAG}
+        update={"card_above_tag": "Costs | fall *fast*\nunder_plan", "named_by": LeadInSource.CARD_ABOVE}
     )
     shown = render_markdown(report.model_copy(update={"impact_cards": (first, *report.impact_cards[1:])}))
-    assert "* Rank 1: Costs \\| fall \\*fast\\* under\\_plan (tag)\n" in shown
+    assert "* Rank 1: Costs \\| fall \\*fast\\* under\\_plan (card above)\n" in shown
 
 
 def test_a_tag_in_an_impact_row_is_escaped_in_markdown_and_exact_in_the_csv() -> None:

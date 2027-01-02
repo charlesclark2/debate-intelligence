@@ -83,6 +83,7 @@ from debate_core.application.errors import (
 from debate_core.application.ports.cut_jobs import CardsCounted, CutCreation, CutWorkerNotStarted
 from debate_core.application.tub.identity import Role
 from debate_core.evidence.card_types import CardType
+from debate_core.integrations.aws_session import AwsSession
 from debate_core.integrations.secrets_manager import quiet_wire_log
 from debate_core.retrieval.passage_check import MissingCount, PassageCounts, TextKind, Uncheckable
 
@@ -117,6 +118,9 @@ OWNER_INDEX: Final = "owner-created-at"
 """The table's one index: each job's keys by its owner and when it was made (`modules/tub_cut`)."""
 
 _JOB_PARTITION: Final = "JOB#"
+
+_NO_END: Final = datetime(9999, 1, 1, tzinfo=UTC)
+"""Until when a stop shuts the account's place: a moment no cut is asked for after."""
 
 _PLACE_TRIES: Final = 5
 """How often an account's place is read again when a cut of its own changed it. It has one at a time."""
@@ -176,43 +180,64 @@ class LambdaClient(Protocol):
     def invoke(self, **arguments: Any) -> Mapping[str, Any]: ...
 
 
-def build_dynamodb_client(*, region: str, profile: str | None = None) -> DynamoDbClient:
-    """A DynamoDB client signed with the function's role, or on the coach's Mac with `profile`."""
-    return cast(DynamoDbClient, _client("dynamodb", region, profile=profile))
+def build_dynamodb_client(
+    *, region: str, profile: str | None = None, session: AwsSession | None = None
+) -> DynamoDbClient:
+    """A DynamoDB client signed with the function's role, or on the coach's Mac with `profile`. Each client
+    here is made from `session` when its caller shares one (`v1-e39-t44`), in place of both."""
+    return cast(DynamoDbClient, _client("dynamodb", region, profile=profile, session=session))
 
 
-def build_team_months_client(*, region: str) -> DynamoDbClient:
+def build_team_months_client(*, region: str, session: AwsSession | None = None) -> DynamoDbClient:
     """A client for one read of another environment's table, which a page is waiting for: one second to
     connect, one to answer, and no second try (`v1-e42-t29`)."""
     return cast(
         DynamoDbClient,
-        _client("dynamodb", region, connect_timeout=1, read_timeout=1, retries={"total_max_attempts": 1}),
+        _client(
+            "dynamodb",
+            region,
+            session=session,
+            connect_timeout=1,
+            read_timeout=1,
+            retries={"total_max_attempts": 1},
+        ),
     )
 
 
-def build_result_bucket_client(*, region: str, profile: str | None = None) -> ResultBucketClient:
+def build_result_bucket_client(
+    *, region: str, profile: str | None = None, session: AwsSession | None = None
+) -> ResultBucketClient:
     """An S3 client signed with the function's role, or on the coach's Mac with `profile`."""
-    return cast(ResultBucketClient, _client("s3", region, profile=profile))
+    return cast(ResultBucketClient, _client("s3", region, profile=profile, session=session))
 
 
-def build_lambda_client(*, region: str) -> LambdaClient:
+def build_lambda_client(*, region: str, session: AwsSession | None = None) -> LambdaClient:
     """A Lambda client signed with the function's role.
 
     It tries once. A second try that is refused would hide a first one that Lambda may have accepted,
     and whether a student's cut is given back rests on knowing which.
     """
-    return cast(LambdaClient, _client("lambda", region, retries={"total_max_attempts": 1}))
+    return cast(LambdaClient, _client("lambda", region, session=session, retries={"total_max_attempts": 1}))
 
 
-def _client(service: str, region: str, *, profile: str | None = None, **changes: Any) -> object:
+def _client(
+    service: str,
+    region: str,
+    *,
+    profile: str | None = None,
+    session: AwsSession | None = None,
+    **changes: Any,
+) -> object:
     # The botocore-stubs installed here do not list ignore_configured_endpoint_urls (as in
     # debate_core.integrations.sns), and no boto3-stubs package covers these services.
     config = Config(ignore_configured_endpoint_urls=True, **{**_CONFIG, **changes})  # pyright: ignore[reportCallIssue, reportArgumentType]
+    if session is not None:
+        return session.client(service, config=config)
     try:
-        session: Any = boto3.session.Session(profile_name=profile, region_name=region)
+        own: Any = boto3.session.Session(profile_name=profile, region_name=region)
     except ProfileNotFound:
         raise StoreProfileNotConfigured(profile, setting="--profile") from None
-    return session.client(service, config=config)
+    return own.client(service, config=config)
 
 
 # ------------------------------------------------------------------------------------------------
@@ -229,6 +254,7 @@ class DynamoDbCutJobStore:
     | `JOB#<job id>` | `JOB` | a job, the only item that holds what a student typed |
     | `SWITCH` | `CUTTING` | the coach's switch |
     | `HOLD#<account>` | `RUNNING` | the job that holds the account's one place, and until when |
+    | `HOLD#<account>` | `STOP` | a coach's stop of the account, or that it ended; no time ends one |
     | `RATE#<account>` | `HOUR#<hour>` | its submissions in one clock hour |
     | `SPEND#ACCOUNT#<account>` | `DAY#<day>` | its day's tally |
     | `SPEND#TEAM` | `DAY#<day>`, `MONTH#<month>` | the team's; a day also names its accounts |
@@ -316,6 +342,116 @@ class DynamoDbCutJobStore:
                 return False
         return True
 
+    # A coach's stop of one account --------------------------------------------------------------------
+
+    def stopped_since(self, account: str) -> datetime | None:
+        item = self._item(_stop_key(account))
+        if item is None or item.get("stopped") == {"BOOL": False}:
+            return None
+        try:
+            return _moment_of(item["changed_at"])
+        except (KeyError, ValueError):
+            raise StoreUnavailable("GetItem", self._table, "a stop this build cannot read") from None
+
+    def stop_cutting(self, account: str, *, at: datetime) -> None:
+        """Write the stop, and shut the account's place with it, in one step.
+
+        The stop is what this build's `create` asks. The place is shut for a tub from before `v1-e42-t24`,
+        which asks nothing else: at a deploy, or put back to that build. A cut that is running keeps its
+        name in `held_before` and its time in `may_run_until`, where a removal looks for it.
+        """
+        for _ in range(_PLACE_TRIES):
+            values = {":never": _moment(_NO_END)}
+            if "held_by" in (self._item(_place_key(account)) or {}):
+                shut = "SET held_before = held_by, may_run_until = busy_until, busy_until = :never"
+                shut, unchanged = f"{shut} REMOVE held_by, expires_at", "attribute_exists(held_by)"
+            else:
+                shut, unchanged = (
+                    "SET busy_until = :never REMOVE expires_at",
+                    "attribute_not_exists(held_by)",
+                )
+            if self._stop_written(
+                account, stopped=True, at=at, place=shut, unchanged=unchanged, values=values
+            ):
+                return
+        raise StoreUnavailable("TransactWriteItems", self._table, "the account's cuts kept changing")
+
+    def give_cutting_back(self, account: str, *, at: datetime) -> None:
+        """End the stop, and open the place it shut: for the cut it was taken from, or for anyone's next.
+
+        A place in any other state is not the stop's, such as one a removal holds, and is left as it is.
+        """
+        for _ in range(_PLACE_TRIES):
+            place = self._item(_place_key(account)) or {}
+            values = {":never": _moment(_NO_END)}
+            opened = unchanged = None
+            if place.get("busy_until") == values[":never"]:
+                unchanged = "busy_until = :never"
+                if "held_before" in place and "may_run_until" in place:
+                    opened = "SET held_by = held_before, busy_until = may_run_until, expires_at = :expires"
+                    over = _moment_of(place["may_run_until"])
+                else:
+                    opened, over = "SET busy_until = :over, expires_at = :expires", at
+                    values[":over"] = _moment(over)
+                opened += " REMOVE held_before, may_run_until"
+                values[":expires"] = _expiry(over + timedelta(days=1))
+            if self._stop_written(
+                account, stopped=False, at=at, place=opened, unchanged=unchanged, values=values
+            ):
+                return
+        raise StoreUnavailable("TransactWriteItems", self._table, "the account's cuts kept changing")
+
+    def _stop_written(
+        self,
+        account: str,
+        *,
+        stopped: bool,
+        at: datetime,
+        place: str | None,
+        unchanged: str | None,
+        values: Mapping[str, Any],
+    ) -> bool:
+        """Set the stop, with the account's `place` if it is given; False when that was not `unchanged`."""
+        writes: list[dict[str, Any]] = [
+            {
+                "Update": {
+                    "TableName": self._table,
+                    "Key": _stop_key(account),
+                    "UpdateExpression": "SET stopped = :stopped, changed_at = :at",
+                    "ExpressionAttributeValues": {":stopped": {"BOOL": stopped}, ":at": _moment(at)},
+                }
+            }
+        ]
+        if place is not None:
+            writes.append(
+                {
+                    "Update": {
+                        "TableName": self._table,
+                        "Key": _place_key(account),
+                        "UpdateExpression": place,
+                        "ConditionExpression": unchanged,
+                        "ExpressionAttributeValues": values,
+                    }
+                }
+            )
+        with self._translated("TransactWriteItems"):
+            return not self._transacted(writes)
+
+    def forget_stop(self, account: str, *, until: datetime) -> None:
+        """Give the stop an expiry. The coach's command line may change this item and not delete it."""
+        with self._translated("UpdateItem"):
+            try:
+                self._client.update_item(
+                    TableName=self._table,
+                    Key=_stop_key(account),
+                    UpdateExpression="SET expires_at = :expires",
+                    ConditionExpression="attribute_exists(pk)",
+                    ExpressionAttributeValues={":expires": _expiry(until)},
+                )
+            except ClientError as refused:
+                if _code(refused) != "ConditionalCheckFailedException":
+                    raise
+
     # The jobs --------------------------------------------------------------------------------------
 
     def create(self, job: CutJob, *, caps: CutCaps, instead_of: str | None = None) -> CutCreation:
@@ -332,6 +468,13 @@ class DynamoDbCutJobStore:
             "ExpressionAttributeNames": {"#on": "on"},
             "ExpressionAttributeValues": {":on": {"BOOL": True}},
         }
+        not_stopped = {
+            "TableName": self._table,
+            "Key": _stop_key(job.owner),
+            "ConditionExpression": "attribute_not_exists(pk) OR stopped = :no",
+            "ExpressionAttributeValues": {":no": {"BOOL": False}},
+        }
+        # A refusal is told apart by its place here, so what is added is added last.
         writes = [
             {"Put": put},
             {"ConditionCheck": switched_on},
@@ -357,6 +500,7 @@ class DynamoDbCutJobStore:
                     _team_month_key(job_month(job.created_at)), job, limit_microusd=caps.team_month_microusd
                 )
             },
+            {"ConditionCheck": not_stopped},
         ]
         with self._translated("TransactWriteItems"):
             refused = self._transacted(writes)
@@ -366,6 +510,9 @@ class DynamoDbCutJobStore:
             return CutCreation(already_there=True)
         if 1 in refused:
             return CutCreation(CutRefusal.TURNED_OFF)
+        if 6 in refused:
+            # Before the place, which a stop shuts too: no cut that is over gets a new one past a stop.
+            return CutCreation(CutRefusal.STOPPED)
         if 2 in refused:
             return CutCreation(CutRefusal.ALREADY_RUNNING, running_job=refused[2].get("held_by", {}).get("S"))
         if 3 in refused:
@@ -706,32 +853,7 @@ class DynamoDbCutJobStore:
         }
 
     def _transacted(self, writes: Sequence[Mapping[str, Any]]) -> Mapping[int, _Item]:
-        """Make `writes` together, or none of them.
-
-        Returns the places of those whose condition refused them, each with the item it met where the
-        write asked for it; empty when all were made. DynamoDB also cancels a transaction that meets
-        another on the same item, which says nothing about its conditions, so that one is sent again.
-        boto3 gives each transaction its own token, so one that is sent again is not made twice.
-        """
-        for wait in (*_COLLISION_WAITS, None):
-            try:
-                self._client.transact_write_items(TransactItems=writes)
-            except ClientError as error:
-                reasons = cast("Sequence[Mapping[str, Any]]", error.response.get("CancellationReasons") or [])
-                codes = [reason.get("Code") for reason in reasons]
-                if "TransactionConflict" in codes and wait is not None:
-                    self._sleep(wait)
-                    continue
-                refused = {
-                    place: cast(_Item, reasons[place].get("Item") or {})
-                    for place, code in enumerate(codes)
-                    if code == "ConditionalCheckFailed"
-                }
-                if not refused or "TransactionConflict" in codes:
-                    raise
-                return refused
-            return {}
-        raise AssertionError("the last try returns or raises")
+        return _transacted(self._client, writes, sleep=self._sleep)
 
     def _item(self, key: Mapping[str, Any]) -> _Item | None:
         with self._translated("GetItem"):
@@ -748,6 +870,37 @@ class DynamoDbCutJobStore:
     def _translated(self, operation: str) -> Generator[None]:
         with _translated(operation, self._table, self._profile):
             yield
+
+
+def _transacted(
+    client: DynamoDbClient, writes: Sequence[Mapping[str, Any]], *, sleep: Callable[[float], None]
+) -> Mapping[int, _Item]:
+    """Make `writes` together, or none of them.
+
+    Returns the places of those whose condition refused them, each with the item it met where the
+    write asked for it; empty when all were made. DynamoDB also cancels a transaction that meets
+    another on the same item, which says nothing about its conditions, so that one is sent again.
+    boto3 gives each transaction its own token, so one that is sent again is not made twice.
+    """
+    for wait in (*_COLLISION_WAITS, None):
+        try:
+            client.transact_write_items(TransactItems=writes)
+        except ClientError as error:
+            reasons = cast("Sequence[Mapping[str, Any]]", error.response.get("CancellationReasons") or [])
+            codes = [reason.get("Code") for reason in reasons]
+            if "TransactionConflict" in codes and wait is not None:
+                sleep(wait)
+                continue
+            refused = {
+                place: cast(_Item, reasons[place].get("Item") or {})
+                for place, code in enumerate(codes)
+                if code == "ConditionalCheckFailed"
+            }
+            if not refused or "TransactionConflict" in codes:
+                raise
+            return refused
+        return {}
+    raise AssertionError("the last try returns or raises")
 
 
 def _composed(partition: str, sort: str) -> dict[str, Any]:
@@ -767,6 +920,11 @@ def _key(job_id: str) -> dict[str, Any]:
 def _place_key(account: str) -> dict[str, Any]:
     """Where the account's one running cut is named."""
     return _composed(f"HOLD#{account}", "RUNNING")
+
+
+def _stop_key(account: str) -> dict[str, Any]:
+    """Where a coach's stop of the account is kept: beside its place, and never the place itself."""
+    return _composed(f"HOLD#{account}", "STOP")
 
 
 def _hour_key(account: str, hour: datetime) -> dict[str, Any]:

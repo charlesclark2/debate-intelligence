@@ -1,0 +1,158 @@
+{
+ "format": "find-set-baseline/1",
+ "grades": {
+  "version": 1,
+  "digest": "d4064b76d6526bf5c8a578d7f1a215bba03d629ce4b9013e761605bdd779f308",
+  "count": [
+   303,
+   103,
+   39,
+   5
+  ]
+ },
+ "ranking_sha256": "249ebbaa41db3261a3ac52b7c052773dc4ce5113b656fc9db32a739dd126fb30",
+ "searches": {
+  "1": "eff29406f920fe722e497d21279b1dfc8c5203b51012db790c19e499ff8710cf",
+  "2": "c8e55a83caa25de49d0ac663780da8cce0c5d1351681d49f2225f82df6672e0a",
+  "3": "f7462acf333302657fea05fff17af2de1f37019753f45bde769efe087d5815d0",
+  "4": "a7bcdff5d6865108505e239894f4af8b8f80fa44ce787e5e70f0c14a84a61bee",
+  "5": "fc62aa3627077568d524d8c02dea1f88f828499669a3d6ced6256c2667eef0ec",
+  "6": "7aa42422d69c669544093b45938ada1a2046bf4e556d9653d6ac6e90b336cd54",
+  "7": "c690df3c3b4e065d5434e7090f76973ae556bbf52a315da7161e6220db8683a3",
+  "8": "6cb772982e8bebfe991a60265673860e9bfc1e39b5ef4170558ef94a430b7497",
+  "9": "eac4536957aa0cd29c58f75bb31a2dd08b102b1a7b301275b6af3a663002d545",
+  "10": "d607972d1e330a1ab9beed4ddf1f5845330d0f4dc40096e8651becb4a7c84db7",
+  "11": "e037a0866b1b0d3414c2320746807655b5d5714c658e2d3da28474afc6f9f7f4",
+  "12": "1d56adb289563b7ec4f02c357c2f1c8e98c52a4c848839587ed4057e90fc9820",
+  "13": "77a70a666835273b6b39b2d25e4bd5e8a2187eda56fb5c2c1030f4156d43a9c8",
+  "14": "ba2adce5ad3c41c8d244dca4adeb492ee9c94822d7060afdcab87946c763242e",
+  "15": "6a043ca26fac374c6afdb7c7b0ecf0b1b81bfc5cbf778c40ca4ebb2bcbdfa508",
+  "16": "3768f3ba0270e5cd8353ac751e9a3d1be775d20674682d36f874749758c0dfab",
+  "17": "fa2415b8573bf5e2afcb1baf89020e2659c85005a91b4ba057a84b0370e9f8f9",
+  "18": "a39c9ede655ec8a8dfd08fbb8ce8884a4ee2a36f662ea590e1dfa36dcfcd5c37",
+  "19": "9fd5ed6513466b7a573e46505afc54375fad9a16b9f1c37006c824ea326b654f",
+  "20": "f8282024ca9d7d80c388451259af2d9e48cded8dbdf343f6bc245f8fdbfc5296"
+ },
+ "scores": {
+  "tuning": {
+   "completed": [
+    {
+     "event": "LD",
+     "scored": 6,
+     "nothing_to_find": 1,
+     "recall_20": 0.9667,
+     "ndcg_10": 0.6592,
+     "ungraded_top_10": 0,
+     "ungraded_top_20": 15
+    },
+    {
+     "event": "POLICY",
+     "scored": 4,
+     "nothing_to_find": 3,
+     "recall_20": 0.75,
+     "ndcg_10": 0.4132,
+     "ungraded_top_10": 0,
+     "ungraded_top_20": 18
+    },
+    {
+     "event": "all",
+     "scored": 10,
+     "nothing_to_find": 4,
+     "recall_20": 0.88,
+     "ndcg_10": 0.5608,
+     "ungraded_top_10": 0,
+     "ungraded_top_20": 33
+    }
+   ],
+   "as it ran": [
+    {
+     "event": "LD",
+     "scored": 6,
+     "nothing_to_find": 1,
+     "recall_20": 0.7167,
+     "ndcg_10": 0.5725,
+     "ungraded_top_10": 2,
+     "ungraded_top_20": 29
+    },
+    {
+     "event": "POLICY",
+     "scored": 4,
+     "nothing_to_find": 3,
+     "recall_20": 0.75,
+     "ndcg_10": 0.3957,
+     "ungraded_top_10": 0,
+     "ungraded_top_20": 20
+    },
+    {
+     "event": "all",
+     "scored": 10,
+     "nothing_to_find": 4,
+     "recall_20": 0.73,
+     "ndcg_10": 0.5017,
+     "ungraded_top_10": 2,
+     "ungraded_top_20": 49
+    }
+   ]
+  },
+  "held-out": {
+   "completed": [
+    {
+     "event": "LD",
+     "scored": 2,
+     "nothing_to_find": 1,
+     "recall_20": 0.8,
+     "ndcg_10": 0.6222,
+     "ungraded_top_10": 0,
+     "ungraded_top_20": 11
+    },
+    {
+     "event": "POLICY",
+     "scored": 1,
+     "nothing_to_find": 2,
+     "recall_20": 1.0,
+     "ndcg_10": 0.5885,
+     "ungraded_top_10": 0,
+     "ungraded_top_20": 4
+    },
+    {
+     "event": "all",
+     "scored": 3,
+     "nothing_to_find": 3,
+     "recall_20": 0.8667,
+     "ndcg_10": 0.611,
+     "ungraded_top_10": 0,
+     "ungraded_top_20": 15
+    }
+   ],
+   "as it ran": [
+    {
+     "event": "LD",
+     "scored": 2,
+     "nothing_to_find": 1,
+     "recall_20": 0.9,
+     "ndcg_10": 0.6441,
+     "ungraded_top_10": 0,
+     "ungraded_top_20": 16
+    },
+    {
+     "event": "POLICY",
+     "scored": 1,
+     "nothing_to_find": 2,
+     "recall_20": 1.0,
+     "ndcg_10": 0.5885,
+     "ungraded_top_10": 0,
+     "ungraded_top_20": 4
+    },
+    {
+     "event": "all",
+     "scored": 3,
+     "nothing_to_find": 3,
+     "recall_20": 0.9333,
+     "ndcg_10": 0.6255,
+     "ungraded_top_10": 0,
+     "ungraded_top_20": 20
+    }
+   ]
+  }
+ }
+}

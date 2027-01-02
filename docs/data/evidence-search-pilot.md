@@ -146,6 +146,23 @@ week of 2026-12-29, about 23 MB a week. At that rate 0.67 GB is about four weeks
 January. That rests on one round and two holiday weeks. Past 8 s nothing breaks: a new environment's first
 search is slower. `v1-e39-t44` carries it on.
 
+**Dev's round with `v1-e39-t44`, 2027-01-01: passed** (the PM's ruling that day; no new round is needed). The function has
+4,096 MB and runs commit `4e9d00f`, on the same index. The log of the round held two first searches on 11
+environments, both of case (i), so no search had its cold start inside it. The card half loaded once. The
+image's digest was not recorded.
+
+| Case | Init Duration (ms) | SQLite bytes, object bytes | Index load | The object arrived at (MB/s) | Load parts (ms): manifest, reading, unzstd, object sha256, writes, open | Query, the rest (ms) | First search | 8 s reached at about, of this SQLite file |
+|---|---:|---|---:|---:|---|---|---:|---:|
+| (i) | 6211, on an earlier request | 574865408, 393212847 | 2.30 | 173.6 | 27, 297, 1921, 304, 908, 3 | 37, 174 | 2.51 | 1.95 GB, without a cold start |
+| (i) | 2881, on an earlier request | 574865408, 393212847 | 2.49 | 162.4 | 64, 797, 1606, 301, 734, 2 | 41, 338 | 2.87 | 1.76 GB, without a cold start |
+
+**The load took about half of prod's 4.54 to 4.72 s** on the same bytes at 2,048 MB, and the object came faster than
+the 130 MB/s the PM had ruled as the least. The parts overlap now, so they don't add up to the load.
+**An ordinary wait with its cold start is about 5.8 s, under the 6.0 s ruled for the round:** the slower search's 2.87 s plus
+a start of 2.88 s. That is a sum, because case (ii) itself was not measured. The 6.2 s start isn't counted. It was the
+first after the deploy, 24 seconds after the new version went live, and the three later ones took 2863 to 2899 ms.
+The deploy script's own check is normally that first request. `v1-e39-t44` stays open for its round in prod.
+
 **Round 3 is index format 4's** (`v1-e39-t33`), on the index the weekly run of 2026-12-23 published;
 it was the evening of 2026-12-24 in Chicago. **The 8 s target was missed.** With the cold start the wait is 10.07 s: 3.12 s less than round 2's, on an index 8% larger, and still over 8 s.
 `v1-e39-t33` had estimated about 8.0 s at this size; decompression took 4,185 ms, against about 3,130 ms by that

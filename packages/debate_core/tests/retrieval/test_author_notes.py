@@ -185,6 +185,26 @@ def test_an_institution_the_author_only_thanks_is_not_theirs(text: str, expected
     assert said([text]) == expected
 
 
+@pytest.mark.parametrize(
+    ("blocks", "expected"),
+    [
+        pytest.param(["Mara Quell reported the first port survey in Silt Advisers: How Harbors Fail."], [],
+                     id="what she showed in a book with a subtitle"),
+        pytest.param(["Mara Quell wrote The Silt Director."], [], id="a book she wrote"),
+        pytest.param(["Mara Quell, “The Tide Economist and the Port”"], [], id="in quotes by the name"),
+        pytest.param(["Mara Quell", "The Silt Director (Tide Press, 2019)"], [], id="one on the next line"),
+        pytest.param(["Mara Quell, professor of law at Harbor University, wrote The Silt Director."],
+                     ["Mara Quell, professor of law at Harbor University, wrote The Silt Director."],
+                     id="her post beside it"),
+        pytest.param(["Mara Quell wrote The Silt Director and teaches at Harbor University."],
+                     ["Mara Quell wrote The Silt Director and teaches at Harbor University."],
+                     id="her work beside it"),
+    ],
+)  # fmt: skip
+def test_a_roles_word_in_the_title_of_a_work_is_no_post(blocks: list[str], expected: list[str]) -> None:
+    assert said(blocks) == expected
+
+
 def test_a_surname_two_authors_share_is_neithers_alone() -> None:
     bio = "Quell is a fellow at Tide College."
     assert said([bio]) == [bio]
@@ -475,6 +495,19 @@ def test_a_name_in_full_is_the_first_name_and_the_surname(name: str, text: str, 
                      id="a role added to an institution"),
         pytest.param("researcher", "Division of Tidal Research", ("researcher",), id="a role made of a noun"),
         pytest.param("editor since 2019", "editor since 2018", ("2019",), id="a number"),
+        pytest.param("silt director", "She is the author of The Silt Director.", ("silt", "director"),
+                     id="a role's word in the title of a book"),
+        pytest.param("author of The Silt Director", "She is the author of The Silt Director.", (),
+                     id="the whole title"),
+        pytest.param("port adviser", "Her books include Tides, The Port Adviser and Silt.",
+                     ("port", "adviser"), id="in a list of books"),
+        pytest.param("tide fellow", "In “The Tide Fellow” she maps a port.", ("tide", "fellow"),
+                     id="in quotes"),
+        pytest.param("professor of law at Harbor University",
+                     "the author of The Silt Director and Professor of Law at Harbor University", (),
+                     id="a post after a title"),
+        pytest.param("director of the Tide Lab", "author of The Silt Director, director of the Tide Lab", (),
+                     id="a post with the title's own word"),
     ],
 )  # fmt: skip
 def test_a_credential_may_use_only_what_the_text_states(

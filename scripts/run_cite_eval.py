@@ -72,6 +72,8 @@ bootstrap, prints each field and the cite score with its interval, and applies a
 is each card's own (its field scores' mean), averaged over the cards; it differs from a report's
 headline, the mean of the five field means, because a card with no quals in its gold averages four.
 `--rule credentials` applies v1-e09-t42's ac3 instead: the same rule, with the quals score the one to rise.
+`--rule no-worse` asks only that nothing falls (v1-e09-t103). A new version is recorded and compared in one
+command, `python -m tests.evals.cites.record_new_version`.
 
 **Exit status.** 0: scored, and every integrity count is 0. 1: scored, and a field a model chose or wrote is
 shown verified or does not name its prompt, or the page its quals name does not state them. 2: stopped
@@ -120,6 +122,7 @@ from tests.evals.cites.comparison import (  # noqa: E402
     ac2_verdict,
     compare_reports,
     credentials_verdict,
+    no_worse_verdict,
     web_verdict,
 )
 from tests.evals.cites.fill_router import FillRouter  # noqa: E402
@@ -169,6 +172,12 @@ DEFAULT_AUTHOR_PAGES: Final = Path("~/.debate-intelligence/author-pages/pages")
 """The author pages and full texts the operator saved: pages of people, so outside every checkout."""
 CREDENTIALS_RULE: Final = "credentials"
 WEB_RULE: Final = "web"
+NO_WORSE_RULE: Final = "no-worse"
+_RULES: Final = {
+    CREDENTIALS_RULE: credentials_verdict,
+    WEB_RULE: web_verdict,
+    NO_WORSE_RULE: no_worse_verdict,
+}
 NOT_RECORDED: Final = "MISSING_FIXTURE_ERROR"
 """The other one a web run scores, as its harvested cite: nobody recorded the answer."""
 REFUSED_ANSWER: Final = "INVALID_MODEL_OUTPUT"
@@ -201,9 +210,7 @@ def _arguments(argv: Sequence[str] | None) -> argparse.Namespace:
     parser.add_argument("--reports", type=Path)
     parser.add_argument("--detail", type=Path)
     parser.add_argument("--compare", nargs=2, type=Path, metavar=("BASELINE", "CANDIDATE"))
-    parser.add_argument(
-        "--rule", choices=("cite", CREDENTIALS_RULE, WEB_RULE), default="cite", help="for --compare"
-    )
+    parser.add_argument("--rule", choices=("cite", *_RULES), default="cite", help="for --compare")
     parser.add_argument("--choose", metavar="VERSION", help="give the service cite.choose at this version")
     parser.add_argument("--model-mode", choices=(ModelMode.REPLAY.value, ModelMode.RECORD.value, FILL))
     parser.add_argument("--cassettes", type=Path)
@@ -495,7 +502,7 @@ def _compare(arguments: argparse.Namespace) -> int:
         if None not in golds and golds[0] != golds[1]:
             raise ComparisonError(f"the reports are scored on different golds, {golds[0]} and {golds[1]}")
         compared = compare_reports(baseline, candidate)
-        rule = {CREDENTIALS_RULE: credentials_verdict, WEB_RULE: web_verdict}.get(arguments.rule, ac2_verdict)
+        rule = _RULES.get(arguments.rule, ac2_verdict)
         verdict = rule(baseline, candidate)
     except (OSError, ValueError, KeyError, ComparisonError) as error:
         print(f"run_cite_eval: {error}", file=sys.stderr)

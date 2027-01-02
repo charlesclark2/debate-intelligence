@@ -1,0 +1,92 @@
+# TASK v1-e42-t45-the-form-that-finishes-a-cite-links-to-the-article - The form that finishes a cite has its own link to the article
+# Epic: E42 — Students Cut a Card on the Tub | Release: v1.9 (Students cut a card on the tub) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e42-t45-the-form-that-finishes-a-cite-links-to-the-article
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.9
+    debate/epic: v1-e42-student-web-card-cutting
+  annotations:
+    debate/title: "The form that finishes a cite has its own link to the article"
+spec:
+  # Filed by the PM, 2027-01-02, from v1-e42-t42's review.
+  description: >-
+    **Why.** A card whose cite lacks the author, the title or the date asks the debater to open
+    the article and fill it in. Since v1-e42-t42 the page's link to the article stands under the
+    card, so a debater reads the form, scrolls past the card for the link, and scrolls back.
+    Only a card with the missing-text warning also has a link above the form.
+    **What is built.** One link to the article inside the form, beside the words that tell the
+    debater to open it. It goes to the same address as the link under the card and opens in a
+    new tab in the same way, so nothing already typed is lost. The link's words are the ones the
+    page uses today, "Open the article", unless the session shows why they don't fit. Where a
+    warning with its own link stands just above, the session says whether both are needed.
+    **What stays.** The form's fields, its checks, what is saved, and every other word and order
+    on the page. A debater's page with no form is unchanged, and so is the coach's view. **The
+    coach approves the words and sees pictures before the merge,** at a Chromebook's and a
+    phone's width, with made-up cards.
+  priority: 3
+  constraints:
+    packages:
+      - debate_api
+      - packages/debate_api/tests
+      - debate_core.application
+      - packages/debate_core/tests
+    forbidden:
+      - "A field, a check or what is saved changed"
+      - "A new word on the page before the coach has approved it"
+      - "Run beside another task that changes cut_job.html or cite_form.html"
+      - "A live request or a model call by a session or a test"
+  context:
+    - kind: TaskRef
+      name: v1-e42-t42-the-copy-box-stands-above-the-card
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        Each form that finishes a cite holds one link to the card's own article, which opens in
+        a new tab, by a test shown failing first. A page with no form is unchanged, by test.
+    - id: ac2
+      description: >-
+        The accessibility checks pass, and the link can be reached by keyboard before the form's
+        first field.
+    - id: ac3
+      description: >-
+        The coach has approved the words and seen the pictures (coach).
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e42-t45-the-form-that-finishes-a-cite-links-to-the-article-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.9
+    debate/epic: v1-e42-student-web-card-cutting
+spec:
+  description: >-
+    A debater who is asked to finish a cite can open the article from the form itself.
+  goalRef:
+    name: v1-e42-t45-the-form-that-finishes-a-cite-links-to-the-article
+  graph:
+    nodes:
+      - id: cite-form-article-link
+        kind: Task
+        name: Cite form's article link
+        description: >-
+          A debater who is asked to finish a cite can open the article from the form itself.
+        estimatedEffort: 2h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Cut page tests pass
+            command: uv
+            args: [run, pytest, packages/debate_api/tests/test_cut_page.py, packages/debate_api/tests/test_cut_page_with_a_gap_in_its_cite.py]
+status:
+  phase: Pending

@@ -14,7 +14,8 @@ ends in one line, SUCCESS or STOP:
    calls than its cards and their repairs, and no named card's author scores below what it did in the last
    committed report (`--before`). A card that report does not name is held to 1.
 
-It prints case ids, counts and costs, and no name, title or address.
+It prints case ids, counts and costs, and no name, title or address. A whole new version of the prompt is
+recorded with :mod:`tests.evals.cites.record_new_version` instead.
 """
 
 from __future__ import annotations
@@ -39,7 +40,7 @@ from tests.evals.cites.second_set import SECOND_SET, read_second_set  # noqa: E4
 
 from debate_core.integrations.models.usage import PRICING_FILE_NAME, ModelPricing  # noqa: E402
 
-__all__ = ["main"]
+__all__ = ["CALLS_A_CARD", "MODEL_COMMAND", "STOPPED", "CardSet", "Stop", "cost_of", "main", "unanswered"]
 
 PROMPT_VERSION: Final = "1.1.0"
 CALLS_A_CARD: Final = 2
@@ -62,10 +63,11 @@ class CardSet:
     name: str
     options: tuple[str, ...]
     cassettes: Path
+    version: str = PROMPT_VERSION
 
     def replay(self) -> list[CiteRun]:
         arguments = harness._arguments(  # pyright: ignore[reportPrivateUsage]
-            [*self.options, "--arm", "replay", "--choose", PROMPT_VERSION, "--cassettes", str(self.cassettes)]
+            [*self.options, "--arm", "replay", "--choose", self.version, "--cassettes", str(self.cassettes)]
         )
         chooser, _ = harness._chooser(arguments)  # pyright: ignore[reportPrivateUsage]
         if self.name != SECOND_SET:
@@ -79,7 +81,7 @@ class CardSet:
         return {path for path in self.cassettes.expanduser().rglob("*") if path.is_file()}
 
 
-def _unanswered(runs: Sequence[CiteRun]) -> list[str]:
+def unanswered(runs: Sequence[CiteRun]) -> list[str]:
     """The cards whose model step fell open for want of an answer, and none for another reason."""
     codes = {_case_id(run): run.resolution.choice_code for run in runs}
     failed = {
@@ -97,7 +99,7 @@ def _case_id(run: CiteRun) -> str:
     return str(run.group.case_ids[0])
 
 
-def _cost(answers: set[Path]) -> float:
+def cost_of(answers: set[Path]) -> float:
     pricing = ModelPricing.load(REPO_ROOT / "config" / PRICING_FILE_NAME)
     total = 0.0
     for path in answers:
@@ -126,7 +128,7 @@ def record(
     before_scores: Mapping[str, float],
 ) -> str:
     """Record what `cases` lack and check it; the line that says so. Raises :class:`Stop`."""
-    lacking = {one.name: _unanswered(one.replay()) for one in sets}
+    lacking = {one.name: unanswered(one.replay()) for one in sets}
     surprises = sorted({case for found in lacking.values() for case in found} - set(cases))
     if surprises:
         raise Stop(f"no call was made: these cards need an answer too, and were not named: {surprises}")
@@ -140,7 +142,7 @@ def record(
         done = subprocess.run([*command, *one.options, *fill, *cap], cwd=REPO_ROOT, check=False)
         new = one.answers() - before
         calls += len(new)
-        spent += _cost(new)
+        spent += cost_of(new)
         print(f"{one.name}: {len(new)} new answer(s); ${spent:.4f} spent so far", flush=True)
         if done.returncode != 0:
             raise Stop(f"the {one.name} recording ended with exit code {done.returncode}")
@@ -152,7 +154,7 @@ def record(
     seen: set[str] = set()
     for one in sets:
         runs = one.replay()
-        if left := _unanswered(runs):
+        if left := unanswered(runs):
             raise Stop(f"these cards still have no answer: {left}")
         for run in runs:
             if (case := _case_id(run)) in cases:

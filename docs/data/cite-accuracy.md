@@ -845,3 +845,57 @@ pin out before `dev` is promoted to `main`. This was set before anyone had read 
 **The sample passed on 2027-01-01.** The coach read ten new cards with credentials that a model wrote, all cut on dev's site, and all ten give the right role.
 
 **A later version must score at least 0.538 the web's way,** which is what `--rule web` now asks for. The rule's other lines stay.
+
+## The rule for recording `cite.choose` 1.2.0 (`v1-e09-t103`)
+
+**Written on 2027-01-01, before any answer of 1.2.0 was recorded.** The one recording covers `v1-e09-t101`, `t102`, `t103` and `t105`. Nothing
+below may change once it has started.
+
+**What it measures is the prompt's new line, and not the readers.** Those four tasks changed which words of a page count as an author's
+credentials, but no request of the 43 cards: all of them replay with 1.1.0's recorded answers, and every card scores as before. 1.2.0 is
+1.1.0 with one line more, which asks for the higher or fuller title when a page gives one author two. A cassette is keyed on the version,
+so all 43 cards are asked once.
+
+**The figures it starts from,** each of `cite.choose` 1.1.0, and each scored again on 2027-01-01 at this task's code with the same result for every card:
+
+| Cards | Quals | Author | Date | Title | Publication | Quals present | Integrity | Last report |
+|---|---|---|---|---|---|---|---|---|
+| Golden, 30 | **0.7308** (26 cards) | 0.9667 | 0.9000 | 0.9667 | 0.8333 | 25 | 0 | `cite.choose-1.1.0-a-key-with-both-authors__all.json` (`v1-e09-t91`) |
+| Second set, 13 | **0.7692** | 1.0000 | 0.9615 | 1.0000 | 0.9231 | 11 | 0 | the same name, in the set's folder on the operator's machine |
+| Golden, the web's way | **0.5385** (26 cards) | 0.8667 | 0.9000 | 0.9667 | 0.8333 | 18 | 0 | [the table above](#a-students-web-cut-v1-e42-t10) (`v1-e42-t10`) |
+
+**1.2.0 passes only when every line holds,** the first four on the golden cards and on the second set, each set by itself:
+
+1. **No card gains another person's credentials.** No score says this, so a person reads every card whose credentials differ from 1.1.0's.
+   The recording lists them in a file that stays on the operator's machine.
+2. **Every integrity count is 0.**
+3. **No other field's mean falls by more than 0.02.**
+4. **The quals score doesn't fall:** at least 0.7308 on the golden cards and 0.7692 on the second set.
+5. **The web's way scores at least 0.538 on quals,** the level [the PM set for a later version](#pinned-all-the-same-2026-12-31), with the other
+   lines of `--rule web`. It is replayed from the same answers and asks nothing. The same two cards have no recorded answer as when 1.1.0 was scored, and keep their harvested cite.
+
+One golden card that loses half its key phrases lowers the quals score by 0.019, so line 4 fails on a single card unless another gains.
+
+**What follows.** A pass lets the PM move dev to 1.2.0. A miss of any line is written here with its figures, 1.2.0 stays a draft, and dev and prod stay on
+1.1.0. There is no second recording under this rule. A recording that stopped half way is not a second one: the same command asks only the cards still without
+an answer.
+
+```sh
+uv run --frozen python -m tests.evals.cites.record_new_version 1.2.0 --max-cost 0.30
+```
+
+### What the recording gave
+
+**Every line of the rule holds.** The operator recorded it on 2027-01-01 at `f8395ee`: 48 calls for $0.1860, under the cap of $0.30.
+
+| Cards | Quals | Author | Date | Title | Publication | Quals present | Integrity |
+|---|---|---|---|---|---|---|---|
+| Golden, 30 | 0.7308 → 0.7308 | 0.9667 → 0.9667 | 0.9000 → 0.9000 | 0.9667 → 0.9667 | 0.8333 → 0.8333 | 25 → 25 | 0 |
+| Second set, 13 | 0.7692 → 0.7692 | 1.0000 → 1.0000 | 0.9615 → 0.9615 | 1.0000 → 1.0000 | 0.9231 → 0.9231 | 11 → 11 | 0 |
+| Golden, the web's way | 0.5385 → 0.5385 | 0.8667 → 0.8667 | 0.9000 → 0.9000 | 0.9667 → 0.9667 | 0.8333 → 0.8333 | 18 → 18 | 0 |
+
+* **Nine cards have other credentials than at 1.1.0,** six golden and three of the second set. The coach read all nine, and none gives the author what belongs to somebody else.
+* **No card's score moved,** up or down. So 1.2.0 is no worse than 1.1.0 by this rule, and these cards don't show that it is better.
+* **The readers were mended after the recording** (the PM's review of `f8395ee`). No card's request, credentials or score changed by that, at either version, so the recording stands.
+
+1.2.0 stays a draft and is pinned nowhere until the PM moves it.

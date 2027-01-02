@@ -595,6 +595,26 @@ def test_the_prompt_is_sent_the_candidates_and_the_numbered_regions(prompts: Pro
     }
 
 
+def test_from_1_2_0_the_model_is_told_to_write_the_higher_of_two_titles(prompts: PromptRegistry) -> None:
+    """v1-e09-t103. What is asked before it stays word for word: 1.2.0 adds one line."""
+    said = ("Mara Quell is a professor.", "Mara Quell is the Reed Distinguished Professor of Hydrology.")
+    offer = replace(OFFER, regions=tuple(CiteRegion(RegionKind.BIO, text) for text in said))
+    router = ScriptedModelRouter([GOOD])
+    choosing = CiteChooser(guard=StructuredOutputGuard(router, prompts), prompt_version="1.2.0")
+
+    choose(choosing, offer)
+
+    asked = router.calls[0].prompt
+    sent = prompts.render(asked)
+    before = prompts.render(asked.model_copy(update={"prompt_version": "1.1.0"}))
+    assert all(text in sent.user for text in said)
+    assert sent.user == before.user
+    told = set((sent.system or "").splitlines()) - set((before.system or "").splitlines())
+    assert set((before.system or "").splitlines()) < set((sent.system or "").splitlines())
+    assert [line.split(",")[0] for line in told] == ["- When the regions give one author two titles"]
+    assert "write the higher or the fuller one" in told.pop()
+
+
 def test_an_offer_with_several_names_an_organization_and_nothing_listed(prompts: PromptRegistry) -> None:
     offer = CiteOffer(
         authors=(

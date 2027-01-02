@@ -90,7 +90,7 @@ spec:
         One round on dev and one on prod, each with the cold start, are under 8 s and recorded
         in docs/data/evidence-search-pilot.md with the size at which 8 s is reached (operator).
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

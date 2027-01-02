@@ -49,6 +49,10 @@ PARTS_FIVE: Final = (
 """Format 5's search half, as `v1-e39-t35`'s holder writes its parts: the same words as format 4's."""
 
 
+PARTS_ARRIVED: Final = PARTS_FIVE + "; the object arrived at {rate} MB/s"
+"""The line as `v1-e39-t44`'s holder writes it. Prod logs the one above until its promotion."""
+
+
 def event(stream: str, timestamp: int, message: str) -> dict[str, Any]:
     return {
         "logStreamName": stream,
@@ -64,11 +68,11 @@ def start(stream: str, timestamp: int, request: str) -> dict[str, Any]:
 
 
 def report(
-    stream: str, timestamp: int, request: str, duration: str, init: str | None = None
+    stream: str, timestamp: int, request: str, duration: str, init: str | None = None, memory: int = 2048
 ) -> dict[str, Any]:
     message = (
         f"REPORT RequestId: {request}\tDuration: {duration} ms\tBilled Duration: 1 ms\t"
-        "Memory Size: 2048 MB\tMax Memory Used: 412 MB\t"
+        f"Memory Size: {memory} MB\tMax Memory Used: 412 MB\t"
     )
     if init is not None:
         message += f"Init Duration: {init} ms\t"
@@ -229,6 +233,35 @@ def test_first_search_of_a_format_five_index_counts_the_search_half_and_not_the_
         "  8 s reached at about 1.17 GB of this SQLite file, 2.16 times its size",
         "First searches measured: 1, on 1 environment in the window.",
     ]
+    assert code == 0
+
+
+@pytest.mark.parametrize(
+    ("memory", "rate", "said"),
+    [
+        (4096, "152.3", "152.3 MB/s, not under the 130 MB/s ruled for 4096 MB of memory"),
+        (4096, "130.0", "130.0 MB/s, not under the 130 MB/s ruled for 4096 MB of memory"),
+        (4096, "129.9", "129.9 MB/s, UNDER the 130 MB/s ruled for 4096 MB of memory: take it to the PM"),
+        (5120, "159.9", "159.9 MB/s, UNDER the 160 MB/s ruled for 5120 MB of memory: take it to the PM"),
+        (2048, "86.0", "86.0 MB/s; none is ruled for 2048 MB of memory"),
+    ],
+)
+def test_first_search_gives_the_speed_the_object_arrived_at_against_the_ruled_one(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], memory: int, rate: str, said: str
+) -> None:
+    """`v1-e39-t44`, the PM's ruling of 2027-01-01. The parts are read as they are from an older line."""
+    events = [
+        start(STREAM_A, 1_000, "a-search"),
+        loaded(STREAM_A, 3_480, "2.48"),
+        parts(STREAM_A, 3_481, PARTS_ARRIVED.format(rate=rate)),
+        answered(STREAM_A, 3_500, 25),
+        report(STREAM_A, 4_020, "a-search", "3020.00", init="2100.00", memory=memory),
+    ]
+
+    code, lines = run(tmp_path, events, capsys)
+
+    place = lines.index(f"  load parts: {PARTS_FIVE}")
+    assert lines[place + 1] == f"  the object arrived at {said}"
     assert code == 0
 
 

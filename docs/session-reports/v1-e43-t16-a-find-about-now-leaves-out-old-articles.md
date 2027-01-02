@@ -6,47 +6,86 @@
 | Spec | [`plan_specs/v1/e43-finds-measured-from-sentence-to-card/t16-a-find-about-now-leaves-out-old-articles.yaml`](../../plan_specs/v1/e43-finds-measured-from-sentence-to-card/t16-a-find-about-now-leaves-out-old-articles.yaml) |
 | Epic / release | `v1-e43-finds-measured-from-sentence-to-card` / `v1.10` |
 | Branch | `task/v1-e43-t16-a-find-about-now-leaves-out-old-articles` |
-| Session status | PARTIAL: the proposal is written and waits for the PM's ruling. Nothing is built or counted <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | PARTIAL: the proposal is revised for v1-e43-t09's count and waits for the PM's ruling. Nothing is built or counted <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
-**This is the proposal alone.** No code, test, script, prompt or setting changed. I made no model call and no request to a
-source, and I didn't open the coach's folders. The Goal stays `InProgress`.
+**This is the proposal alone, in its second version.** v1-e43-t09's count of 2027-01-02 broke the first one, which let the
+model's need hide articles by itself. Only this report changed: no code, test, script, prompt or setting. I made no model
+call and no request to a source, and I didn't open the coach's folders. The Goal stays `InProgress`.
 
-**What I recommend:**
-- **A sentence is about now when the model reads its need as uniqueness.** Every other sentence lists what it lists today.
-- **The limit is the coach's own:** one year, and 30 days for the politics DA.
-- **`find` gets `--since`,** for an election or a new law. It wins over any limit.
-- **Old articles are left out after the search,** from what the sources sent. That is small, adds no calls, and is the
-  only way the saved searches can measure.
-- **If under 10 recent articles are left,** the limit goes back to two years and then five. The newer articles are still
-  tried first.
+**What I recommend: build the option alone.** The debater gives a date, `find --since 2026-11-04`, and older articles are
+left out. The students' form gets the same date. With no date, a find lists what it lists today. Nothing is guessed.
 
-**ac1 stays open until the count.** The PM rules on this design first. Then the count is built and run, and the PM rules
-on the build. [Part 7](#7-the-count) fixes the count, its windows and how it is read, before anyone has seen a figure.
+**Why not a rule that guesses:**
+- **The test set can stop such a rule, but it can't clear one.** The model read uniqueness in 4 of the 20 sentences, so the
+  rule can speak on at most 4. Four right out of four would still allow half its calls to be wrong.
+- **It would seldom help.** It needs uniqueness and a word such as "now", and many sentences about now
+  have no such word.
+- **The option also covers answers,** which the model never names.
 
-**For the PM to look at first:**
-- **Answers get no limit in this design,** although the coach saw old articles for some of them. The reading can't tell an
-  answer to uniqueness from an answer to an impact ([part 2](#2-answers)).
-- **Asking sources only for recent articles would lose undated ones,** which the spec says must stay
-  ([part 4](#4-where-the-limit-acts)).
-- **The students' page needs new words and more packages** ([question 9](#questions-for-the-pm)).
+**What the option costs:** the debater has to think of it. So every find without a date says that it can be given one.
+
+**If you still want a rule,** [part 1](#1-when-a-sentence-is-about-now) says what must agree, and [part 7](#7-the-count) has
+the coach's question and the count. One sentence wrongly called about now ends the rule.
+
+**The spec would need new wording,** because ac1 to ac3 and one forbidden line assume a rule.
+[The wording I suggest](#what-the-spec-would-say) is ready to copy.
 
 ## The proposal
 
+### The two fixes side by side
+
+| | The option | The rule |
+|---|---|---|
+| Who decides that age matters | the debater | the need the model read, and the sentence's own words |
+| Can it hide good evidence unasked? | No | Yes |
+| Answers about now | covered | not covered |
+| After an election or a new law | the debater gives its date | a year's limit still lets in articles from before it |
+| A debater who forgets | gets today's list, and a line about the option | may be helped |
+| Needs the coach's marks and a count | No | Yes |
+| Can this test set show that it is safe? | nothing to show | No: at most 4 sentences |
+
+**I recommend the option alone.** A rule can come later, with more sentences about now.
+
 ### 1. When a sentence is about now
 
-**The rule:** the reading names a need whose window in the taxonomy is a year or less. Today that is uniqueness alone.
+**With the option, when the debater says so,** by giving a date.
 
-Every family and need the model is offered for LD and Policy (taxonomy 1.8.0):
+**If there were a rule, two things would have to agree:**
+1. The reading names a need whose window in the taxonomy is a year or less. Today that is uniqueness alone.
+2. The sentence itself has one of these words: now, currently, today, already, this year, this month, this session, status
+   quo. The list is fixed here, before any count.
 
-| Family | Need | Arguments, LD | Arguments, Policy | Window today | About now? |
+| The need | A "now" word | What the find does |
+|---|---|---|
+| uniqueness | yes | Uses the limit |
+| uniqueness | no | Leaves nothing out |
+| anything else | yes or no | Leaves nothing out |
+| none, or the sentence couldn't be read | yes or no | Leaves nothing out |
+
+**Agreement is still not proof.** These sentences are made up:
+
+| Sentence | The likely reading | The rule | Right? |
+|---|---|---|---|
+| "The Senate is short of the votes today" | uniqueness | about now | Yes |
+| "Conventional deterrence in East Asia is eroding" | uniqueness, no word | nothing left out | No, but it does no harm |
+| "Great powers no longer fight over trade today" | uniqueness, by mistake | about now | **No: it hides good evidence of any age** |
+| "Kant's view of dignity still binds soldiers today" | framing | nothing left out | Yes |
+
+The third kind is a real risk. v1-e43-t09 found 3 answers and 1 internal link read as uniqueness. An answer to uniqueness is
+about now, but an answer to an impact isn't, and nobody has counted which these 3 were.
+
+**Every family and need the model is offered** for LD and Policy (taxonomy 1.8.0). "Yes" means only that the need is one of
+the two things that must agree:
+
+| Family | Need | Arguments, LD | Arguments, Policy | Window today | Could be about now under the rule? |
 |---|---|---|---|---|---|
-| DAs and advantages | **uniqueness** | 12 | 9 | **1 year; 30 days for the politics DA** | **Yes** |
+| DAs and advantages | **uniqueness** | 12 | 9 | **1 year; 30 days for the politics DA** | **Yes, with a "now" word** |
 | | link | 12 | 9 | 5 years | No |
 | | internal link | 12 | 9 | 5 years | No |
 | | impact | 12 | 9 | any age | No |
-| | answers | 12 | 9 | 5 years | No, see part 2 |
+| | answers | 12 | 9 | 5 years | No |
 | Framing | framework good, answers | 4 | 2 | any age | No |
 | Theory | interpretation, standards, voters, answers | 1 | 0 | any age | No |
 | Counterplans | solvency, net benefit, answers | 0 | 5 | 5 years | No |
@@ -54,68 +93,38 @@ Every family and need the model is offered for LD and Policy (taxonomy 1.8.0):
 | Kritiks | link | 0 | 10 | 5 years | No |
 | | impact, alternative, framework, answers | 0 | 10 | any age | No |
 
-The politics DA is the only argument whose searches set a window of their own. All four of its uniqueness searches say 30
-days.
-
-**When there is no need to go by, nothing is left out.** That covers a reading that names no argument and one that fell
-open. In both, `claim_reading.py` gives no argument and no need.
-
-**The sentence's own words don't decide.** Words such as "now" and "today" also stand in sentences that old evidence
-supports:
-
-| A made-up sentence | What it needs | What the word "today" would do |
-|---|---|---|
-| "Kant's view of dignity still binds soldiers today" | philosophy of any age | hide it |
-| "Great powers no longer fight over trade today" | an answer to an impact, of any age | hide it |
-| "The Senate is short of the votes today" | recent news | help |
-
-A missed sentence stays as it is today, and the coach can add `--since`.
-
 ### 2. Answers
 
-**The reading can't tell the two kinds apart.** It gives one argument and one need, and the only need for an answer is
-`answers`. The model is told that this is "Evidence answering the other side's version of the argument".
+**The reading can't tell an answer to uniqueness from an answer to an impact.** It has one need, `answers`, for both, and
+v1-e43-t09 found that it named none of the coach's 6 answers as one.
 
-| A made-up answer | It answers | About now? |
+**With the option this stops mattering.** The debater knows which one they are writing:
+
+| A made-up answer | It answers | The debater |
 |---|---|---|
-| "The economy is already in a recession" | uniqueness | Yes |
-| "A recession does not lead to war" | an impact | No |
+| "The economy is already in a recession" | uniqueness | gives a date |
+| "A recession does not lead to war" | an impact | gives none |
 
-**So answers get no limit.** For an answer about now, the coach adds `--since`.
+Under the rule, answers get no limit.
 
-**Two other ways, and why not yet:**
-- **An answer with a "now" word is about now.** The count measures this, so the PM can add it on evidence
-  ([part 7](#7-the-count)).
-- **A separate need for answers to uniqueness.** This is the better fix in the long run. But it changes what the model is
-  offered, and so how every sentence is read. It belongs with v1-e43-t11, and after v1-e43-t02's paid run.
+### 3. The date
 
-### 3. The windows
+**`find` gets `--since YYYY-MM-DD`,** as `search` has. It works for any sentence.
+- **After an election or a new law,** the debater gives its date. The tool never guesses what changed.
+- **At any other time,** the guide suggests a year back, which is the coach's own window for uniqueness, and a month back for
+  the politics DA.
+- **The date is never moved.** If few articles are left, the find says so, and the debater can give an earlier one.
 
-| A sentence about now | First limit | Then, if too few are left |
-|---|---|---|
-| Uniqueness of the politics DA | 30 days | 1 year, 2 years, 5 years |
-| Any other uniqueness | 1 year | 2 years, 5 years |
+**One option, and not a second one such as `--recent`.** A plain "recent" needs a length that we would choose, and a year is
+too long after an election.
 
-The first limits are the coach's, from 2026-11-02. Five years is the longest limit he set for anything.
-
-**After a change, a date is the better fix.** A forecast from October 2026 is inside a year's window, and it can't say what
-the Congress elected in November will do. A shorter window for everyone would hide good evidence in every ordinary month.
-Only the coach knows what changed and when, so the tool doesn't guess.
-
-**`find` gets `--since YYYY-MM-DD`,** as `search` has:
-- It wins over any limit, as it does in `search` (`query_expansion.py:327`), and it works for any sentence.
-- The sources are asked for that date, and older articles they still send are left out.
-- It is never widened. If few are left, the find says so.
-- Three sources then drop articles with no date, as they do for `search --since`
-  ([part 4](#4-where-the-limit-acts)). Any others that come are kept and marked.
-- Age then counts in the score as it does for `search --since`, by where the article stands between the date and today.
-- An early date turns the limit off: `--since 1900-01-01`.
-
-The students' form gets no date field in this task.
+**The students' form gets the same date,** empty by default. Students make their finds there, so the option would
+otherwise miss them. It is used only when the site searches for an article, and not when the student gives a link.
 
 ### 4. Where the limit acts
 
-**I recommend leaving old articles out after the search.** The sources are asked what they are asked today.
+**In both places: the sources are asked for the date, and older articles that still come are left out.** The debater asked
+for recent articles, and asking the sources brings some that today's search never sees.
 
 | Source | Asked for a date? | What the code does with an article that has no date |
 |---|---|---|
@@ -128,296 +137,282 @@ The students' form gets no date field in this task.
 | News feeds | No. The tool filters what it read | **Drops it** |
 | CRS reports | No. The tool filters its own list | **Drops it** |
 
-The code can't say whether the first five send undated articles when they are given a date.
+**Two limits of this, for your ruling:**
+- **Some undated articles are lost.** Three sources drop them in our own code, as they do for `search --since`. The code
+  can't say whether the other five send them when they are given a date. Any that come are kept, and the table already shows
+  them as `undated`.
+- **The count isn't every old article.** A source can't tell us what it didn't send, and the three that filter here don't
+  count what they drop. So the printed line says what it counts.
 
-**Why after the search:**
-- **Undated articles stay.** With a date, three sources drop them, and the others may.
-- **The count is true.** An article that a source never sent can't be counted as left out.
-- **The best recent matches are already there.** OpenAlex, Crossref, Semantic Scholar, GovInfo and the Federal Register
-  answer by relevance. So the recent articles they sent are the ones they ranked highest. Asking again brings recent
-  articles that match less well.
-- **It costs no call and no time.** Crossref and Semantic Scholar already refuse or miss calls at today's number.
+**The other way** is to ask the sources what they are asked today and only leave the old ones out. Every undated article
+stays and the count is whole, but it brings no new recent article. I'd choose it only if losing undated articles matters
+more to you.
 
-**When asking again would help:** when few recent articles came at all. Then the sources would be asked once more, for the
-first limit only, before the limit is widened. I'd build that only if the count shows the need
-([question 4](#questions-for-the-pm)).
-
-**How it is done:** today's ranking runs on everything, as now. Then the old articles are taken out and the rest are
-numbered again. This happens before the list is cut to 20, so later articles move up. No score changes.
-
-**What "older" means.** An article is left out only if the latest day its date can mean is before the limit:
+**What "older" means.** An article is left out only if the latest day its date can mean is before the date given:
 - A date with only a year counts as December 31, and one with only a month as that month's last day.
-- **January 1 with no stated precision counts as the whole year.** OpenAlex's dates come without a precision, so January 1
-  may mean "some time that year". Without this rule, a find today would leave out every such article from 2026, one day
-  too old.
+- January 1 with no stated precision counts as the whole year, because OpenAlex's dates come without a precision.
+
+**Age in the score** then works as in `search --since`: by where the article stands between the date and today.
 
 ### 5. Too few left
 
-**The number is 10 articles with a date inside the limit.** A web cut asks for at most 10 articles
-(`cut_jobs/limits.py:131`), so every dated article it tries is recent. Undated articles don't count toward the 10.
+**With the option, nothing widens.**
 
 | What is left | What the find does |
 |---|---|
-| 10 or more inside the first limit | Leaves out the rest |
-| Fewer | Goes back to the next limit, until there are 10 |
-| Fewer than 10 inside five years | Goes on with those, and says the list is short |
-| None with a date inside five years | Leaves nothing out, lists what it lists today, and says so |
-| `--since`, few or none left | Keeps the date. With none left, it ends as a search that found nothing |
+| 10 or more | Goes on |
+| 1 to 9 | Goes on, and says that an earlier date would bring more |
+| None | Ends as a search that found nothing, and says the same |
 
-**Articles from a wider limit go below all the newer ones,** in today's order within each group. So an old article is tried
-only after every recent one. This is a place in the list, not a score.
+Ten is the most articles that a web cut asks for (`cut_jobs/limits.py:131`).
 
-**An undated article stays where it is in today's order,** in the first group, and is marked.
+**Under the rule,** the limit would be the coach's year, or 30 days for the politics DA. With under 10 dated articles
+inside it, it would go back to 2 years and then 5, and older articles would stand below all the newer ones.
 
 ### 6. What is printed, for the coach to approve
 
-**`find`,** for the made-up sentence "Conventional deterrence in East Asia is eroding", run on January 2, 2027:
+**`find` with a date,** for the made-up sentence "Conventional deterrence in East Asia is eroding":
 
 ```text
 Argument: deterrence (Deterrence)
 Need: uniqueness (Uniqueness)
-Age limit: 1 year, because your sentence is about now. To set your own date, add --since.
+Age limit: 2026-01-02, the date you gave.
 Queries: conventional deterrence eroding East Asia | East Asia military balance shift
 Ranked 20 sources (complete)
-Left out for age: 61 articles from before 2026-01-02.
-No date: 3 articles. They were kept. Check when they were written.
+Left out for age: 4 older articles. The sources were asked only for newer ones, so most old articles never came.
 ```
 
 | When | The line |
 |---|---|
-| Not about now | `Age limit: none, because your sentence is not read as being about now.` |
-| No argument fits | `Age limit: none, because no argument on this topic fits your sentence.` |
-| The sentence could not be read | `Age limit: none, because your sentence could not be read.` |
-| The coach gave a date | `Age limit: 2026-11-04, the date you gave.` |
-| No limit | `Left out for age: none.` |
-| Widened | `Left out for age: 22 articles from before 2025-01-02. Only 6 were from the last year, so the limit went back to 2 years. The newer ones are tried first.` |
-| Short at five years | `Left out for age: 4 articles from before 2022-01-02. Only 7 newer ones were found.` |
-| Nothing inside five years | `Left out for age: none. Every article with a date is over 5 years old. Check that the card is still true.` |
-| Few left after the coach's date | `Left out for age: 58 articles from before 2026-11-04. Only 3 are left. An earlier date would bring more.` |
+| No date was given | `Age limit: none. If your sentence is about how things stand now, add --since and a date.` |
+| No date was given, after the search | `Left out for age: none.` |
+| Few are left | `Only 3 articles are from 2026-11-04 or later. An earlier date would bring more.` |
+| None is left | `No article from 2026-11-04 or later was found. Try an earlier date.` |
+| Some have no date | `No date: 3 articles. They were kept. Check when they were written.` |
 
-`Left out for age` is printed by every find that searched. In the table, an undated article has "no date" beside its
-access. The report's `claim` gets the same facts.
+`Left out for age` is printed by every find that searched. The report's `claim` gets the same facts.
 
-**The web cut.** The worker's log line always has the count. The job's page, with or without a card, gets these sentences:
+**The students' form,** under the link:
 
-| When | On the page |
+| | Words |
 |---|---|
-| There was a limit | `Your sentence is about now, so 12 articles from before January 2, 2026 were left out.` |
-| It was widened | `Few recent articles were found, so articles up to 2 years old were also tried.` |
-| The card's article has no date | `The search had no date for this article. Check that it is recent.` |
+| Label | `Only articles from this date on (optional)` |
+| Help | `Use this if your sentence is about how things stand now. Leave it empty for articles of any age.` |
 
-With no limit the page says nothing new.
+**The job's page,** only when a date was given. The worker's log line always has the count.
+
+| When | Words |
+|---|---|
+| Always | `You asked for articles from January 2, 2026 or later. 4 older ones were left out.` |
+| None was found | `No article from January 2, 2026 or later was found. Try an earlier date.` |
+| The card's article has no date | `The search had no date for this article. Check that it is recent.` |
 
 ### 7. The count
 
-**Which data.** The 14 tuning sentences, 7 LD and 7 Policy, and the completed searches. Age is measured from the time of
-each saved search. The newest version of the grades is used, and its number and digest are printed.
+**If you choose the option alone, I recommend not making this count.** It could end the rule, but no result of it could
+start the rule. It would still need a page, two commands and the coach's time. It is fixed here in case you want it.
 
-**What each word means:**
-- **Listed:** today's first 20 for the sentence. **Found:** every article after duplicates are merged.
-- **Older:** by [part 4's rule](#4-where-the-limit-acts) for dates.
-- **Too few:** under 10 found articles with a date inside the window.
-- **The coach's type:** the card type he gave the sentence on the grading page.
+#### The coach's question
 
-**First table: the sentences,** for LD, Policy and both:
+**One question for each of the 14 tuning sentences:**
 
-| Line | Split by |
-|---|---|
-| Read as uniqueness, so about now; and how many of these are the politics DA | the coach's type: uniqueness, or anything else |
-| Read as `answers` on a DA or an advantage, with a "now" word | the same, and answers |
-| Read as `answers` on a DA or an advantage, without one | the same |
-| Read as another need | the same |
-| No need named | the same |
+> **Is this sentence about how things stand right now, so that an article over a year old couldn't support it?**
+>
+> `About now`   `Not about now`
+>
+> If you aren't sure, choose "Not about now".
 
-The "now" words are fixed here: now, currently, today, already, this year, this month, this session, status quo.
+The year is in the question because it is the rule's limit. So a wrong "about now" means exactly that the rule would hide
+articles the coach would use.
 
-**Second table: the sentences about now,** by event, at 30 days, 1 year, 2 years and 5 years:
+**How the marks are taken:**
+- **On a small page** in the private folder, like the grading page. It opens from the disk and asks no network anything. A
+  command takes the answers in and makes the second copy.
+- **It shows the sentence alone:** not the need, the card type, an article or a grade.
+- **Once, and before any figure.** The count stops unless all 14 are marked, and the command refuses a second set.
+- **The held-out sentences are not shown.**
+- **It takes under five minutes,** by the 23 seconds a graded row took.
+- No sentence, number or mark goes into a chat or the repository. The count prints the marks' digest.
+
+**The marks aren't blind.** The coach has graded these sentences' articles and may know v1-e43-t09's figures.
+
+#### What is counted
+
+**The data:** the 14 tuning sentences, 7 LD and 7 Policy, and the completed searches. Age is measured from the time of each
+saved search. The newest grades are used, and their version and digest are printed.
+
+**First table: how often "about now" is the coach's,** for LD, Policy and both:
+
+| What calls it about now | Called | The coach agrees | **Wrong: the coach says not** | Missed: the coach's, not called |
+|---|---|---|---|---|
+| **The rule: uniqueness and a "now" word** | | | **decides** | |
+| Uniqueness alone | | | shown only | |
+| A "now" word alone | | | shown only | |
+
+The last two rows show which half went wrong. Neither can be built from this count.
+
+**Second table: age,** by event, at 30 days, 1 year, 2 years and 5 years. It is printed three times: for the sentences the
+coach marked about now, for those marked not, and for those the rule calls about now.
 
 | Line | Counts |
 |---|---|
 | Listed articles older than the window | of the first 20 |
-| Found articles older than the window | of all found |
+| Found articles older than the window | of all found, after duplicates are merged |
 | Articles with no date | listed, and found |
 | Dated January 1 with no precision | found |
-| Sentences with too few left | with all sources, and with the web's four alone |
+| Sentences with too few left: under 10 found articles with a date inside | with all sources, and with the web's four |
 | Older articles by grade | 2 or 3; 0 or 1; not graded |
 
-The grades line is printed twice: for sentences the coach also called uniqueness, and for the others. The same table is
-printed for answers with a "now" word.
+#### How it is read, fixed now
 
-**Last lines: what the find would do,** with its first limit and its widening: how many articles it leaves out, and how
-many of them are graded 2 or 3, in the same two groups.
-
-**How it is read, fixed now:**
+**One sentence wrongly called about now ends the rule.** It doesn't end the task, because the option doesn't rest on the
+rule. If you make the rule this task's only fix, that one sentence ends the task as a recorded miss.
 
 | The count shows | Then |
 |---|---|
-| The find leaves out no article graded 2 or 3 | The limits stand, and it is built |
-| One or more, on a sentence the coach also called uniqueness | The window is too short. The first limit becomes 2 years if that leaves none out. If not, it comes back to the PM |
-| One or more, on a sentence he called something else | The need is not a safe rule. Only `--since` is built |
-| No sentence is both read as uniqueness and called so by the coach | The rule has nothing to show for it. Only `--since` is built |
-| A sentence about now with too few left at 1 year, all sources counted | [The live check](#8-the-live-check) comes before the ruling on asking again |
-| Too few with the web's four sources only | It goes to v1-e43-t10, which owns the web's sources. Nothing changes here |
-| At least two answers with a "now" word that he called answers or uniqueness, and none graded 2 or 3 left out | The PM may add those answers to the rule |
+| The rule calls one sentence or more about now that the coach marked not | The rule is ended. The option alone is built |
+| The rule calls none about now | It has nothing to show for it. The option alone is built |
+| It calls one or more, all rightly | It is **not** built on this. It may come back as its own task, with more sentences |
+| Articles graded 2 or 3 over a year old, on sentences marked not | This is what wrong calls would hide. It is reported, and decides nothing |
+| The same, on sentences marked about now | The mark and the grade disagree. It is reported, and the guide then doesn't suggest a year |
+| Too few left at a year, on a sentence marked about now | The guide says that a year may bring few articles |
 
-No result makes a window shorter.
+**Why one, and why a clean result isn't enough.** The rule can call at most 4 sentences, and fewer if some of those 4 are
+held out or have no "now" word:
 
-**What it can't show:**
-- **That no useful article is dropped.** The coach gave articles too old for the sentence a 0 from the start. So on a real
-  uniqueness sentence, "none graded 2 or 3 left out" is partly true by construction. One that is left out would be a real
-  warning.
-- **The more telling figure** is the one for sentences read as uniqueness that the coach called something else. There he
-  had less reason to mark an old article down, so a 2 or 3 left out is evidence that the rule hides good articles.
-- **The worth of ungraded articles.** He graded 450 rows, and the searches hold more. They are counted apart.
-- **Whether the recent articles are better,** or what a source would send if asked again.
+| Sentences called, none wrong | Chance of that if a quarter of its calls are really wrong | True share wrong it still allows, at 95% |
+|---|---|---|
+| 3 | 42% | up to 63% |
+| 4 | 32% | up to 53% |
+| 11 | 4% | up to 24% |
 
-**The held-out sentences stay unread.** The grades file holds all 20 sentences, so the script drops those six before it
-counts. The cost is 6 sentences of 20, and no check of the rule on sentences it wasn't chosen with. The coach's own find
-(ac5) is then the only fresh check.
+So it takes 11 calls with none wrong to say that under a quarter are wrong. At 4 in 20, that is about 55 sentences.
 
-**There may be very few sentences about now.** Spread evenly over the five needs of a DA, 14 sentences would give about 3.
-That is a guess. If none of them loses a useful article, this is what it still allows:
+**With under four sentences marked about now,** the second table is a description too, and no window should be chosen by it.
 
-| Sentences about now | True share that could lose one, at 95% |
-|---|---|
-| 3 | up to 63% |
-| 4 | up to 53% |
-| 6 | up to 39% |
-| 10 | up to 26% |
+#### What it can't show
 
-**With under four, I advise the PM** not to choose or change a window by the count. It can still stop the build, by the rows
-above. Otherwise the coach's own limits stand, because they are his rule and not our finding. After ten real finds about
-now, `add_up_finds.py` can show how much was left out and how often the limit was widened.
+- **That no useful article is dropped.** The coach gave articles too old for the sentence a 0 from the start. So on
+  sentences marked about now, "none graded 2 or 3 is left out" is partly true by construction.
+- **The more telling figure** is for the sentences marked not. There the coach had no reason to mark an old article down, so
+  each 2 or 3 over a year old is a good article that a wrong call would hide.
+- **The worth of ungraded articles.** They are counted apart.
+- **What a source would send** if it were asked for the date. So it doesn't measure the option.
+- **Anything about the held-out sentences.** The grades file holds all 20, so the script drops those six first. The cost is
+  6 sentences of 20, and no check on sentences the rule wasn't chosen with.
 
 **What it prints and touches:** counts alone. It prints no sentence or its number, and no title, link or date of an
-article. It asks no model and no source, and writes nothing in the private folder. It stops if the code, the taxonomy or
-the script differs from the commit the PM has read, as v1-e43-t09's count does.
+article. It asks no model and no source, and the count writes nothing in the private folder. It stops if the code, the
+taxonomy or the script differs from the commit the PM has read, as v1-e43-t09's does.
 
 ### 8. The live check
 
-**It is not needed before the build,** unless a sentence about now has too few left at one year.
+**None is needed before the build.** A find with a date asks the same sources about as many calls as one without.
 
-**What it would ask:** for each such sentence, the saved queries again, with the first limit as the date. Nothing is read by
-a model, because the queries are saved. The news feeds and CRS are not asked: they answer newest first, so their saved
-answers already hold what they would send.
+**ac5 is the check:** the coach runs one sentence about now on dev, with a date. It is one find, and v1-e43-t02 measured the
+middle cost of a find that cut at about $0.15.
 
-| Calls for a sentence with four queries | LD | Policy |
-|---|---|---|
-| OpenAlex, all queries in one request | 1 | 1 |
-| Crossref | 4 | 4 |
-| Semantic Scholar | 4 | 4 |
-| GovInfo | 4 | 4 |
-| Google News | 4 | 4 |
-| Federal Register | not asked | 4 |
-| **In all** | **17** | **21** |
-
-- **For four sentences, two from each event:** 76 calls, and at most 108 if Crossref and Semantic Scholar refuse every
-  query once. About two minutes.
-- **Cost: $0.** The sources are free, and no model is asked.
-- **If the sentences were read again,** each reading has cost about $0.0032. The most the budget guard could allow is
-  $0.025 for LD and $0.030 for Policy, at Haiku 4.5's prices in `config/model_pricing.yaml`.
-- **It would print** how many articles inside the limit each source sent, how many of them are new, and how many have no
-  date. It needs a small script, built only then. The operator runs it, and not on a Wednesday.
-
-**ac5 is the coach's one find** after the build. v1-e43-t02 measured the middle cost of a find that cut at about $0.15.
+**If you want to know sooner what the sources send,** the operator can ask the saved queries of four sentences again with a
+date: 76 calls, at most 108 with retries, about two minutes and $0, because no model is asked. It needs a small script.
 
 ### 9. The build
 
-**Step 1, after the ruling and v1-e43-t09's merge: the rule and the count.** Nothing is connected to a find yet.
+**Step 1: `find --since`.** It can start after your ruling. A find without a date doesn't change, so it doesn't disturb
+v1-e43-t02's baseline.
 
 | File | Change |
 |---|---|
-| `application/age_limit.py`, new | The rule, the dates, the leaving out and the widening |
-| `tests/evals/find_set/old_articles.py`, new | The count |
-| `scripts/find_test_set.py` | A command, `count-old-articles` |
+| `application/age_limit.py`, new | What "older" means, and leaving those out |
+| `federated_search_types.py`, `federated_ranking.py` | A search can ask that older articles be left out before the cut to 20, and the outcome says how many |
+| `commands/find.py` and its presenters | `--since` and the lines |
+| `find_stages.py`, `add_up_finds.py` | How many were left out for age |
+| `docs/guides/find-the-card.md`, a smoke check | When to give a date, and which |
 
-The count uses the same rule that would be built.
-
-**Step 2, after the count, the second ruling and v1-e43-t02's paid run:** that run is the baseline, and this changes what
-finds list.
+**Step 2: the students' form.** It is a second pull request, because it touches the tub.
 
 | File | Change |
 |---|---|
-| `federated_search_types.py` | A search request can carry an age limit, and the outcome says what was left out. Without one, both are as today |
-| `federated_ranking.py` | The rank stage leaves the old ones out after scoring, before the cut to 20 |
-| `federated_search.py` | Passes the result on |
-| `commands/find.py` and its presenters | The limit, `--since` and the lines |
-| `cut_jobs/runner.py` | The same limit for a web cut, and its log line |
-| `find_stages.py`, `add_up_finds.py` | How many were left out for age, and whether the limit was widened |
-| The job's record, its store and its page | The web's sentences |
-| `docs/guides/find-the-card.md`, a smoke check | The coach's guide, and `--since` |
-
-**One place for both.** `find` and the web cut each make one search request from the reading (`find.py:180`,
-`runner.py:382`). Both would get the limit from the same function, so they can't differ.
+| `cut_jobs/record.py`, `service.py`, `runner.py` and the job's store | The job keeps its date and searches with it |
+| The form and the job's page in `debate_api` | The field and the words |
 
 **The tests, each shown failing first:**
 
 | Test | Shows |
 |---|---|
-| Every need in the taxonomy, no need, and a reading that fell open: only uniqueness has a limit | The rule |
 | Dates at the limit: a day, a month, a year, January 1, no date | No article is left out by a rounded date |
-| 10 left, 9 left, none in five years | The number, the widening and the order |
-| A find about now lists none that is older, and prints how many | ac2 |
-| `--since` wins over the limit, and is never widened | Part 3 |
-| A web cut and a find with the same reading and sources list the same articles | ac4 |
-| A job's record from before the change still opens, and the page has the coach's words | ac4 |
+| A source that sends older articles anyway: none is listed, and the count is right | ac2 |
+| 10, 3 and 0 left | The lines, and that the date is never moved |
+| A web cut and a find with the same date and sources list the same articles | ac4 |
+| A date in the future, or one that isn't a date, is refused on both | Plain errors |
+| A job's record from before the change still opens | ac4 |
 
-**How ac3 is shown.** One made-up search with old, new and undated articles is run for every need that isn't about now, for
-no need and for a fallen-open reading. The expected list is written by hand. The requests to the sources must also be the
-same as today. This passes before the change, so it is shown to fail on a planted fault: a limit given to links. The
-older tests that pin a find's order stay as they are.
+**How ac3 is shown.** One made-up search with old, new and undated articles is run with no date, for a sentence read as
+uniqueness, one read as an answer and one that couldn't be read. The list is written by hand, and the requests to the
+sources must be today's. This passes before the change, so it is shown to fail on a planted fault: a limit given to
+uniqueness.
+
+**If you choose the rule as well,** it needs the marks and the count first, as its own step after v1-e43-t09 merges: a page,
+`tests/evals/find_set/old_articles.py`, and two commands in `scripts/find_test_set.py`.
+
+## What the spec would say
+
+If you choose the option alone, I suggest this wording. I haven't edited the spec.
+
+| Part | Suggested wording |
+|---|---|
+| Title | A find can be asked to leave out old articles |
+| ac1 | The proposal compares a rule that guesses with a date the debater gives, and the PM rules before any code. |
+| ac2 | A find given a date lists no article dated before it, says how many older ones it left out, and never moves the date, by tests shown failing first. |
+| ac3 | A find given no date lists the same articles in the same order as before, by test. |
+| ac4 | The command line and the web cut take a date and follow it the same way, by test. |
+| ac5 | The coach runs one sentence about now on dev with a date, and the articles tried are recent enough to speak to it. Counts only in the report (coach). |
+| Forbidden | "An article left out for its age when the debater gave no date" in place of "... when the sentence is not about now" |
+| Packages to add | `debate_core.integrations`, `debate_api`, `packages/debate_api/tests`, `tests/smoke` |
 
 ## Borders with other tasks
 
 - **v1-e43-t06 (whether age counts in the score).** Neither task makes the other needless. A lower score only moves an old
-  article down, and a find can try 40. If t06 takes age out of the score, this limit is all that keeps old articles away
-  from a sentence about now. t06 also has to say for which sentences age counts, and it can use this task's rule.
-- **The find test set's score** replays today's ranking with no age limit, so 0.561 stays true. If a later task scores a
-  list with the limit, articles from below rank 20 move up. Any that nobody graded must be graded first.
-- **v1-e43-t02 (where finds lose articles).** "Left out for age" stands before "found". In t02, found means every result
-  handed to the walk, and these never are. So it is a count beside the stages and not a stage: ranked = left out for age +
-  found. A line from before this change says nothing of it, which is not read as 0.
-- **v1-e43-t09** is in review. I read its branch and changed nothing in it. Its step 3 also changes `find.py`, so it
-  shouldn't be built beside step 2 here.
-- **v1-e43-t10 (news on the web).** The web has no news source, so a web cut about now will have too few more often.
-- **v1-e43-t18 (solvency).** A new solvency need with a window over a year gets no limit, with no change here.
+  article down. With the option alone, a find without a date still relies on the score, so t06 matters more than before. If
+  it makes age count only for sentences about now, it needs a way to know which those are, and v1-e43-t09 shows that the
+  need alone isn't one.
+- **v1-e43-t02 (where finds lose articles).** "Left out for age" stands before "found", because those articles never reach
+  the walk. So it is a count beside the stages and not a stage. It is none on every find without a date. A line from before
+  this change says nothing of it, which is not read as 0.
+- **v1-e43-t09** is a recorded miss, and its step that would have changed `find.py` is not built. So nothing there blocks
+  step 1. I read its branch and changed nothing in it.
+- **v1-e43-t10 (news on the web).** The web has no news source, so a web cut with a late date will often find few articles.
+- **v1-e43-t11 (how a sentence is read).** A better reading of "about now" belongs there.
+- **v1-e43-t18 (solvency)** changes nothing here.
 
 ## Questions for the PM
 
-1. **The rule.** About now means a need with a window of a year or less, which is uniqueness alone? Nothing is left out
-   when no need is named? *I recommend yes.*
-2. **Answers.** No limit for now, with the "now" words measured by the count? *I recommend yes.* A wrong limit hides good
-   evidence, and `--since` covers the rest.
-3. **The limits.** One year, and 30 days for the politics DA, then wider? *I recommend yes.* They are the coach's.
-4. **Where it acts.** After the search only, and asking the sources again only if the count and the live check show the
-   need? *I recommend yes.*
-5. **Too few.** Under 10 with a date, back to two and then five years, with older articles below newer ones?
-   *I recommend yes.*
-6. **`--since` on `find`.** For any sentence, winning over every limit? *I recommend yes.* The spec forbids leaving an
-   article out for its age when the sentence isn't about now. Please rule that a date the coach types is allowed.
-7. **The count.** As [part 7](#7-the-count) fixes it, with its reading table? *I recommend yes.* Please change the table
-   now if you would read a result another way.
-8. **The words** in [part 6](#6-what-is-printed-for-the-coach-to-approve). Will you put them to the coach?
-   *I recommend asking now,* so that step 2 doesn't wait.
-9. **The students' page.** May it say what was left out? *I recommend yes,* because the spec says a find must say so, and a
-   student never sees the log. The packages would need `debate_core.integrations`, `debate_api`,
-   `packages/debate_api/tests` and `tests/smoke`.
-10. **The order.** Step 1 after v1-e43-t09 merges, and step 2 after v1-e43-t02's paid run? *I recommend yes.*
+1. **Which fix?** The option alone, the rule alone, or both? *I recommend the option alone.*
+2. **The count and the coach's marks.** Skip them if you choose the option alone? *I recommend yes.* They can't clear a rule
+   with at most 4 sentences. If you want them, please approve the coach's question and the reading table now.
+3. **How many wrong calls end the rule?** *I recommend one,* and that a clean result doesn't build it either.
+4. **The spec's wording.** Will you change it [as above](#what-the-spec-would-say)? *I recommend yes.* Today it forbids
+   leaving an article out for age when the sentence isn't about now, even if the debater asks.
+5. **Where the date acts.** Asking the sources for it, although some undated articles are lost? *I recommend yes.* It brings
+   new recent articles, and `search --since` already works so.
+6. **The students' form.** The same date there, in this task, as a second pull request? *I recommend yes.* If not, please
+   file it as its own task and take the web cut out of ac4.
+7. **The words** in [part 6](#6-what-is-printed-for-the-coach-to-approve). Will you put them to the coach?
+   *I recommend asking now,* so that the build doesn't wait.
 
 ## Plan nodes
 
 | Node | Status | Notes |
 |---|---|---|
-| `old-articles-left-out`: Old articles are left out | Not started | It waits for the PM's two rulings |
+| `old-articles-left-out`: Old articles are left out | Not started | It waits for the PM's ruling |
 
 ## Acceptance criteria
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| ac1: the proposal gives the rule, the windows and the free count by event, and the PM rules before any code | NOT RUN | The rule, the windows and the count's design are here. The count itself comes after the ruling, and the operator runs it |
-| ac2: a find about now lists nothing older than its window, says how many it left out, and widens | NOT RUN | Step 2 |
-| ac3: any other find lists the same articles in the same order | NOT RUN | Step 2. Nothing in this branch can change a find |
-| ac4: the command line and the web cut follow the same rule | NOT RUN | Step 2 |
+| ac1: the proposal gives the rule, the windows and the free count by event, and the PM rules before any code | NOT RUN | The rule, the windows and the count's design are here. It stays open until the count is made, or until the PM rewords it |
+| ac2: a find about now lists nothing older than its window, says how many it left out, and widens | NOT RUN | The build |
+| ac3: any other find lists the same articles in the same order | NOT RUN | The build. Nothing in this branch can change a find |
+| ac4: the command line and the web cut follow the same rule | NOT RUN | The build |
 | ac5: the coach runs one uniqueness sentence on dev | NOT RUN | The coach's, after the build |
 | Node: `uv run pytest packages/debate_core/tests -k "find or claim_reading or ranking"` | NOT RUN | There is no code to test |
 
@@ -445,28 +440,30 @@ This report alone. The commit that started the task set the Goal to `InProgress`
 ## Deviations from the spec
 
 - **The proposal has no figures from the saved searches.** The spec asks for the count in the proposal. The PM ruled that
-  the count comes after the ruling on the design.
-- **The spec's packages are too few for the students' page** ([question 9](#questions-for-the-pm)).
-- **The node's command covers `debate_core` alone.** ac4's tests are also in `debate_cli` and `debate_workers`, and step 2
-  would run those by name.
+  it comes after the ruling on the design, and I now recommend not making it.
+- **The recommended fix isn't the one the spec describes.** The spec has the find decide which sentences are about now.
+  [The wording](#what-the-spec-would-say) would bring the two together.
+- **The spec's packages are too few for the students' form.**
+- **The node's command covers `debate_core` alone.** The tests in the other packages would be run by name.
 
 ## Decisions and assumptions
 
-- **What I read for the figures here:** the code, the taxonomy, and the reports of v1-e43-t01, t02, t09 and t13. I ran one
-  offline script on the taxonomy to list the windows and the most a reading can cost. It is not in the repository.
+- **What changed from the first version** (`74761ea`): the need no longer decides, the option is the recommendation and not
+  an extra, and the coach's card type no longer stands in for "about now". That version's own reading table would have ended
+  its rule already, because the coach called no sentence uniqueness.
+- **Where v1-e43-t09's figures come from:** its report on its own branch (`cdb3174`), which isn't on dev yet.
+- **"At most 4"** is its count over all 20 sentences. I don't know how many of the 4 are tuning sentences.
 - **PF is left out,** as the PM said.
-- **A student's own card type is not used.** No type can be named on the page today. If one can later, a student's
-  "uniqueness" would be a better sign than the model's.
 
 ## Operator follow-ups
 
-None now. The count's command block comes with step 1.
+None.
 
 ## Follow-up work
 
-- **A need for answers to uniqueness,** apart from other answers: v1-e43-t11, which owns how a sentence is read.
-- **`search --argument --need` asks the sources for a window and doesn't check what comes back.** I have no sign that a
-  source ignores the date. If the PM wants it checked, the same function could do it.
+- **A rule for sentences about now,** once there are enough of them, with a better reading from v1-e43-t11.
+- **`search --since` asks the sources for the date and doesn't check what comes back.** I have no sign that a source ignores
+  it. If the PM wants it checked, the same function could do it.
 
 ## PM review
 

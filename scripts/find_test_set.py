@@ -6,6 +6,7 @@ scores today's ranking and looks for private words (v1-e43-t01). Nothing here us
     .venv/bin/python scripts/find_test_set.py build-page
     .venv/bin/python scripts/find_test_set.py import-grades
     .venv/bin/python scripts/find_test_set.py score [--held-out] [--write]
+    .venv/bin/python scripts/find_test_set.py count-card-types --read-at COMMIT [--group NUMBER ...]
     .venv/bin/python scripts/find_test_set.py check-private-words
     .venv/bin/python scripts/find_test_set.py try-out-page
 
@@ -19,18 +20,20 @@ import argparse
 import hashlib
 import json
 import secrets
+import subprocess
 import sys
 from collections.abc import Sequence
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Final
+from typing import Any, Final, NoReturn
 
 REPO_ROOT: Final = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+from tests.evals.find_set.card_types import TypedSentence, count_lines  # noqa: E402
 from tests.evals.find_set.grades import READS_FILE, import_grades, latest_grades  # noqa: E402
-from tests.evals.find_set.grading_page import made_up_pool, page_for  # noqa: E402
+from tests.evals.find_set.grading_page import NO_CARD_TYPE, made_up_pool, page_for  # noqa: E402
 from tests.evals.find_set.pool import add_rows, make_pool, row_id  # noqa: E402
 from tests.evals.find_set.private_folder import (  # noqa: E402
     SECOND_COPY,
@@ -66,11 +69,26 @@ from tests.evals.find_set.split import (  # noqa: E402
     read_sentences,
     split_document,
 )
-from tests.evals.find_set.stopping import Stop, run_without_private_words  # noqa: E402
+from tests.evals.find_set.stopping import REFUSED, Stop, run_without_private_words  # noqa: E402
+
+from debate_core.application.card_type_choice import find_card_type  # noqa: E402
+from debate_core.application.query_expansion import (  # noqa: E402
+    ARGUMENT_TAXONOMY_PATH,
+    load_argument_taxonomy,
+)
+from debate_core.domain.argument_taxonomy import ArgumentTaxonomy  # noqa: E402
+from debate_core.evidence.card_types import CardType  # noqa: E402
 
 SENTENCES_FILE: Final = Path("~/Documents/debate/find-test-set/sentences.json")
 DOWNLOADS: Final = Path("~/Downloads")
 BASELINE_PATH: Final = "tests/evals/find_set/baseline.json"
+COUNTED_WITH: Final = (
+    "config/argument_taxonomy.yaml",
+    "packages/debate_core/src/debate_core/application/card_type_choice.py",
+    "scripts/find_test_set.py",
+    "tests/evals/find_set/card_types.py",
+)
+"""What decides the count of card types: the same files as at the commit the PM has read, or no count."""
 SENTENCES, SECRET, POOL, PAGE = "sentences.json", "random-value", "pool.json", "grading-page.html"
 
 
@@ -245,6 +263,74 @@ def score(arguments: argparse.Namespace) -> int:
     return 0
 
 
+def count_card_types(arguments: argparse.Namespace) -> int:
+    """Counts how often the card type a find would read is the coach's, and writes nothing."""
+    _as_read_at(arguments.read_at)
+    if not arguments.set.expanduser().is_dir():
+        raise Stop("the private folder is not there; nothing was counted")
+    folder = PrivateFolder(arguments.set)
+    split, kept = committed_split(REPO_ROOT), latest_grades(folder)
+    if split is None or kept is None:
+        raise Stop("the split is not committed, or no grades have been imported; nothing was counted")
+    events = {str(row["number"]): row["event"] for row in split["sentences"]}
+    group = None if arguments.group is None else set(arguments.group)
+    if group is not None and (unknown := len([one for one in arguments.group if one not in events])):
+        raise Stop(f"{unknown} entries of the group are not a sentence's number; nothing was counted")
+    searches = {}
+    for number in events:
+        try:
+            [searches[number]] = load_searches(folder, [int(number)])
+        except Stop:  # it names the sentence
+            continue
+    untyped = len(events.keys() - kept.card_types.keys())
+    if untyped or len(searches) < len(events):
+        raise Stop(
+            f"sentences with no saved search that can be read: {len(events) - len(searches)}; with no card "
+            f"type from the coach: {untyped}; nothing was counted"
+        )
+    taxonomy = load_argument_taxonomy(REPO_ROOT / ARGUMENT_TAXONOMY_PATH)
+    readings = {number: saved.reading for number, saved in searches.items()}
+    renamed = sum(not _in_taxonomy(taxonomy, one.argument, one.need) for one in readings.values())
+    if renamed:
+        raise Stop(
+            f"sentences read with an argument or need not in today's taxonomy: {renamed}; nothing was counted"
+        )
+    rows = [
+        TypedSentence(
+            number=int(number),
+            event=event,
+            coach=None if kept.card_types[number] == NO_CARD_TYPE else CardType(kept.card_types[number]),
+            rule=find_card_type(taxonomy, readings[number].argument, readings[number].need),
+        )
+        for number, event in events.items()
+    ]
+    print(f"Card types, {len(rows)} sentences")
+    print(f"Grades version {kept.version}, digest {kept.digest}")
+    print(f"Taxonomy {taxonomy.taxonomy_version}\n")
+    print("\n".join(count_lines(rows, None if group is None else {int(one) for one in group})))
+    return 0
+
+
+def _as_read_at(commit: str) -> None:
+    """Stop unless the rule, the taxonomy and the count are what `commit`, which the PM has read, holds."""
+    compared = subprocess.run(
+        ["git", "-C", str(REPO_ROOT), "diff", "--quiet", commit, "--", *COUNTED_WITH],
+        capture_output=True,
+        check=False,
+    )
+    if compared.returncode != 0:
+        raise Stop(
+            "the rule, the taxonomy or the count is not as it was at the commit given; nothing was counted"
+        )
+
+
+def _in_taxonomy(taxonomy: ArgumentTaxonomy, argument: str | None, need: str | None) -> bool:
+    if argument is None or need is None:
+        return True
+    found = taxonomy.find_argument(argument)
+    return found is not None and taxonomy.find_need(found, need) is not None
+
+
 def check_private_words(arguments: argparse.Namespace) -> int:
     """Counts the set's private words in the branch's files, commits and commit messages."""
     folder = PrivateFolder(arguments.set)
@@ -275,8 +361,17 @@ def try_out_page(arguments: argparse.Namespace) -> int:
     return 0
 
 
+class _QuietParser(argparse.ArgumentParser):
+    """Refuses a command line without repeating it: argparse quotes what it can't read, which could be a
+    sentence's number (v1-e43-t09)."""
+
+    def error(self, message: str) -> NoReturn:
+        self.print_usage(sys.stderr)
+        self.exit(REFUSED, "STOP: the command line can't be read; --help says what it takes\n")
+
+
 def main(argv: Sequence[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
+    parser = _QuietParser(description=(__doc__ or "").splitlines()[0])
     commands = parser.add_subparsers(required=True)
 
     def command(name: str, does: Any, *, in_set: bool = True) -> argparse.ArgumentParser:
@@ -298,6 +393,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     scoring = command("score", score)
     scoring.add_argument("--held-out", action="store_true", help="read the held-out part")
     scoring.add_argument("--write", action="store_true", help=f"write {BASELINE_PATH} for the commit")
+    counting = command("count-card-types", count_card_types)
+    counting.add_argument(
+        "--read-at", metavar="COMMIT", required=True, help="the commit at which the PM read the count"
+    )
+    counting.add_argument(
+        "--group", metavar="NUMBER", nargs="+", help="sentences also counted on their own; never printed"
+    )
     checking = command("check-private-words", check_private_words)
     checking.add_argument("--base", default="origin/dev")
     trying = command("try-out-page", try_out_page, in_set=False)

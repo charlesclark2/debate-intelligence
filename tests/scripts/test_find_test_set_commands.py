@@ -252,15 +252,17 @@ def test_the_count_of_card_types_stops_and_says_how_many_sentences_and_never_whi
         "STOP: sentences read with an argument or need not in today's taxonomy: 1; nothing was counted\n"
     )
 
-    (typed.folder / search_name(13)).unlink()
-    (typed.folder / search_name(14)).write_text("{}")
+    unusable = (
+        "STOP: sentences with no saved search that can be read: {}; with no card type from the coach: 1; "
+        "nothing was counted\n"
+    )
     grades = json.loads((typed.folder / "grades/version-1.json").read_text())
     del grades["card_types"]["9"]
     (typed.folder / "grades/version-1.json").write_text(json.dumps(grades))
-    assert stopped() == (
-        "STOP: sentences with no saved search that can be read: 2; with no card type from the coach: 1; "
-        "nothing was counted\n"
-    )
+    assert stopped() == unusable.format(0)
+    (typed.folder / search_name(13)).unlink()
+    (typed.folder / search_name(14)).write_text("{}")
+    assert stopped() == unusable.format(2)
 
     with (typed.repository / "config/argument_taxonomy.yaml").open("a") as taxonomy:
         taxonomy.write("# changed\n")

@@ -94,6 +94,8 @@ held out, 0.21 and 0.26. One event's own figure can warn, but it can't decide.
   `~/.debate-intelligence/find-test-set/`, on the coach's Mac.
 - **To have a new ranking's rows graded:** `build-page --add <file>`, with the file listing each new row as
   `{"number", "key"}`. The page then shows only added rows that nobody has graded.
+- **To count how often the card type a find would read is the coach's** (`v1-e43-t09`): `count-card-types`. It prints
+  counts alone and writes nothing. That task's report has the operator's block and the two ways to pass.
 - **Before any push** of a branch that touched the set: `check-private-words`, which must end in `CLEAN`.
 
 ## Scores

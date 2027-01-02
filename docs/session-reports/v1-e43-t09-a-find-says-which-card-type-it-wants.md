@@ -6,29 +6,122 @@
 | Spec | [`plan_specs/v1/e43-finds-measured-from-sentence-to-card/t09-a-find-says-which-card-type-it-wants.yaml`](../../plan_specs/v1/e43-finds-measured-from-sentence-to-card/t09-a-find-says-which-card-type-it-wants.yaml) |
 | Epic / release | `v1-e43-finds-measured-from-sentence-to-card` / `v1.10` |
 | Branch | `task/v1-e43-t09-a-find-says-which-card-type-it-wants` |
-| Session status | PARTIAL: the proposal is written and waits for the PM's ruling. Nothing is built <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | PARTIAL: step 1 is built, which is the rule and the count. The count has not been run, and `find` is unchanged <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
-**Passing a card type from `find` would not change prod's cuts, or any web cut.** Prod has no typed version of
-card.select, so the type stops inside our code and the model is sent what it is sent today. In dev, a cut with a type
-would move from card.select 1.2.0 to 1.4.0.
+**Step 1 is built: the shared rule, and a command that counts how often it matches the coach.** `find` still cuts as it
+did. No prompt, pin or setting changed. **The count has not been run on the coach's sentences,** and I didn't open their
+folder.
 
-**The proposal:** `find` uses the rule of `search --auto-cut`, through a small function that both call. The research
-need and the heading stay the coach's sentence.
+- **The rule:** `find_card_type` and `search_card_type` now share one function, so what is counted is what would be built.
+- **The count:** `scripts/find_test_set.py count-card-types`. It follows [the PM's rulings](#the-pms-rulings-of-2026-12-31)
+  and prints counts alone.
+- **The spec:** ac3 holds both ways to pass, and the packages are wider.
 
-**The match on the test sentences is not counted yet,** because the coach is still grading v1-e43-t01's set.
-[Part 5](#5-the-count) says exactly how it will be counted. The build waits for it.
+**What happens next:** the PM reviews this, and the operator runs [the count](#the-count-for-the-operator). If a way
+passes, step 3 connects the type to `find`. If neither does, `find` stays as it is.
 
-**Three things to look at first:**
-- **On LD, the model is never offered a kritik or a counterplan,** so those sentences can't get their type.
-- **The bar is weak with 20 sentences.** A rule that is right 75% of the time passes 17 of 20 about 2 times in 9.
-- **Missing types could fail the bar although they harm nothing.** [Part 6](#6-below-the-bar) proposes a second way
-  to pass for that case, fixed now. It needs a change to ac3.
+**For the PM to know:**
+- **zsh would save the `--group` numbers in its history file.** The operator's blocks turn the history off around the
+  count.
+- **Run the count before this worktree is removed** and before v1-e43-t18 changes the needs. The block stops otherwise.
+- **The count can be made now.** v1-e43-t01's report says that all 20 sentences have a saved search and a card type.
 
-There are nine [questions for the PM](#questions-for-the-pm). No code, test, prompt, setting or script was changed.
+## The PM's rulings of 2026-12-31
+
+The PM accepted the proposal with two changes, before any count. These are the rulings:
+
+1. **One shared rule** under `search_card_type` and a new `find_card_type(taxonomy, argument, need)`, which gives none
+   when either is missing.
+2. **The nine rows of [part 5](#5-the-count)** decide right, wrong and missing.
+3. **All the sentences that have a saved search and a card type from the coach** are counted, by event and never by part.
+4. **One bar over both events:** 85%, rounded up, 17 of 20. LD and Policy are shown beside it.
+5. **A second way to pass:** at least 12 sentences told a type, and at most 1 of those wrong. For fewer than 20 sentences
+   the 12 is 60% rounded up, and the 1 stays. Nothing else passes, and no single type is kept on its own.
+6. **Prod:** once a typed version is pinned, `find` in prod uses the types with no switch. That promotion's report says so
+   in a line.
+7. **Changed:** a need with no type is not said to be "not a card type", because solvency is a kind of card to a debater.
+   In step 3 it gets the same sentence as an unguided type: `Card type: none used. This looks like a solvency card, and the
+   cutter has no instructions for those yet.` The report's key still tells the two apart.
+8. **Two steps,** and the packages gain `scripts`, `tests/evals`, `tests/scripts` and `tests/smoke`.
+9. **Kritiks and counterplans on LD** wait for the count.
+
+**For the command, the PM also ruled:**
+- It prints the table, how many sentences were told a type, how many of those were wrong, which way passed, and the types
+  that didn't match, with no split by event in that last line.
+- It prints no sentence, number, title or link. It asks no model or source, and writes nothing in the private folder.
+- `--group` counts some sentences on their own. Their numbers are never printed, logged or kept.
+- It prints the grades' version and digest, and the taxonomy's version.
+- It stops in part 5's three cases, and says how many sentences are affected and not which.
+
+## The count, for the operator
+
+**The PM gives the operator the real numbers for `--group` privately.** They never go into a chat, a file or this report.
+The `1 2 3` below are made up.
+
+Paste these three blocks one at a time, in the same Terminal window. The first turns off zsh's history, so that the
+numbers are not saved:
+
+```bash
+fc -p
+```
+
+Put the real numbers in the place of `1 2 3`, then run:
+
+```bash
+if ! cd ~/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e43-t09-a-find-says-which-card-type-it-wants; then echo "STOP: the worktree is not there; nothing was counted"
+elif ! git diff --quiet 8eb13b7e40 -- scripts/find_test_set.py tests/evals/find_set/card_types.py packages/debate_core/src/debate_core/application/card_type_choice.py config/argument_taxonomy.yaml; then echo "STOP: the count is not the one the PM read; nothing was counted"
+else .venv/bin/python scripts/find_test_set.py count-card-types --read-at 8eb13b7e40 --group 1 2 3
+fi
+```
+
+Then turn the history on again:
+
+```bash
+fc -P
+```
+
+- **Time and cost:** seconds, $0. It is safe to run again, and a stop leaves nothing behind.
+- **Success:** the last line starts with `Not right:`. The line that says which way passed is above it.
+- **A stop** starts with `STOP` and counts nothing.
+- **Send back everything it prints.** It holds counts only.
+- **Without `--group`,** the same count prints without the group's line.
+- **Rehearsed** in zsh as written, on an invented folder of 20 sentences: it counted, and with another commit's name it
+  stopped. I also checked that a line typed between `fc -p` and `fc -P` is not in the history file.
+
+**What it prints,** on an invented set of 15 sentences (from the test):
+
+```text
+Card types, 15 sentences
+Grades version 1, digest <64 characters>
+Taxonomy 1.8.0
+
+          right  wrong  missing   of
+LD            7      1        2   10
+Policy        5      0        0    5
+All          12      1        2   15
+
+Told a type: 3 sentences, 1 of them wrong
+The first way needs 13 right: not passed
+The second way needs 9 told a type and at most 1 of them wrong: not passed
+NEITHER WAY PASSED
+The group, 5 sentences: told a type 3 (impact 1, link 2), told none 2
+Not right: the coach impact, the rule none (2); the coach link, the rule impact (1)
+```
+
+**When it stops and counts nothing:**
+- a sentence has no saved search that can be read, or no card type from the coach;
+- a saved argument or need is not in today's taxonomy;
+- the rule, the taxonomy, the script or the count differs from the commit the PM has read.
+
+**The coach recorded the solvency sentences as "None of these".** So a type read for one of them counts as wrong, and no
+type counts as right.
 
 ## The proposal
+
+**This part is kept as the PM accepted it.** Where it differs from [the rulings](#the-pms-rulings-of-2026-12-31), such as
+the words for a need with no type, the rulings hold.
 
 ### 1. From a reading to a type
 
@@ -327,59 +420,95 @@ Two older tests list every key under `claim` and need the two new ones: `test_fi
 
 | Node | Status | Notes |
 |---|---|---|
-| `a-find-says-which-card-type`: Card type in find | Proposal only | Waits for the PM's ruling, then for the count |
+| `a-find-says-which-card-type`: Card type in find | Step 1 of 2 built | The rule and the count. `find` is connected only if a way passes |
 
 ## Acceptance criteria
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| ac1: the proposal gives the rule, when no type is passed, and the match on the test sentences, and the PM rules before any code | NOT RUN | The rule and the no-type cases are in parts 1 and 3. The match can't be counted until the coach has graded v1-e43-t01's set, and the PM has not ruled yet |
-| ac2: `find` cuts with the type when one is read and untyped when not, and its report says which | NOT RUN | Nothing is built before the ruling |
-| ac3: the type matches the coach's on at least 85% of the sentences, by event, or the change stays off | NOT RUN | Needs the coach's grades and the operator's count |
-| ac4: prod's cuts and every web cut are unchanged, by tests | NOT RUN | Part 4 traces why they stay the same. The tests come with the build |
-| Node: `uv run pytest packages/debate_cli/tests -k find` | NOT RUN | No code changed, and the PM asked for no test suite |
+| ac1: the proposal gives the rule, when no type is passed, and the match on the test sentences, and the PM rules before any code | NOT RUN | All but the match. The proposal was committed at `b6a14a0`, and the PM ruled before the first code commit, `869f570`. The match needs the operator's count |
+| ac2: `find` cuts with the type when one is read and untyped when not, and its report says which | NOT RUN | Step 3, only if a way passes |
+| ac3: one of the two ways passes, by event, or the change stays off | NOT RUN | The command is built. The count is the operator's |
+| ac4: prod's cuts and every web cut are unchanged, by tests | NOT RUN | The tests come with step 3. Step 1 changes no cut |
+| Node: `uv run pytest packages/debate_cli/tests -k find` | NOT RUN | It checks step 3. The affected set below ran the files of it that step 1 reaches |
 
 ## Files changed
 
-- **This report.** The task's phase was set to `InProgress` when the branch was made, and stays there.
+- **The rule:** `application/card_type_choice.py`. `search_card_type` gives what it gave.
+- **The count:** `tests/evals/find_set/card_types.py`, and the command in `scripts/find_test_set.py`.
+- **Tests:** one new file, `tests/evals/find_set/test_find_set_card_types.py`, and two that grew.
+- **The spec of this task:** ac3 and the packages. No other spec changed.
+- **Documents:** one line in `docs/data/find-test-set.md`, and this report.
 
 ## Tests added and removed
 
 | Tests added | Tests removed | Seconds added |
 |---|---|---|
-| 0 | 0 | 0 |
+| 5 | 0 | about 1 |
+
+**Shown failing first,** each on its own assertion, against a skeleton that decided nothing. The test of the two ways
+was nine cases then. Seven of them failed, and two passed because the skeleton always answered "the first way". They
+are one test now.
+
+| Test | The fault it finds |
+|---|---|
+| A find's reading gives what a search gives, for every pair in the taxonomy, and none when it names nothing | The two rules drift apart |
+| The nine rows | A mismatch lands in the wrong column |
+| The two ways to pass, at 20 and 18 sentences | The bar is rounded down, or a second wrong type passes |
+| The whole printed count, with and without `--group`, and the private folder unchanged | A number or a word is printed, the group changes the result, or something is written |
+| Each stop | A stop names a sentence, repeats what was typed, or is skipped |
+
+**Planted faults:** 13, one at a time in copies of the branch. 12 were caught. The 13th let a sentence with no card type
+past. I made that test stricter, and it is now caught.
 
 ## Checks
 
 | Check | Result |
 |---|---|
-| `uv run scripts/validate_specs.py` | `OK: 928 files, 43 epics, 861 tasks, 24 releases` |
-| `uv run scripts/check_links.py` | `OK: 5869 relative links and anchors in 1018 Markdown files` |
-| `uv run scripts/check_command_blocks.py --base origin/dev` | OK, this report included |
-| `uv run scripts/docs_index.py --check-descriptions` | all 99 documents have a description |
+| The changed files' tests | `77 passed` |
+| `.venv/bin/python scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` | `6359 passed in 433.83s`, then the slow tests, `12 passed in 24.53s`. Run on `8e3ae13`. After it, one test was made stricter, and its file was run again |
+| `ruff format --check .`, `ruff check .` | pass |
+| `pyright`, the whole project | 0 errors |
+| `lint-imports` | `24 kept, 0 broken` |
+| `scripts/check_thin_handlers.py` | OK, 122 handlers |
+| `scripts/validate_specs.py` | `OK: 943 files, 43 epics, 876 tasks, 24 releases` |
+| `scripts/check_links.py`, `scripts/check_command_blocks.py --base origin/dev` | OK, this report included |
+| `scripts/docs_index.py --check-descriptions` | OK |
 
-No test suite, ruff, pyright or lint-imports was run, because only this report changed.
+**Left to the pull request's `ci`:** `tests/smoke` and the command line's `bucket_mode` tests. None of them changed.
+
+`scripts/find_test_set.py check-private-words` was not run, because it reads the private folder. The operator should run it
+before the push. Every sentence and number in this branch's code, tests and report is made up, or was public already.
 
 ## Deviations from the spec
 
-None. Two parts of the proposal need the PM to change the spec first: the second way to pass (ac3) and the packages.
+None. Ruling 5 is in ac3. The spec's description still names only the first way, and a comment there says that ac3 holds.
 
 ## Decisions and assumptions
 
-- **From v1-e43-t01's branch** I read its session report, `grades.py` and `saved_search.py`, with `git show`, and
-  nothing else. What its commands do is taken from that report.
-- **I did not open the private folder or any grades file.** Every sentence here is made up.
-- **The table of types, the two prompts' difference and the odds** were worked out by short throwaway commands outside
-  the repository. They asked no model and no network.
-- **PF is left out throughout.**
+- **`--read-at` is an option I added.** The command needs the commit to make part 5's third check. The operator's block
+  makes the same check before it starts the script.
+- **The script's command line no longer repeats what it can't read.** Python's own message would quote a mistyped
+  `--group` line, numbers included. This holds for all of the script's commands.
+- **A sentence with no search or no card type stops the count.** Ruling 3 could also be read as leaving it out. I kept
+  part 5's stop, as the PM's list asks. The 60% and 85% still work for a smaller set.
+- **A kritik is never counted as told,** as in the nine rows. If a later version of card.select guides kritik, the rows
+  need a new ruling.
+- **The count takes no lock on the private folder,** because the lock writes a file there.
 
 ## Operator follow-ups
 
-None now. The count's block comes with step 1.
+1. Before the push: `check-private-words`, which must end in `CLEAN`:
+
+```bash
+cd ~/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e43-t09-a-find-says-which-card-type-it-wants && .venv/bin/python scripts/find_test_set.py check-private-words
+```
+
+2. After the PM's review: [the count](#the-count-for-the-operator).
 
 ## Follow-up work
 
-- **v1-e43-t01:** its import could ask for a reason when a card type changes after a count, as it does for a grade.
+- **v1-e43-t01's import** could ask for a reason when a card type changes after a count, as it does for a grade.
 
 ## PM review
 

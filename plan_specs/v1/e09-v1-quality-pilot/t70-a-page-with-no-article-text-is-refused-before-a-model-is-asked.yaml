@@ -110,8 +110,8 @@ spec:
     shows its article as a PDF, so there is no article text here to cut. Open the PDF and run
     `cut` again with the PDF's own link." `cut` may also print the PDF's address when the page
     declares one.
-    **The tool does not follow that link here.** That is v1-e09-t79, and no student's first cut
-    waits for it.
+    **The tool does not follow that link here.** That was v1-e09-t79, cancelled on 2027-01-02,
+    so the reader follows it.
     **Part 2 is way (a).** A tangential answer makes no card, right after card.select and before
     underlining. Partial and direct stay cards. The web says: "This article does not support
     your sentence. Reword the sentence, or try another article." That cut counts, because a

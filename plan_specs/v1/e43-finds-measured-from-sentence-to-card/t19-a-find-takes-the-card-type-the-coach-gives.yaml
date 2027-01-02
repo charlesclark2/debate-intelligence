@@ -1,0 +1,112 @@
+# TASK v1-e43-t19-a-find-takes-the-card-type-the-coach-gives - A find takes the card type the coach gives it
+# Epic: E43 Finds Measured and Improved, from a Sentence to a Card | Release: v1.10 (Finds measured from sentence to card) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e43-t19-a-find-takes-the-card-type-the-coach-gives
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.10
+    debate/epic: v1-e43-finds-measured-from-sentence-to-card
+  annotations:
+    debate/title: "A find takes the card type the coach gives it"
+spec:
+  # Filed by the PM, 2027-01-02, from v1-e43-t09's count.
+  description: >-
+    **Why.** The cutter has guidance for each type of card, and `find` cuts with no type.
+    v1-e43-t09 counted whether the type could be worked out from the sentence: it was right on 8
+    of the 20 test sentences, and its bar was 17. Six of the 20 were answers, and it named none
+    of them as one. The likely cause, which nobody has tested, is that a sentence doesn't say
+    which side the debater is on. The same words can be one side's uniqueness and the other
+    side's answer.
+    **What is built.** `find` takes an optional `--type` with the names that `cut --type` has,
+    from the same list. The type reaches the cutter as a search's does. The need the model is
+    told stays the coach's sentence. With no `--type`, a find is untyped as today. **Nothing is
+    guessed:** the type the model's reading would give is never used, and never suggested to the
+    coach.
+    **When the version in use has no guidance for that type,** the cut is made untyped as today,
+    and the find's report says so. The web is not part of this: a student already names the type
+    on the page. If v1-e43-t18 adds solvency to the names, `find --type` gets it from the same
+    list.
+    **When.** After v1-e43-t02's paid run, and after step 1 of v1-e43-t16, which gives `find`
+    its `--since`, has merged. That task stays open for its second step, the students' form, and
+    this one may run beside that step. It never runs beside step 1 or the build of v1-e43-t18,
+    which change `find` too. **The guide explains `--type` and `--since` together:** with both,
+    the debater tells the tool what it can't read in the sentence.
+  priority: 3
+  constraints:
+    packages:
+      - debate_cli
+      - packages/debate_cli/tests
+      - debate_core.application
+      - packages/debate_core/tests
+      - docs/guides
+    forbidden:
+      - "A type guessed, or suggested from the model's reading"
+      - "A prompt, a pin, a setting or the web cut changed"
+      - "A second list of type names"
+      - "Started before v1-e43-t02's paid run is recorded and `find --since` is on dev"
+      - "A sentence of the coach's, an article's title, link or text, a card's text or a name in the repository"
+      - "A live model call or a live request by a session or a test"
+  context:
+    - kind: TaskRef
+      name: v1-e43-t02-each-find-reports-its-stages
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e43-t09-a-find-says-which-card-type-it-wants
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        `find --type` cuts every card of the find with that type, and the report and the JSON
+        output name it, by tests shown failing first.
+    - id: ac2
+      description: >-
+        A find with no `--type` sends the same requests as before, with and without `--since`, by
+        test.
+    - id: ac3
+      description: >-
+        A type the version in use has no guidance for gives an untyped cut and a line that says
+        so, and a name that is no type is refused before anything is searched, by tests.
+    - id: ac4
+      description: >-
+        The guide says when to give a type and when to give a date, in one place, and the coach has
+        approved the new words (coach).
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e43-t19-a-find-takes-the-card-type-the-coach-gives-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.10
+    debate/epic: v1-e43-finds-measured-from-sentence-to-card
+spec:
+  description: >-
+    A find takes an optional card type and passes it to the cutter. With none given, it cuts as
+    it does today.
+  goalRef:
+    name: v1-e43-t19-a-find-takes-the-card-type-the-coach-gives
+  graph:
+    nodes:
+      - id: a-find-takes-a-card-type
+        kind: Task
+        name: A find takes a card type
+        description: >-
+          A find takes an optional card type and passes it to the cutter. With none given, it
+          cuts as it does today.
+        estimatedEffort: 3h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Find's card type tests pass
+            command: uv
+            args: [run, pytest, packages/debate_cli/tests, -k, find]
+status:
+  phase: Pending

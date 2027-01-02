@@ -387,6 +387,17 @@ this report is ACCEPTED. A later review is appended after this one; this one is 
 - **The question: yes.** The script names the cards with a note's whole text itself, in the rest of this task. It does not hold up this merge.
 - **Order:** this merges before `v1-e09-t53`. The two conflict only in the opening docstring of `extraction.py`, and `v1-e09-t53` settles it.
 
+## Acceptance criteria after the second part
+
+Written by the PM, 2027-01-01. The second part's own evidence is under [The second part](#the-second-part-2027-01-01).
+
+| Criterion | Status | Evidence |
+|---|---|---|
+| ac1: changes hold by tests shown failing first, under a new extractor version | PASS for this part | At `3ef4f86`, before any code, 33 tests failed. `HTML_RULES_VERSION` is `html-6` |
+| ac2: the extraction-miss metric and extraction recall | NOT RUN | The PM's ruling 1 leaves it to the rest of the task |
+| ac3: v1-e09-t75's tests pass unedited | PARTIAL | All pass. Four cases are edited, as the PM's second ruling of 2026-12-29 allows |
+| ac4: labels and numbers out and recorded, the author's numbers stay, no heading runs in | PASS for this part | The four extractor test files pass, with the PM's three added cases |
+
 ## PM review: the second part
 
 **Verdict:** ACCEPTED

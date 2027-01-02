@@ -263,9 +263,15 @@ Rehearsed with the network off, on copies of the recorded answers and with a sta
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2027-01-01
 
-**Notes:**
+**Notes:** Accepted, complete. Read at a2348d6 and joined with today's dev. The three faults of the review at f8395ee are gone.
+
+- **The fix:** a line under a name is now a credential only when every word of it has a place in a post or an institution's name. So no list of verbs is needed, and a word the rule doesn't know refuses the line. Who shares a star is read from the byline.
+- **Run by the PM:** every made-up page of the first review, and 35 new lines under a name. None gives anybody something this task's readers should have refused. What still gets through comes from the older reader, and dev gives the same. The closest 32 test files pass (2,529 tests). Twelve planted faults: eleven were caught. The twelfth let "Law School Cuts Budget" through. The code refuses it, but no test row holds it, so the follow-up below adds one.
+- **The recording:** it passes its rule, and the coach read the nine changed credentials. 1.2.0 scores exactly as 1.1.0 does, so it stays an unpinned draft, and dev and prod stay on 1.1.0.
+- **The older reader: yes, a small task of its own.** It follows the same rule, and card `ld-015` is recorded again in that task, by the operator. It does no harm that is new, so this merge doesn't wait for it.
+- **Reaches students** with the cut worker's next deploy. It needs none of its own.

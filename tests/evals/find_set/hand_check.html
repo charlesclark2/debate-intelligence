@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Hand check</title>
+<style>
+:root { color-scheme: light dark; --ink: #1c2321; --soft: #55605c; --page: #f6f5f1; --card: #ffffff;
+  --line: #cfd4cf; --mark: #1f5f4c; --on-mark: #ffffff; --warn: #8a3b12; }
+@media (prefers-color-scheme: dark) { :root { --ink: #ecefea; --soft: #a9b3ae; --page: #171b1a;
+  --card: #212726; --line: #3d4644; --mark: #7fd0b4; --on-mark: #10211b; --warn: #f0a57c; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 17px/1.5 -apple-system, sans-serif; }
+main { max-width: 46rem; margin: 0 auto; padding: 0 1.25rem 3rem; }
+header { position: sticky; top: 0; background: var(--page); border-bottom: 1px solid var(--line);
+  padding: .75rem 0; }
+h1 { font-size: 1.15rem; margin: 0; }
+#done { margin: 0; color: var(--soft); font-variant-numeric: tabular-nums; }
+#warn { margin: .25rem 0 0; color: var(--warn); font-weight: 600; }
+ol { list-style: none; margin: 1.25rem 0; padding: 0; }
+li { background: var(--card); border: 1px solid var(--line); border-radius: 6px; margin: 0 0 1rem;
+  padding: 1rem 1.25rem; scroll-margin-top: 5rem; }
+a { color: var(--mark); font-weight: 600; overflow-wrap: anywhere; }
+fieldset { border: 0; margin: .75rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: .25rem 1.5rem; }
+legend { padding: 0; margin-bottom: .25rem; }
+label { display: inline-flex; align-items: center; gap: .5rem; padding: .35rem 0; cursor: pointer; }
+input { width: 1.1rem; height: 1.1rem; accent-color: var(--mark); }
+button { font: inherit; font-weight: 600; color: var(--on-mark); background: var(--mark); border: 0;
+  border-radius: 6px; padding: .6rem 1.25rem; cursor: pointer; }
+:is(a, button, input):focus-visible { outline: 3px solid var(--mark); outline-offset: 2px; }
+[hidden] { display: none; }
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>Hand check</h1>
+<p id="done" role="status"></p>
+<p id="warn" role="alert" hidden>That answer was not kept. Paste the block again in Terminal.</p>
+</header>
+<ol id="pages"></ol>
+<button id="finish" type="button" hidden>Finish</button>
+</main>
+<script type="application/json" id="data">@@DATA@@</script>
+<script>
+"use strict";
+const { question, choices, pages, answers } = JSON.parse(document.getElementById("data").textContent);
+const $ = (id) => document.getElementById(id);
+
+function el(tag, text, attributes) {
+  const made = document.createElement(tag);
+  made.textContent = text;
+  for (const [name, value] of Object.entries(attributes || {})) made.setAttribute(name, value);
+  return made;
+}
+async function tell(what, body) {
+  try {
+    const kept = await fetch(what, { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body) });
+    return kept.ok;
+  } catch { return false; }
+}
+function count() {
+  const given = Object.keys(answers).length;
+  $("done").textContent = `${given} of ${pages.length} answered`;
+  $("finish").hidden = given < pages.length;
+}
+for (const page of pages) {
+  const item = el("li", "");
+  item.append(el("a", page.title || page.url, { href: page.url, target: "_blank", rel: "noopener noreferrer" }));
+  const asked = el("fieldset", "");
+  asked.append(el("legend", question));
+  for (const [value, words] of choices) {
+    const label = el("label", ""), choice = el("input", "", { type: "radio", name: page.id, value });
+    choice.checked = answers[page.id] === value;
+    choice.onchange = async () => {
+      const kept = await tell("answer", { id: page.id, answer: value });
+      $("warn").hidden = kept;
+      if (kept) answers[page.id] = value;
+      else for (const one of asked.querySelectorAll("input")) one.checked = answers[page.id] === one.value;
+      count();
+    };
+    label.append(choice, words);
+    asked.append(label);
+  }
+  item.append(asked);
+  $("pages").append(item);
+  if (!(page.id in answers) && !document.querySelector("[data-next]")) item.dataset.next = "";
+}
+$("finish").onclick = async () => {
+  const kept = await tell("finish", {});
+  $("warn").hidden = kept;
+  if (!kept) return;
+  $("pages").hidden = $("finish").hidden = true;
+  $("done").textContent = "Every answer is kept. You can close this window.";
+};
+count();
+const next = document.querySelector("[data-next]");
+if (next && Object.keys(answers).length) next.scrollIntoView();
+</script>
+</body>
+</html>

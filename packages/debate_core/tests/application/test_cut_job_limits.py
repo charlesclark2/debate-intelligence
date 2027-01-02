@@ -37,6 +37,7 @@ from debate_core.application.errors import (
     ProviderRateLimited,
     ProviderUnavailable,
 )
+from debate_core.application.find_meter import FindMeter, measuring
 from debate_core.application.ports.cite_pages import CitePage, CitePageUnavailable
 from debate_core.application.structured_output import REPAIR_PROMPT_ID
 from debate_core.domain import AccessStatus
@@ -252,8 +253,12 @@ def test_a_cut_jobs_answer_without_its_token_counts_has_an_unknown_cost(
             await watched.ask()
         return watched
 
-    assert run_in_virtual_time(ask()).model.cost_is_unknown is unknown
-    assert run_in_virtual_time(ask_refused()).model.cost_is_unknown is unknown
+    for asked in (ask, ask_refused):
+        with measuring(FindMeter()) as meter:
+            assert run_in_virtual_time(asked()).model.cost_is_unknown is unknown
+        measured = meter.finished()
+        assert measured is not None
+        assert (None in measured.usd.values()) is unknown, "the find's line says so too (v1-e43-t02)"
 
 
 @pytest.mark.parametrize(

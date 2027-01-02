@@ -40,6 +40,8 @@ from debate_cli.presenters.card_notes import card_note_fields, card_notes
 from debate_core.application.article_fetch import SOURCE_NOT_ACCESSIBLE_CODE, FetchReport, SnapshotSummary
 from debate_core.application.card_types import CardFailure, CardFailureReason, CutResult
 from debate_core.domain import AccessStatus, ProvenanceMode
+from debate_core.retrieval.fetch_types import RobotsRefusalReason
+from debate_core.retrieval.robots_words import robots_sentence
 
 __all__ = [
     "ACCESS_STATUS_WORDS",
@@ -62,13 +64,20 @@ CARD_UNVERIFIED_CODE: Final = ExitCode.CARD_UNVERIFIED.name
 ACCESS_STATUS_WORDS: Final[dict[AccessStatus, str]] = {
     AccessStatus.PAYWALLED: "a subscription, metering or registration wall stands in front of the text",
     AccessStatus.BLOCKED: "the site served a bot challenge or block page instead of the article",
-    AccessStatus.ROBOTS_DISALLOWED: "the site's robots rules do not allow this URL to be fetched",
+    AccessStatus.ROBOTS_DISALLOWED: robots_sentence(None),
     AccessStatus.NOT_FOUND: "the URL does not resolve to a document",
     AccessStatus.UNSUPPORTED_TYPE: "the document is of a kind the extractor cannot read",
     AccessStatus.ERROR: "the retrieval failed for a transport or server reason",
     AccessStatus.UNKNOWN: "the source was never classified",
 }
-"""What each status that is not ACCESSIBLE means, for the person reading the panel."""
+"""What each status that is not ACCESSIBLE means, for the person reading the panel. ROBOTS_DISALLOWED has a
+sentence for each of its three cases, and this one is for a report that doesn't say which (v1-e04-t12)."""
+
+_SAID_BY_THE_REASON: Final = (
+    RobotsRefusalReason.ROBOTS_ACCESS_DENIED,
+    RobotsRefusalReason.ROBOTS_UNREACHABLE,
+)
+"""The robots cases whose sentence the report's own reason starts with."""
 
 FAILURE_REASON_WORDS: Final[dict[CardFailureReason, str]] = {
     CardFailureReason.MODEL_OUTPUT_INVALID: "the model's answer was refused, after its one repair",
@@ -207,7 +216,9 @@ def not_accessible(report: FetchReport, output: Path) -> CommandFailure:
     """Exit 3: the source is not ACCESSIBLE, so no card was cut and nothing was written."""
     evidence = report.evidence
     marker = evidence.marker.marker_id if evidence is not None and evidence.marker is not None else None
-    means = f"{ACCESS_STATUS_WORDS[report.access_status]}. "
+    robots = report.robots_refusal
+    said = ACCESS_STATUS_WORDS[report.access_status] if robots is None else robots_sentence(robots)
+    means = "" if robots in _SAID_BY_THE_REASON else f"{said}. "
     hint = "Paywalls and robots rules are never worked around; cut from a source the platform may read."
     if report.access_status is AccessStatus.ERROR and evidence and evidence.extracted_characters is not None:
         # What arrived was read, so nothing failed on the way, and the reason says what to do.
@@ -217,6 +228,8 @@ def not_accessible(report: FetchReport, output: Path) -> CommandFailure:
             f"{quote(report.requested_url)} and cut it with: debate-research cut "
             f"{quote(report.requested_url)} --from-paste"
         )
+    if robots is RobotsRefusalReason.ROBOTS_UNREACHABLE:
+        hint = "The same command asks the site again."
     details: dict[str, JsonValue] = {
         "access_status": report.access_status.value,
         "canonical_url": report.canonical_url,

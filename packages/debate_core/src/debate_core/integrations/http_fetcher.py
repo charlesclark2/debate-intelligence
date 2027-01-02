@@ -110,6 +110,7 @@ from debate_core.retrieval.fetch_types import (
     HttpStatusError,
     NonPublicAddress,
     RobotsDisallowed,
+    RobotsRefusalReason,
     Timeout,
     TimeoutPhase,
     TooLarge,
@@ -509,9 +510,10 @@ class HttpArticleFetcher:
         if reason is None:
             return None
         logger.info("robots.txt on %s refuses a URL (%s)", parsed.host, reason.value)
+        says = "refuses this URL" if reason is RobotsRefusalReason.DISALLOWED else "could not be read"
         return RobotsDisallowed(
             url=url,
-            message=f"robots.txt on {parsed.host} refuses this URL ({reason.value})",
+            message=f"robots.txt on {parsed.host} {says} ({reason.value})",
             robots_url=robots_url,
             reason=reason,
         )

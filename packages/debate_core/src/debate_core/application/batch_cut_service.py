@@ -113,6 +113,8 @@ from debate_core.domain.argument_taxonomy import ArgumentTaxonomy
 from debate_core.domain.card import DEFAULT_FORMAT_PROFILE
 from debate_core.domain.search import SearchExpansion
 from debate_core.evidence.card_types import CardType
+from debate_core.retrieval.fetch_types import RobotsRefusalReason
+from debate_core.retrieval.robots_words import HOW_TO_ASK_AGAIN, robots_sentence
 
 __all__ = [
     "BUDGET_EXCEEDED_CODE",
@@ -616,7 +618,11 @@ class BatchCutService:
                     report,
                     reading,
                     reasons=(SOURCE_NOT_ACCESSIBLE_CODE,),
-                    details=(report.reason,),
+                    details=(
+                        (report.reason, HOW_TO_ASK_AGAIN)
+                        if report.robots_refusal is RobotsRefusalReason.ROBOTS_UNREACHABLE
+                        else (report.reason,)
+                    ),
                 )
             with working_on(Work.CHECKING):
                 result = await self._cutting.cut_card(
@@ -785,6 +791,8 @@ class _Walk:
 
 
 def _known_inaccessible(candidate: BatchCandidate) -> BatchEntry:
+    # The article's record has the status alone, so nothing here can say which robots case it was.
+    robots = candidate.known_access is AccessStatus.ROBOTS_DISALLOWED
     return BatchEntry(
         rank=candidate.rank,
         url=candidate.url,
@@ -797,6 +805,7 @@ def _known_inaccessible(candidate: BatchCandidate) -> BatchEntry:
         details=(
             f"an earlier retrieval recorded this source as {candidate.known_access.value}, "
             "so it was not fetched again",
+            *((robots_sentence(None), HOW_TO_ASK_AGAIN) if robots else ()),
         ),
     )
 

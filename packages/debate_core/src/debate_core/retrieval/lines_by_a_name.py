@@ -24,6 +24,7 @@ from itertools import islice
 from typing import Final
 
 from debate_core.retrieval.author_names import natural_order
+from debate_core.retrieval.credential_lines import credential_alone
 from debate_core.retrieval.person_names import (
     ROLE,
     name_words,
@@ -71,6 +72,8 @@ _UNIVERSITY_OF: Final = re.compile(r"\s+(University of [A-Z].*)$")
 """The one institution that is never named after the person before it, as "Mara Quell School of Music" is."""
 _CAPITAL: Final = re.compile(r"\s*[A-Z]")
 _STAR: Final = re.compile(r"[*†]+")
+_BETWEEN_NAMES: Final = re.compile(r"\s*[,;&/|]\s*(?:and\s+)?|\s*\b(?:and|with)\s+", re.IGNORECASE)
+_A_LETTER: Final = re.compile(r"[^\W\d_]")
 _A_YEAR_TO_COME: Final = re.compile(r"\s*\((?:expected|anticipated|class of)\b[^()]*\)", re.IGNORECASE)
 _MANY: Final = re.compile(rf"^(?:[\w&’'.-]+ ){{0,3}}?{ROLE}(?<=s)\b", re.IGNORECASE)
 
@@ -95,7 +98,7 @@ def lines_under(blocks: Sequence[str], index: int, names: Collection[str], headi
     for line in blocks[index + 1 : index + 1 + 2 * _LINES]:
         if _AN_ADDRESS.match(line) is not None:
             continue
-        said = _credential_on(line)
+        said = credential_alone(_without_marks(line)) if _credential_on(line) else ""
         somebody_else = is_a_name_line(line, names) or opens_with_another(line)
         if not said or somebody_else or line in headings or len(kept) == _LINES:
             break
@@ -151,15 +154,20 @@ def after_the_name(line: str, name: str, others: Sequence[str]) -> str:
     if len(line) > 2 * _LONGEST_LINE:
         return ""
     found = PrintedNames(unmarked=(line,)).about(name, others)
-    if (said := next((said for said in found if len(said.split()) > 1), "")) or not line.startswith(name):
-        return said
+    if said := next((said for said in found if len(said.split()) > 1), ""):
+        return credential_alone(line[line.find(said) :], after_a_name=True)
+    if not line.startswith(name):
+        return ""
     place = _UNIVERSITY_OF.match(line, len(name))
-    return credential_in(place[1]) if place is not None else ""
+    return credential_alone(place[1]) if place is not None else ""
 
 
 def starred(blocks: Sequence[str], index: int, name: str, others: Sequence[str]) -> str:
-    """The note whose star ends the byline at `index`, when one line of the page opens with that star. Several
-    names before one star share a note only when it speaks of several people."""
+    """The note whose star ends the byline at `index`, when one line of the page opens with that star.
+
+    Who shares the star is read from the page, and not from the cite, which may leave a co-author out. Nobody
+    may stand between the author and the star but the work's `others`. Where anybody else may share it, the
+    note must speak of several people."""
     byline = blocks[index]
     star = _STAR.search(byline)
     if star is None or star.end() != len(byline.rstrip()) or len(byline) > _LONGEST_LINE:
@@ -167,25 +175,31 @@ def starred(blocks: Sequence[str], index: int, name: str, others: Sequence[str])
     mark = star[0]
     marked = (line for line in blocks if line.startswith(mark))
     notes = list(islice((line for line in marked if _CAPITAL.match(line, len(mark)) is not None), 2))
-    if len(notes) != 1:
+    at = byline.find(name)
+    if len(notes) != 1 or at < 0:
         return ""
+    before, after = _BY.sub("", byline[:at]), _AFTER_A_NAME.sub("", byline[at + len(name) : star.start()])
+    between = [one for one in _BETWEEN_NAMES.split(after) if one.strip(" .")]
+    if not all(any(same_person(one, other) for other in others) for one in between):
+        return ""
+    several = bool(between or _A_LETTER.search(before)) or any(
+        line.rstrip().endswith(mark) and name not in line for line in blocks if line != notes[0]
+    )
     words = _A_YEAR_TO_COME.sub("", re.split(r"(?<=[a-z)])\.\s", notes[0][len(mark) :].strip())[0])
-    several = len([other for other in others if _stands_in(byline, other)]) > 0
     if several and _MANY.match(words) is None:
         return ""
-    return credential_in(words, of_one=not several)
-
-
-def _stands_in(line: str, name: str) -> bool:
-    words = name_words(name)
-    return len(words) > 1 and words[-1].casefold() in line.casefold()
+    return credential_alone(words, of_one=not several)
 
 
 def _credential_on(line: str) -> str:
     """The credential on `line`, whose own number and an address in parentheses are no part of it."""
     if len(line) > _LONGEST_LINE:
         return ""
-    words = re.sub(r"\s*\([^()\s]*@[^()\s]*\)", "", _A_NUMBER.sub("", line.strip()))
+    words = _without_marks(line)
     return (
         credential_in(words) if names_an_institution(words) or re.search(rf"\b{ROLE}\b", words, re.I) else ""
     )
+
+
+def _without_marks(line: str) -> str:
+    return re.sub(r"\s*\([^()\s]*@[^()\s]*\)", "", _A_NUMBER.sub("", line.strip()))

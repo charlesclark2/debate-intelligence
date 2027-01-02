@@ -164,9 +164,7 @@ def test_a_cut_is_copied_and_downloaded_once_its_student_fills_in_every_gap_in_i
     page, listed = markup(cutting, path), markup(cutting, "/cut")
     refused = [browser.get(path + more) for more in ("/copy", "/card.docx")]
     said = words(page)
-    assert (
-        said.index(UNFINISHED_FIRST) < said.index("[ADD ") < said.index(LOOK) < said.index("Finish the cite")
-    )
+    assert said.index(UNFINISHED_FIRST) < said.index("Finish the cite") < said.index("[ADD ")
     assert said.count(LOOK) == len(gaps) and ASK_YOUR_COACH in said and COACH_CAN_SEE in said
     assert "Check the cite yourself before you use this card." not in said
     assert "data-tub-copy=" not in page and "/card.docx" not in page and "Save the cite" in said

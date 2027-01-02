@@ -31,12 +31,12 @@
 {% endif %}{% if card %}<article class="card" aria-labelledby="card-tag">
 <h2 id="card-tag" class="card-tag">{{ card.tag }}</h2>
 <p class="card-cite-line">{{ card.cite }}</p>
+<div class="card-text">{{ card_html | safe }}</div>
 <h3>The article it came from</h3>
 <dl class="article-facts">
 {% for name, value, said in article %}<div><dt>{{ name }}</dt><dd>{{ value or "Not found on the article's page" }}{% if said %} <strong class="fact-mark">{{ said }}</strong>{% endif %}</dd></div>
 {% endfor %}<div><dt>Link</dt><dd><a href="{{ card.link }}" target="_blank" rel="noopener noreferrer">{{ card.link }}<span class="new-tab"> (opens in a new tab)</span></a></dd></div>
 </dl>
-<div class="card-text">{{ card_html | safe }}</div>
 </article>
 {% elif cut.card_unreadable %}<p class="problem">The card can't be opened right now. Try again in a minute.</p>
 {% elif problem %}<h2>What the student was told</h2>

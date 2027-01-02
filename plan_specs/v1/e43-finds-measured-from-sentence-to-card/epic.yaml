@@ -442,10 +442,10 @@ spec:
         - v1-e43-t15-what-the-second-try-left-is-put-right
     - id: t16
       kind: Task
-      name: 'A find for a sentence about now leaves out articles too old to support it'
+      name: 'A find can be asked to leave out old articles'
       description: >-
-        A find for a sentence about now lists only articles recent enough to support it, and
-        says what it left out.
+        A debater can give a find a date, and it then lists no older article and says what it
+        left out.
       inputs:
         specRef: plan_specs/v1/e43-finds-measured-from-sentence-to-card/t16-a-find-about-now-leaves-out-old-articles.yaml
         goalRef: v1-e43-t16-a-find-about-now-leaves-out-old-articles

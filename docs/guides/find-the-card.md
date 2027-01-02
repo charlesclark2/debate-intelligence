@@ -16,6 +16,7 @@ Before it searches, a model reads the sentence and the tool prints what it made 
 ```text
 Argument: threshold-for-war (Lowers the threshold for war)
 Need: link (Link)
+Age limit: none. If your sentence is about how things stand now, add --since and a date.
 Queries: autonomous weapons threshold for war | military AI escalation risk
 ```
 
@@ -32,6 +33,42 @@ make sense, or the budget did not allow the call), the tool searches your senten
 If a search provider turns queries away, for example `Skipped: crossref: 1 of 4 queries answered HTTP
 429, 3 not sent while holding off as it asked`, a `Skipped:` line after `Ranked` names it and says why,
 and the find still cuts from what the other providers found.
+
+## When your sentence is about now: give a date
+
+If your sentence says how things stand now, an old article can't support it. Add `--since` and a date, and older
+articles are left out:
+
+```console
+$ debate-research find "The Senate is short of the votes" --topic policy-2026-27-nhi --since 2026-11-03
+```
+
+**When to give one.** Uniqueness is usually about now. **An answer about now needs a date too,** such as "the
+economy is already in a recession". Philosophy, a framework or an impact usually doesn't: good evidence for those
+can be any age. The tool never decides this for you. With no `--since`, a find takes articles of any age.
+
+**Which date.**
+
+* **If something has just changed,** give the day it changed, such as the day of the election or of the new law. An
+  article from before it can't say what comes next.
+* **Otherwise,** give a day about a year back.
+
+The day can be today or earlier. The tool never moves it.
+
+**What it says then:**
+
+```text
+Age limit: 2026-11-03, the date you gave.
+Left out for age: 4 older articles. The sources were asked only for newer ones, so most old articles never came.
+Only 6 articles are from 2026-11-03 or later. An earlier date would bring more.
+No date: 1 article. It was kept. Check when it was written.
+```
+
+* **`Left out for age`** counts only older articles that a source sent anyway.
+* **An article that gives only its year or month** is kept if any day in it could be late enough. "2026" is kept for
+  a date in November 2026, so check it.
+* **A date can lose articles that have none.** The news sources and the CRS reports leave those out, and other
+  sources may too. Any that come are kept, and the list shows them as `undated`.
 
 ## What it cuts
 
@@ -71,7 +108,8 @@ Three files are written, as `search --auto-cut` writes them:
 * its report, `<name>.report.json`, beside it: what happened to every result tried, how many articles were
   read (`articles`), why it stopped (`stop_reason`), the cost, and under
   `claim` how the sentence was read (the queries, the argument and need, and the warning if it fell
-  back to the sentence).
+  back to the sentence). With `--since`, `age_limit` there has the date, how many articles were left out, and how
+  many of the rest have a date.
 
 `--card-format` picks the bundle's team format profile, as on `search --auto-cut`.
 

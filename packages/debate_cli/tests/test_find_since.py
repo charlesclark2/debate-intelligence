@@ -127,8 +127,9 @@ def test_a_find_with_a_date_asks_for_it_leaves_out_the_older_ones_sent_anyway_an
     result = find_into(tmp_path / "bundle.docx", "--since", "2026-03-01", json_output=True)
 
     assert result.exit_code == ExitCode.AUTO_CUT_SHORT, result.output
-    (asked,) = finding.providers.asked()
-    assert asked["filter"] == "from_publication_date:2026-03-01"
+    assert finding.providers.asked() == [
+        {"search": joined(*QUERIES), "per_page": "20", "filter": "from_publication_date:2026-03-01"}
+    ]
     details = details_of(result.stdout)
     assert sorted(listed(details)) == list(range(7, 21))
     assert [shown["rank"] for shown in details["search"]["results"]] == list(range(1, 15))

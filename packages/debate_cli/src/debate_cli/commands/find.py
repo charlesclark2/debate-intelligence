@@ -11,7 +11,9 @@ searches and cuts the card. `search --auto-cut` needs a query, a taxonomy `--arg
    stderr) before anything is searched: the argument and need, or `none`, and the queries.
 2. **Search.** The federated search runs as `search` runs it, over the same providers, stages and
    store (:func:`~debate_cli.search_run.run_search`), asking the reading's queries; the stored search's
-   query is the sentence.
+   query is the sentence. With `--since DATE` the sources are asked for that date, and older articles they
+   send anyway are left out of the ranking and counted (:mod:`debate_core.application.age_limit`,
+   v1-e43-t16). The reading never sets a date, and nothing moves one.
 3. **Cut.** `search --auto-cut`'s batch (:func:`~debate_cli.search_auto_cut.auto_cut`) cuts the ranked
    results in order until `--cards` cards are VERIFIED, 20 articles were read, the results or another
    limit run out (v1-e43-t13), or the budget guard refuses a call, into one .docx bundle with its
@@ -30,7 +32,7 @@ cut's call is then put to the guard in its turn, so a run with no room ends with
 --auto-cut`'s are. Without `--output`, the bundle is named after the sentence's first six words, in the
 working directory (`autonomous-weapons-lower-the-threshold-for.docx`). The report carries everything
 `search --auto-cut`'s does, and `claim`: the sentence, the queries asked, the argument and need, and
-the warning when the reading fell open. Every find also adds one line of counts, with none of its words, to a
+the warning when the reading fell open, and with `--since`, the date and what it left out. Every find also adds one line of counts, with none of its words, to a
 file in the data directory (:mod:`debate_cli.find_count`).
 
 ## Exit codes

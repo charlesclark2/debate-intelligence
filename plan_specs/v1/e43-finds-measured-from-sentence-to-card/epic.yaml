@@ -481,5 +481,26 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e43-t17-a-site-that-could-not-be-reached-is-asked-again
+    - id: t18
+      kind: Task
+      name: 'Solvency is a kind of card in a find, in a cut and on the students'' form'
+      description: >-
+        A sentence about what the plan solves is read as solvency, and its card is cut and named
+        as one.
+      inputs:
+        specRef: plan_specs/v1/e43-finds-measured-from-sentence-to-card/t18-solvency-is-a-kind-of-card.yaml
+        goalRef: v1-e43-t18-solvency-is-a-kind-of-card
+      dependsOn:
+      - t02
+      - t09
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e43-t18-solvency-is-a-kind-of-card reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e43-t18-solvency-is-a-kind-of-card
 status:
   phase: Pending

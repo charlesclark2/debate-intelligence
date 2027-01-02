@@ -1656,5 +1656,24 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e32-t76-an-unlabelled-card-gets-its-role-from-a-model
+    - id: t77
+      kind: Task
+      name: 'Every position with a description says what it argues in the report'
+      description: >-
+        report.md says what each described position argues, wherever the position is listed.
+      inputs:
+        specRef: plan_specs/v1/e32-argument-landscape/t77-every-described-position-says-what-it-argues.yaml
+        goalRef: v1-e32-t77-every-described-position-says-what-it-argues
+      dependsOn:
+      - t76
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e32-t77-every-described-position-says-what-it-argues reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e32-t77-every-described-position-says-what-it-argues
 status:
   phase: Pending

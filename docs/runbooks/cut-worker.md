@@ -65,8 +65,8 @@ repository. The deploy script pushes the image, and a second apply creates the f
 | [The Anthropic key](#the-anthropic-key-v1-e42-t14) | Later, once each in dev and prod: one plan the PM reads, its apply, the spending limits, the key and its check | `debate-admin`, the coach in the Claude Console, then `debate-<env>-tub-deployer` |
 | [What cuts cost](#what-cuts-cost-and-how-many-cards-v1-e42-t29) | Later, in both: the check after the deploys. Prod's apply is in the next row's plan | the coach, `debate-admin` |
 | [Where finds end](#where-finds-end-and-what-they-take-v1-e43-t02) | Later, in both: the web's lines of counts, saved at least every four weeks | `debate-admin` |
-| [How the site is used](#how-the-site-is-used-v1-e42-t30) | Later, once each in dev and prod, **before** the new tub: one plan the PM reads and its apply. Then the check, in dev | `debate-admin`, `debate-dev-tub-accounts` |
-| [Feature requests](#feature-requests-v1-e42-t31) | Later, once each in dev and prod, **before** the new tub: one plan the PM reads and its apply. Then the check, in dev | `debate-admin`, `debate-dev-tub-accounts` |
+| [How the site is used](#how-the-site-is-used-v1-e42-t30) | Dev: done on 2027-01-01. Prod: later, once, **before** the new tub: one plan the PM reads and its apply. Then the check, in dev | `debate-admin`, `debate-dev-tub-accounts` |
+| [Feature requests](#feature-requests-v1-e42-t31) | Dev: done on 2027-01-01. Prod: later, once, **before** the new tub: one plan the PM reads and its apply. Then the check, in dev | `debate-admin`, `debate-dev-tub-accounts` |
 | [Reviews of the site](#reviews-of-the-site-v1-e42-t32) | Later, once each in dev and prod, **before** the new tub: one plan the PM reads and its apply. Then the check, in dev. | `debate-admin`, `debate-dev-tub-accounts` |
 | [The order of the deploys](#the-order-of-the-deploys) | Later, in each environment, every time the tub or the worker is deployed for web cutting | the coach, `debate-<env>-tub-deployer`, `debate-admin` |
 | [Which commit is deployed](#which-commit-the-deployed-worker-is-from), and what it selects with | Before cutting is turned on, every time | `debate-admin` |
@@ -2563,8 +2563,9 @@ the tub runs, and the day counting started. In dev: the milliseconds of the conn
 For `v1-e42-t31`, in each environment: the date, which tasks the plan's last line named, its `Plan:` line and who read it, the apply's last
 line, the commit the tub runs, and that dev's check passed. No request, no username and no key of a request.
 For `v1-e42-t32`, in each environment: the same as for `v1-e42-t31`, and no review, no username and no key of a review. The school's
-answer on reviews is in already: the coach reported on 2026-12-31 a talk with the school around the start of December 2026. The school is
-fine with surveying students, the coach notifies the school if a student writes something worrying, and the school set no other rule.
+answer on reviews is in already: around the start of December 2026 the coach asked the school about surveying students for another
+purpose, and the school was fine with it. The coach takes that answer to cover reviews of the site too. The coach notifies the
+school if a student writes something worrying, and the school set no other rule.
 
 **`v1-e42-t09`, dev, 2026-12-26,** from `57a7aa03`. The PM read the full plan before the apply.
 
@@ -2605,9 +2606,29 @@ apply. Cutting was off until the journey.
 | The coach's own three cuts | Each gave a card. One lacked its date, and the coach filled it in |
 | The day's cuts, by `tub cutting usage` | 6, for $0.5249: the student's three and the coach's three. None was past the limit |
 | The switch, afterwards | Off |
-| Not done yet | The check past the coach's own daily limit (`v1-e42-t18`) and the arXiv cut (`v1-e42-t33`) |
+| Not done that day | The check past the coach's own daily limit (`v1-e42-t18`) and the arXiv cut (`v1-e42-t33`), both done on 2027-01-01, below |
 
 From this day the policy's 90 days hold in dev.
+
+**Dev, 2027-01-01: one plan for `v1-e42-t30` and `v1-e42-t31`, the tub, then the worker,** all from `ecd3deea`. The PM read the full
+plan before the apply. Cutting was off until the checks of the worker.
+
+| What | Outcome |
+|---|---|
+| Plan | For both tasks: `Plan: 1 to add, 4 to change, 0 to destroy.`, the five changes expected and no other |
+| Apply | `1 added, 4 changed, 0 destroyed`, and the saved plan deleted |
+| The tub | Deployed first, and the five checks from outside passed |
+| The counts of use | Counting started this day. The first write took 51 ms and the second 40 ms. Two lines say that a connection took 19 s and 228 s. The PM read them as no real wait: the time can include an environment that stood still (`v1-e42-t44`) |
+| Feature requests | The check with a made-up debater passed |
+| The worker | It selects with `card.select` 1.1.0, with no version for a cut with a card type, and looks for an author's credentials with `cite.choose` 1.1.0 |
+| The stop of one student (`v1-e42-t24`) | The coach stopped the made-up debater and gave cutting back. The next request was refused, and the command line agreed |
+| The coach's own cuts | One arXiv paper with its cite complete (`v1-e42-t33`), two ordinary cuts, and two past the limit (`v1-e42-t18`). One of those ended with no card, because no passage held up against its article |
+| Credentials an AI model wrote (`v1-e42-t10`) | On three of the four finished cards. The page said so, and the coach found all three right |
+| The spending page (`v1-e42-t29`) | It agreed with `tub cutting usage`, and said that cutting is turned off (`v1-e42-t38`) |
+| The made-up account | Removed. Its counts and requests are gone, and the month's totals are as they were. Opening the page of counts was audited |
+| The switch, afterwards | Off |
+
+From this day the policy's rules on usage counts and feature requests hold in dev.
 
 **`v1-e42-t04`, dev, 2026-12-26.** The PM read the full plan before the apply.
 

@@ -68,6 +68,10 @@ spec:
     v1-e42-t28, v1-e42-t29, v1-e42-t31 or v1-e42-t32, which change the same pages or store. It
     starts with a short proposal: the counters' keys, the permission, and what each page costs
     in writes. The PM rules on it before any code.
+    (PM record, 2027-01-01.) **The dev part is done.** The plan, the apply, the tub and the
+    check with a made-up debater went through on 2027-01-01, and removing that account erased
+    its counts and left the month's totals as they were. What is left is prod's apply, tub and
+    check.
   priority: 2
   constraints:
     packages:

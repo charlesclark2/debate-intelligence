@@ -9,6 +9,8 @@ navOrder: 85
 # The paragraph on counts and requests came on 2026-12-30, with the coach's approval. It is true only
 # once v1-e42-t30 and v1-e42-t31 are on prod. "And reviews" came on 2026-12-31, in the coach's words of
 # 2026-12-28. It is true only once v1-e42-t32 is on prod too.
+# The words on the author's credentials came on 2026-12-31, with the coach's approval. They are true only
+# once cite.choose is pinned and on prod (v1-e42-t10).
 # If a student's cut ever goes to Anthropic's own service, this page changes first. The PM says when
 # this line goes.
 draft: true
@@ -16,8 +18,9 @@ draft: true
 
 Our debaters use a team research tool to prepare for practice and tournaments. Some parts of it use
 artificial intelligence (AI). A student writes an argument in a sentence, and the tool finds a
-published article and picks out a passage that supports it. The quoted words are the article's own,
-and students are taught to check the source before they use it.
+published article, picks out a passage that supports it, and looks in the article for the author's
+credentials. The quoted words are the article's own, and students are taught to check the source
+before they use it.
 
 We use it for schoolwork only. Each student needs an account from the coach, and the tool tells
 students when they are using AI.

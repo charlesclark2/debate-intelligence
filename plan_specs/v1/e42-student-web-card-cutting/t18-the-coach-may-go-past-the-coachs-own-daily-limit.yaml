@@ -114,8 +114,11 @@ spec:
       description: >-
         After dev's tub is deployed, the coach makes one cut past the daily limit there, and
         `tub cutting usage` shows it (operator).
+        (Met 2027-01-01: with dev's tub deployed, two cuts past the limit started. One ended
+        with no card, because no passage held up against its article, and the other gave a card.
+        `tub cutting usage` counts both as past the limit.)
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

@@ -26,8 +26,10 @@ spec:
     Say what happened in each case. Unreachable: the site could not be reached to read its
     robots rules, so nothing was fetched; try again later. Denied: the site refused to show its
     robots rules, so the page is not fetched. Forbidden: today's sentence. It holds in every
-    place that says it to a person: `cut`, `fetch`, auto-cut's list of what failed, and the web
-    cut's message. What is fetched does not change: an unreachable file still refuses the page.
+    place on the command line that says it to a person: `cut`, `fetch` and auto-cut's list of
+    what failed. The web cut's message is v1-e04-t13's (the PM, 2027-01-01): the reason doesn't
+    reach a job's record, and that task changes the same message. What is fetched does not
+    change: an unreachable file still refuses the page.
     The status, the exit code and the stored records stay, and the reason already recorded
     beside the status picks the sentence. If the page is asked again while a failed read is
     remembered, the message says from when a new try reads the file again.
@@ -55,15 +57,15 @@ spec:
   acceptanceCriteria:
     - id: ac1
       description: >-
-        Each of the three cases gives its own sentence in `cut`, `fetch`, auto-cut and the
-        web cut's message, by tests shown failing first, and none but the forbidden one says
-        that the rules forbid the page.
+        Each of the three cases gives its own sentence in `cut`, `fetch` and auto-cut, by tests
+        shown failing first, and none but the forbidden one says that the rules forbid the
+        page. The web cut's message is v1-e04-t13's.
     - id: ac2
       description: >-
         The page is still not fetched in any of the three, and the status, exit code and
         stored reason are unchanged, by tests.
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

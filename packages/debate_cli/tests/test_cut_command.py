@@ -912,6 +912,9 @@ def test_cut_and_fetch_say_which_robots_case_kept_the_page_from_being_fetched(
         assert error["message"].startswith(f"ROBOTS_DISALLOWED: {sentence}"), error["message"]
         assert error["message"].endswith(f"({answer.reason})")
         assert says_only_what_is_known(answer, error["message"] + error["hint"])
+        if command[0] == "cut":
+            unreachable = answer.reason == "robots_unreachable"
+            assert ("The same command asks the site again." in error["hint"]) is unreachable
         # What is fetched, the status and the exit code are the same in all three.
         assert set(seams.transport.requested) == {"https://www.closed-stacks.example/robots.txt"}
         assert (result.exit_code, error["code"]) == (ExitCode.RETRIEVAL_FAILURE, "SOURCE_NOT_ACCESSIBLE")

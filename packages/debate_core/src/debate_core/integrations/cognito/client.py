@@ -6,7 +6,8 @@
   function's role holds no Cognito permission (ADR-0019, The function's role) and the client sends
   no AWS signature at all.
 
-A new :class:`boto3.session.Session` per client, so a profile cannot leak from one to another.
+A new :class:`boto3.session.Session` per client, so a profile cannot leak from one to another, except that the
+function's own may come from the one session its clients share (`v1-e39-t44`).
 """
 
 from __future__ import annotations
@@ -17,6 +18,7 @@ import boto3
 from botocore import UNSIGNED
 from botocore.config import Config
 
+from debate_core.integrations.aws_session import AwsSession
 from debate_core.integrations.cognito.errors import mapped_cognito_errors
 
 if TYPE_CHECKING:
@@ -41,9 +43,12 @@ def build_cognito_admin_client(
         return session.client("cognito-idp", config=_TIMEOUTS)  # pyright: ignore[reportUnknownMemberType]
 
 
-def build_cognito_self_service_client(*, region: str = PILOT_REGION) -> CognitoIdentityProviderClient:
+def build_cognito_self_service_client(
+    *, region: str = PILOT_REGION, session: AwsSession | None = None
+) -> CognitoIdentityProviderClient:
     """A client for the token-authorized calls, which sends no AWS signature."""
-    session = boto3.session.Session(region_name=region)
-    return session.client(  # pyright: ignore[reportUnknownMemberType]
-        "cognito-idp", config=_TIMEOUTS.merge(Config(signature_version=UNSIGNED))
-    )
+    config = _TIMEOUTS.merge(Config(signature_version=UNSIGNED))
+    if session is not None:
+        return session.client("cognito-idp", config=config)
+    own = boto3.session.Session(region_name=region)
+    return own.client("cognito-idp", config=config)  # pyright: ignore[reportUnknownMemberType]

@@ -41,6 +41,7 @@ from debate_core.application.tub.usage import (
     day_ends,
     month_ends,
 )
+from debate_core.integrations.aws_session import AwsSession
 from debate_core.integrations.cut_jobs import _client, _code, _composed, _expiry, _translated
 
 __all__ = [
@@ -76,12 +77,19 @@ class ActivityClient(Protocol):
     def close(self) -> None: ...
 
 
-def build_activity_client(*, region: str) -> ActivityClient:
+def build_activity_client(*, region: str, session: AwsSession | None = None) -> ActivityClient:
     """The function's client. A page may be waiting: a second to connect, a second to answer, and no second
     try, which could count twice."""
     return cast(
         ActivityClient,
-        _client("dynamodb", region, connect_timeout=1, read_timeout=1, retries={"total_max_attempts": 1}),
+        _client(
+            "dynamodb",
+            region,
+            session=session,
+            connect_timeout=1,
+            read_timeout=1,
+            retries={"total_max_attempts": 1},
+        ),
     )
 
 

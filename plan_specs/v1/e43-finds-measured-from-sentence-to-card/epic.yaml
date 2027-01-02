@@ -432,5 +432,25 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e43-t15-what-the-second-try-left-is-put-right
+    - id: t16
+      kind: Task
+      name: 'A find for a sentence about now leaves out articles too old to support it'
+      description: >-
+        A find for a sentence about now lists only articles recent enough to support it, and
+        says what it left out.
+      inputs:
+        specRef: plan_specs/v1/e43-finds-measured-from-sentence-to-card/t16-a-find-about-now-leaves-out-old-articles.yaml
+        goalRef: v1-e43-t16-a-find-about-now-leaves-out-old-articles
+      dependsOn:
+      - t01
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e43-t16-a-find-about-now-leaves-out-old-articles reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e43-t16-a-find-about-now-leaves-out-old-articles
 status:
   phase: Pending

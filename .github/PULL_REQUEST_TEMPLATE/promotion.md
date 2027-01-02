@@ -46,6 +46,7 @@ installed and links the run. GitHub blocks the merge until it is green for the c
 
 - [ ] `ci`, `promotion-source`, `back-merge` and `validate-dev` are green
 - [ ] The dev build above is the pre-release the `validate-dev` status names
+- [ ] `cite_choose_sample`, the first step of the [promotion runbook](https://github.com/charlesclark2/debate-intelligence/blob/dev/docs/runbooks/dev-to-main-promotion.md), says `OK` on the day of the merge: no check reads whether the coach's sample of ten cards passed
 - [ ] The release review Gate is approved here, if this promotion completes a release
 - [ ] Charlie has signed off this promotion
 - [ ] Just before merging, *Back-merge main into dev* is run from the Actions tab (Run workflow, from `dev`) and its run is green, and the checks above are still green after it. GitHub runs the scheduled sweep only every few hours, so this makes the guard current

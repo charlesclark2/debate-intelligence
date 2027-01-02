@@ -6,7 +6,7 @@
 | Spec | [`plan_specs/v1/e42-student-web-card-cutting/t42-the-copy-box-stands-above-the-card.yaml`](../../plan_specs/v1/e42-student-web-card-cutting/t42-the-copy-box-stands-above-the-card.yaml) |
 | Epic / release | `v1-e42-student-web-card-cutting` / `v1.9` |
 | Branch | `task/v1-e42-t42-the-copy-box-stands-above-the-card` |
-| Session status | PARTIAL: built and tested; ac5 waits for the coach <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | PARTIAL: built, tested and approved by the coach; the PM closes ac5 <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
@@ -15,8 +15,9 @@ it together. On a card cut on the site, the sentence on the AI model and every w
 "The article it came from" is under the card. It is under the card on the coach's page for a debater's cut too. No
 word on a page changed, and no route, audit record or policy rule.
 
-**ac5 is open**, so the Goal stays InProgress: the coach has to see the pictures before the merge. They are on the
-operator's Mac. Open `~/.debate-intelligence/t42-copy-box/index.html`: 21 kinds of page, before and after, at a
+**The coach approved the changes on 2027-01-01**, in this session, after being given the pictures: "I as the coach
+approve all of those changes." The message doesn't say that the pictures were opened, so ac5 and the Goal are left for
+the PM to close, as the kickoff asked. The pictures are on the operator's Mac. Open `~/.debate-intelligence/t42-copy-box/index.html`: 21 kinds of page, before and after, at a
 Chromebook's and a phone's width.
 
 There is one question for the PM, under [Question for the PM](#question-for-the-pm): the link to the article is now
@@ -26,7 +27,7 @@ below the form that finishes a cite.
 
 | Node | Status | Notes |
 |---|---|---|
-| `copy-box-above-the-card` | Done, but for the coach's look at the pictures | The three templates, one style rule and their tests |
+| `copy-box-above-the-card` | Done; the coach has approved the changes | The three templates, one style rule and their tests |
 
 ### What stands on each page, from top to bottom
 
@@ -97,7 +98,7 @@ the article it came from.
 | ac2: a card cut on the site; every warning before the box; no box on a card that can't be saved | PASS | `test_a_cut_page_has_every_warning_then_the_box_…` in `test_cut_page.py`, 6 cases. All 6 failed on the old template, each at the part after the sentence on the AI model |
 | ac3: the keyboard, the accessibility checks and the sizes | PASS | The three browser files, 59 tests at 1366x768, 1280x800 and 390x844 → `59 passed`. By Tab from Back, a cut's page now reaches the warning's link, then Copy card. On the old page Tab reached the article's link first, and the test failed there |
 | ac4: the copy and the Word file | PASS | `test_copy_card.py`, `test_card_download.py` and the copy and file tests of `test_cut_page.py` and `test_cut_page_with_a_gap_in_its_cite.py` pass. No assertion about the copy or the file was edited, and no code that writes either changed |
-| ac5: the coach has seen the pictures | NOT RUN | Only the coach can close it. The pictures are made |
+| ac5: the coach has seen the pictures | NOT RUN | The coach approved the changes on 2027-01-01, after being given the pictures. The PM confirms that they were seen, and closes it |
 | The box above the card checks pass | PASS | `uv run pytest packages/debate_api/tests -k "search_pages or cut_page or coach_cut"` → `325 passed in 70.63s` |
 
 Checks: `ruff check`, `ruff format --check`, `pyright` on the whole project (0 errors), `lint-imports` (24 kept, 0 broken) and
@@ -175,7 +176,7 @@ accessibility tree, and not with a real screen reader.
 
 ## Operator follow-ups
 
-Show the coach the pictures. On the Mac where they were made:
+The coach has approved the changes. The pictures, on the Mac where they were made:
 
 ```
 open ~/.debate-intelligence/t42-copy-box/index.html

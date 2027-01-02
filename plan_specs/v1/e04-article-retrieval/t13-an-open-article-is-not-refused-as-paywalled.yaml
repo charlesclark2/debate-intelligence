@@ -1,4 +1,4 @@
-# TASK v1-e04-t13-an-open-article-is-not-refused-as-paywalled - An open article is not refused as paywalled, and the site says why a page was not read
+# TASK v1-e04-t13-an-open-article-is-not-refused-as-paywalled - The site says why it could not read a page, and guesses at no paywall
 # Epic: E04 Article Retrieval & Extraction | Release: v1.3 (URL → verified card) | Major: V1
 ---
 apiVersion: planspec.io/v1alpha1
@@ -12,36 +12,47 @@ metadata:
     debate/release: v1.3
     debate/epic: v1-e04-article-retrieval
   annotations:
-    debate/title: "An open article is not refused as paywalled, and the site says why a page was not read"
+    debate/title: "The site says why it could not read a page, and guesses at no paywall"
 spec:
-  # Filed by the PM, 2027-01-02, from the coach's cuts on dev of January 1.
+  # Filed by the PM, 2027-01-02, from the coach's cuts on dev of January 1. Rewritten once the
+  # operator's check showed that no paywall rule stopped them.
   description: >-
-    The coach gave dev's site two links that it did not read, and both pages showed their whole
-    text in copies the PM's side fetched. What stopped them is not known. Two faults in the code
-    make it hard to know.
-    **1. The site has one sentence for every page it can't read:** "The article could not be
-    read. It may be behind a paywall, or its site may refuse us. Try another." A bot check, a
-    refused request, a page with too little text and a real paywall all end there. The worker's
-    line of counts has the real stage, and no person on the site sees it. The debater gets a
-    sentence for what happened: the site asks for a subscription or sign-in; the site refused
-    our request, which says nothing about a paywall; or the page had too little text. v1-e04-t12
-    has done the robots cases, and this keeps its words.
-    **2. Some paywall rules read a sign of a seller, not a wall.** `paywall_rules.v1.json`
-    refuses a page for a script from a subscription company, or for any element whose class or
-    id is exactly `paywall` or `regwall`, even when the whole article is there for every reader
-    and the script only draws a newsletter or donation box. The same is true of a phrase such as
-    "subscribe to keep reading" under another article's teaser.
-    **First, a short report, and the PM rules before any rule changes.** (a) Which rule stopped
-    each of the two pages, from the operator's check (platform notes, no address in this
-    repository). (b) Which rules fire on stored and made-up pages, by rule id. (c) For each
-    rule, whether it shows a wall or only a seller, and what else on the page would show that a
-    reader with no account sees the whole article. If neither page was stopped by a paywall
-    rule, part 2 is dropped and the report says so.
-    **What never changes.** A paywall is never worked around. A page that says it is not free
-    (`isAccessibleForFree: false`), a locked or metered content tier, a 401 or 402, and text
-    that a reader without an account does not see all stay refused, also when the whole text is
-    in the page's code behind an overlay. When it is not clear, the page stays refused. No other
-    headers, cookies, archive copies or second address are tried.
+    The coach gave dev's site two links that it did not read, and read the site's sentence as
+    "behind a paywall". **No paywall rule stopped either page** (the operator's check,
+    2027-01-01). In the worker's counts one cut ended as `blocked` and the other as
+    `robots_rule`. From the coach's Mac the tool read both pages whole, with a 200 and no rule.
+    **What that shows.** The sites answer our server in the cloud differently from a computer at
+    home. The Mac follows the same robots rules under the same name, so the `robots_rule` page
+    most likely refused to show the worker its robots file, or could not be reached. That is an
+    inference: the line of counts puts all three robots cases under one name.
+    **The fault is the sentence.** The site says one thing for every page it can't read: "The
+    article could not be read. It may be behind a paywall, or its site may refuse us. Try
+    another." So a debater takes an open article for a closed one.
+    **What to build.** (1) For a cut from a link that ended ARTICLE_NOT_READABLE, one sentence
+    for each reason: the article asks for a subscription or a sign-in; the site refused our
+    request; the page had too little text; the site's robots rules forbid the page; the site
+    refused to show those rules; the site could not be reached to read them; anything else. Only
+    the first speaks of a paywall. (2) The worker's line of counts tells the three robots cases
+    apart. It has one count, `robots_rule`, for all of them, so the cuts above can't say which
+    it was. An old line is still read.
+    **How the reason travels.** v1-e04-t12 carries the robots reason as far as
+    `FetchReport.robots_refusal`, for the command line alone, and here `WatchedArticles` must
+    pass it on. The job's record may hold one optional field with the reason's code. It is never
+    written for a cut from a sentence, which tries several articles. The failure code stays, so
+    a site older than the worker shows today's sentence. No address and no text from the page
+    goes in the field.
+    **Draft sentences, for the coach to approve with the others.** Refused request: "The
+    article's site refused our request. The article may still open for you. Try another, or ask
+    your coach to cut this one." Not reached: "We could not reach this site to check its rules
+    for tools like ours, so the article was not read. Try again later, or try another article."
+    Rules not shown: "This site would not show us its rules for tools like ours, so the article
+    was not read. Try another." Forbidden: "This site's rules don't allow tools like ours to
+    read this page. Try another."
+    **For the report.** A site may answer the coach's Mac and the worker differently. The report
+    says so, and nothing is done to get round it.
+    **What stays.** No page is read that is refused today. A paywall, a robots rule or a bot
+    check is never worked around: no other address, header, cookie or archive copy is tried. The
+    paywall rules don't change, because nothing here shows one to be wrong.
   priority: 3
   constraints:
     packages:
@@ -52,10 +63,12 @@ spec:
       - debate_api
       - packages/debate_api/tests
       - packages/debate_workers/tests
+      - scripts
+      - tests/scripts
       - packages/debate_cli/tests
     forbidden:
       - "A paywall, login, robots rule or bot check worked around in any way"
-      - "A paywall rule changed before the PM's ruling on the report"
+      - "A paywall rule, a robots rule or what is fetched changed"
       - "A live request in a test, or a real page, its address or its words in the repository"
       - "A new sentence on the site before the coach has approved it"
   context:
@@ -68,18 +81,22 @@ spec:
   acceptanceCriteria:
     - id: ac1
       description: >-
-        The report says which rule or answer stopped each of the two pages, and which paywall
-        rules show a wall and which only a seller, and the PM rules before any rule changes.
+        On the site, a paywall, a refused request, a page with too little text, each of the
+        three robots cases and every other failure each give their own sentence, approved by the
+        coach, by tests shown failing first over every reason a page can be unread. None but the
+        first mentions a paywall or a subscription.
     - id: ac2
       description: >-
-        On the site, a paywall, a refused request and a page with too little text each give their
-        own sentence, approved by the coach, by tests shown failing first. None but the first
-        mentions a subscription.
+        The worker's line of counts names each of the three robots cases, and `add_up_finds.py`
+        still reads older lines, by tests.
     - id: ac3
       description: >-
-        Under a new version of the rules, a made-up page with its whole article open and only a
-        seller's script or box is read, and every page named under "What never changes" is still
-        refused, by tests. If the PM drops part 2, the rules are unchanged.
+        The record's new field is optional and holds a code alone. A cut from a sentence never
+        writes it, an older record still reads, and the failure code is unchanged, so an older
+        site still shows a page for a newer record, by tests.
+    - id: ac4
+      description: >-
+        What is fetched and refused is unchanged, and so is all else that is stored, by tests.
 status:
   phase: Pending
 ---
@@ -95,23 +112,23 @@ metadata:
     debate/epic: v1-e04-article-retrieval
 spec:
   description: >-
-    An open article is not refused as paywalled, and the site tells a debater which of its
-    reasons stopped a page.
+    A debater whose article was not read is told which reason stopped it, and a paywall is named
+    only when one was found.
   goalRef:
     name: v1-e04-t13-an-open-article-is-not-refused-as-paywalled
   graph:
     nodes:
-      - id: open-article-not-paywalled
+      - id: why-a-page-was-not-read
         kind: Task
-        name: Open article not paywalled
+        name: Why a page was not read
         description: >-
-          An open article is not refused as paywalled, and the site tells a debater which of its
-          reasons stopped a page.
+          A debater whose article was not read is told which reason stopped it, and a paywall is
+          named only when one was found.
         estimatedEffort: 5h
         acceptanceCriteria:
           - type: test_passes
-            name: Access tests pass
+            name: Cut tests pass
             command: uv
-            args: [run, pytest, packages/debate_core/tests/retrieval, -k, access]
+            args: [run, pytest, packages/debate_core/tests/application, packages/debate_api/tests, -k, cut]
 status:
   phase: Pending

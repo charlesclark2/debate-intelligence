@@ -122,6 +122,14 @@ spec:
       inputs:
         goalRef: v1-e09-t61-three-rules-for-card-select-are-tested-one-at-a-time
         specRef: plan_specs/v1/e09-v1-quality-pilot/t61-three-rules-for-card-select-are-tested-one-at-a-time.yaml
+    - id: ext-v1-e04-t12-an-unreachable-robots-file-is-not-a-refusal
+      kind: External
+      name: 'Prerequisite from E04: A site whose robots.txt cannot be reached says try again later, not that its rules forbid the page'
+      description: >-
+        Cross-epic prerequisite owned by v1-e04-article-retrieval.
+      inputs:
+        goalRef: v1-e04-t12-an-unreachable-robots-file-is-not-a-refusal
+        specRef: plan_specs/v1/e04-article-retrieval/t12-an-unreachable-robots-file-is-not-a-refusal.yaml
     - id: t01
       kind: Task
       name: 'A test set of real finds says how well a sentence finds its articles'
@@ -452,5 +460,26 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e43-t16-a-find-about-now-leaves-out-old-articles
+    - id: t17
+      kind: Task
+      name: 'A find asks again for a page whose site could not be reached'
+      description: >-
+        A page that was not read only because its site could not be reached for its robots file
+        is asked for again by a later find.
+      inputs:
+        specRef: plan_specs/v1/e43-finds-measured-from-sentence-to-card/t17-a-site-that-could-not-be-reached-is-asked-again.yaml
+        goalRef: v1-e43-t17-a-site-that-could-not-be-reached-is-asked-again
+      dependsOn:
+      - t02
+      - ext-v1-e04-t12-an-unreachable-robots-file-is-not-a-refusal
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e43-t17-a-site-that-could-not-be-reached-is-asked-again reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e43-t17-a-site-that-could-not-be-reached-is-asked-again
 status:
   phase: Pending

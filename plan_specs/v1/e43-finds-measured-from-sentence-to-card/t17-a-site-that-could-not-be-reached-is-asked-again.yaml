@@ -1,0 +1,99 @@
+# TASK v1-e43-t17-a-site-that-could-not-be-reached-is-asked-again - A find asks again for a page whose site could not be reached
+# Epic: E43 Finds Measured and Improved, from a Sentence to a Card | Release: v1.10 (Finds measured from sentence to card) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e43-t17-a-site-that-could-not-be-reached-is-asked-again
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.10
+    debate/epic: v1-e43-finds-measured-from-sentence-to-card
+  annotations:
+    debate/title: "A find asks again for a page whose site could not be reached"
+spec:
+  # Filed by the PM, 2027-01-02, from v1-e04-t12's review.
+  description: >-
+    **Why.** A find doesn't ask again for a page that an earlier one recorded as closed by a
+    robots rule. That is right when the rules forbid the page. It is wrong when the site could
+    not be reached to read them: one bad minute keeps the page out of every later find. A page
+    that ended in ERROR is already asked for again.
+    **What is built.** The article's record says which robots case it was. A find treats a page
+    whose robots file was unreachable as it treats one that ended in ERROR. A page the rules
+    forbid, and one whose site refused to show its rules, stay as they are. A record without a
+    reason keeps today's rule. The command line's sentence that says searches skip the page from
+    now on is then no longer true, so it changes too, and the coach approves the new words.
+    **When.** Only after v1-e43-t02's paid run, because this moves articles out of its
+    `known_closed` count. The robots file is always asked for first, and no page is read unless
+    it allows it.
+  priority: 3
+  constraints:
+    packages:
+      - debate_core.application
+      - debate_core.domain
+      - debate_core.retrieval
+      - packages/debate_core/tests
+      - debate_cli
+      - packages/debate_cli/tests
+    forbidden:
+      - "Started before v1-e43-t02's paid run is recorded"
+      - "A page read whose robots rules forbid it or were not read"
+      - "A live request or a model call by a session or a test"
+  context:
+    - kind: TaskRef
+      name: v1-e43-t02-each-find-reports-its-stages
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e04-t12-an-unreachable-robots-file-is-not-a-refusal
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        A later find asks again for a page whose robots file was unreachable, by a test shown
+        failing first. It doesn't for a forbidden page, for one whose site refused to show its
+        rules, or for a record with no reason, by tests.
+    - id: ac2
+      description: >-
+        When the site is asked again and still can't be reached, or its rules forbid the page,
+        the page is not fetched, by tests.
+    - id: ac3
+      description: >-
+        No sentence says that searches skip a page they now ask for again, and the coach has
+        approved the new words (coach).
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e43-t17-a-site-that-could-not-be-reached-is-asked-again-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.10
+    debate/epic: v1-e43-finds-measured-from-sentence-to-card
+spec:
+  description: >-
+    A page that was not read only because its site could not be reached for its robots file is
+    asked for again by a later find.
+  goalRef:
+    name: v1-e43-t17-a-site-that-could-not-be-reached-is-asked-again
+  graph:
+    nodes:
+      - id: unreachable-site-asked-again
+        kind: Task
+        name: Unreachable site asked again
+        description: >-
+          A page that was not read only because its site could not be reached for its robots
+          file is asked for again by a later find.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Article and find tests pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, -k, robots or find]
+status:
+  phase: Pending

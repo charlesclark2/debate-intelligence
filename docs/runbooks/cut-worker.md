@@ -67,7 +67,7 @@ repository. The deploy script pushes the image, and a second apply creates the f
 | [Where finds end](#where-finds-end-and-what-they-take-v1-e43-t02) | Later, in both: the web's lines of counts, saved at least every four weeks | `debate-admin` |
 | [How the site is used](#how-the-site-is-used-v1-e42-t30) | Dev: done on 2027-01-01. Prod: later, once, **before** the new tub: one plan the PM reads and its apply. Then the check, in dev | `debate-admin`, `debate-dev-tub-accounts` |
 | [Feature requests](#feature-requests-v1-e42-t31) | Dev: done on 2027-01-01. Prod: later, once, **before** the new tub: one plan the PM reads and its apply. Then the check, in dev | `debate-admin`, `debate-dev-tub-accounts` |
-| [Reviews of the site](#reviews-of-the-site-v1-e42-t32) | Later, once each in dev and prod, **before** the new tub: one plan the PM reads and its apply. Then the check, in dev. | `debate-admin`, `debate-dev-tub-accounts` |
+| [Reviews of the site](#reviews-of-the-site-v1-e42-t32) | Dev: done on 2027-01-01. Prod: later, once, **before** the new tub: one plan the PM reads and its apply. | `debate-admin`, `debate-dev-tub-accounts` |
 | [The order of the deploys](#the-order-of-the-deploys) | Later, in each environment, every time the tub or the worker is deployed for web cutting | the coach, `debate-<env>-tub-deployer`, `debate-admin` |
 | [Which commit is deployed](#which-commit-the-deployed-worker-is-from), and what it selects with | Before cutting is turned on, every time | `debate-admin` |
 | [A trial cut in dev](#a-trial-cut-in-dev) | The coach cuts one card, turns cutting off, and takes it off the list | the coach, `debate-admin` |
@@ -1697,22 +1697,23 @@ Then deploy dev's tub from the same commit, by [its own runbook](evidence-search
 If cutting is on in dev, or the commit also holds a task that needs a new worker, keep [the order of the
 deploys](#the-order-of-the-deploys), cutting off first included.
 
-### Dev: the check, with two made-up debaters' reviews
+### Dev: the check, with a made-up debater's review
 
-It takes ten to fifteen minutes. No test reaches AWS, so this is also the first time that AWS itself judges the new permissions.
-There are two debaters because a debater is asked only once: one review goes with its account, and the coach deletes the other.
+It takes about ten minutes. No test reaches AWS, so this is also the first time that AWS itself judges the new permissions.
+Every debater uses Chrome with JavaScript on, so nothing here is tried in another browser or with JavaScript off (the coach, 2027-01-01).
+The tests cover the page without JavaScript, and the coach's Delete button.
 
-1. Make two debaters nobody is, `debater.trial` and `debater.example`, as [the guide's](../guides/evidence-search-accounts.md) *Add a student*
-   says, with `--env dev`. In a private window of Safari, sign in as `debater.trial` at `https://tub.dev.wfbdebate.com/`, and in a private
-   window of Chrome as `debater.example`. Neither search page has the box: it is their first day.
-2. Give each two earlier days of use. The block writes two counts of one search each, in dev and for these two names alone. They
-   go with the accounts in step 8, and expire in two days if they don't.
+1. Make a debater nobody is, `debater.trial`, as [the guide's](../guides/evidence-search-accounts.md) *Add a student* says, with
+   `--env dev`. In a private window of Chrome, sign in as `debater.trial` at `https://tub.dev.wfbdebate.com/`. The search page doesn't have
+   the box: it is the first day.
+2. Give the debater two earlier days of use. The block writes two counts of one search each, in dev and for this name alone. They
+   go with the account in step 7, and expire in two days if they don't.
 
    **Operator command** (expected runtime seconds)
    Where: your Mac, anywhere
    ```bash
    two_earlier_days_in_dev() (
-     case "$1" in debater.trial | debater.example) ;; *) echo "STOP: this is for the two made-up debaters alone"; exit 1 ;; esac
+     case "$1" in debater.trial) ;; *) echo "STOP: this is for the made-up debater alone"; exit 1 ;; esac
      account=$(aws dynamodb query --profile debate-admin --region us-east-1 --no-cli-pager --table-name debate-dev-tub-activity --consistent-read \
        --key-condition-expression "pk = :debaters" --filter-expression "username = :name" --query "Items[].sk.S" --output text \
        --expression-attribute-values "{\":debaters\": {\"S\": \"USAGE#DEBATERS\"}, \":name\": {\"S\": \"$1\"}}") || { echo "STOP: the table could not be read"; exit 1; }
@@ -1725,20 +1726,16 @@ There are two debaters because a debater is asked only once: one review goes wit
      echo "OK: $1 has two earlier days of use"
    )
    two_earlier_days_in_dev debater.trial
-   two_earlier_days_in_dev debater.example
    ```
-   Success looks like two `OK:` lines.
+   Success looks like one `OK:` line.
 3. As `debater.trial`, load the search page. The box is there, and you can search without touching it. Choose **Some**, type `Please add a
    heliotrope button.` and press **Send**. The box says "Thank you. Your coach will read this." **Don't load the page again before you
    answer:** the box is on one page only.
-4. Load the search page again. Then close the private window, open a new one and sign in there again. There is no box either time.
-5. As `debater.example`, turn JavaScript off for the site: the icon left of the address, **Site settings**, **JavaScript**,
-   **Block**. Load the search page. The box is there, without the field for words. Choose **A lot** and press **Send**. A page says "Thank you. Your
-   coach will read this." Turn JavaScript on again. Open `https://tub.dev.wfbdebate.com/coach/requests` in that window: it answers as a page
-   that doesn't exist.
-6. In your own window, sign in as the coach. Your search page has no box. Open **Coach**, then **Requests and reviews**. Both reviews are
-   there, newest first, each with its username and date. Delete the one of `debater.example`.
-7. **The words are in no log, and what you did is recorded.** This prints counts and no record. The word is the made-up one of step 3.
+4. Load the search page again. Then close the private window, open a new one and sign in there again. There is no box either time. Open
+   `https://tub.dev.wfbdebate.com/coach/requests` there: it answers as a page that doesn't exist.
+5. In your own window, sign in as the coach. Your search page has no box. Open **Coach**, then **Requests and reviews**. The review is
+   there, with its username and date. Leave it, so that step 7 shows a removal erasing it.
+6. **The words are in no log, and what you did is recorded.** This prints counts and no record. The word is the made-up one of step 3.
 
    **Operator command** (expected runtime seconds; read-only)
    Where: your Mac, anywhere
@@ -1748,20 +1745,19 @@ There are two debaters because a debater is asked only once: one review goes wit
        --start-time "$(( ($(date +%s) - 3600) * 1000 ))" --filter-pattern "\"${LOOKED_FOR#*:}\"" --query 'length(events)' --output json)"
    done
    ```
-   Success looks like `0` for the first two and `1` or more for the other two. A new record can take a minute to be found.
-8. Remove both accounts, and see that the review that is left goes too:
+   Success looks like `0`, `0`, `1` or more, then `0`, because you deleted no review by hand. A new record can take a minute to be found.
+7. Remove the account, and see that its review goes too:
 
    **Operator command** (expected runtime ~1 min)
    Where: `$WT`
    ```bash
    cd "$WT"
    uv run debate-research tub users remove debater.trial --env dev
-   uv run debate-research tub users remove debater.example --env dev
    ```
-   *Each asks* for the username again. Success looks like `Removed debater.trial. Its cuts, counts, requests and reviews are deleted.` and more, and
-   the same for the other. Load the coach's list again: it has neither review.
+   *It asks* for the username again. Success looks like `Removed debater.trial. Its cuts, counts, requests and reviews are deleted.` and more.
+   Load the coach's list again: the review is gone.
 
-**If there is no box at step 3 or 5,** the function may just have started, or the look at the table was slow: nobody is asked for a minute
+**If there is no box at step 3,** the function may just have started, or the look at the table was slow: nobody is asked for a minute
 after one. Wait a minute and load the page again. If there is still none, this counts the looks that failed or were slow in the last hour:
 
 **Operator command** (expected runtime seconds; read-only)
@@ -1772,7 +1768,7 @@ aws logs filter-log-events --profile debate-admin --region us-east-1 --no-cli-pa
 ```
 A line that names `StoreAccessDenied` means that the permission has not reached AWS yet, or is wrong. Tell the PM.
 
-Send the PM the lines of step 7 and that the other steps passed. Record them in [What to record](#what-to-record).
+Send the PM the lines of step 6 and that the other steps passed. Record them in [What to record](#what-to-record).
 
 ### Prod: reviews' plan, the apply, then the tub
 
@@ -2648,6 +2644,24 @@ plan before the apply. Cutting was off until the checks of the worker.
 | The switch, afterwards | Off |
 
 From this day the policy's rules on usage counts and feature requests hold in dev.
+
+**Dev, 2027-01-01, in the evening: one plan for `v1-e42-t32` and `v1-e39-t44`, the tub, then the worker,** all from `4e9d00f`. The PM read
+the full plan before the apply. Cutting was off throughout.
+
+| What | Outcome |
+|---|---|
+| Plan | For both tasks: `Plan: 0 to add, 4 to change, 0 to destroy.`, the four changes expected and no other. The tub's function goes to 4,096 MB in it |
+| Apply | `0 added, 4 changed, 0 destroyed`, and the saved plan deleted |
+| The tub | Deployed first, and the checks from outside passed |
+| The first searches | 2.51 s and 2.87 s: [the round](../data/evidence-search-pilot.md#the-first-search-after-a-cold-start) |
+| The worker | Deployed after the tub |
+| The box | There for a made-up debater with two earlier days of use. The review was sent, and the box was gone after a new sign-in |
+| The coach's list | It showed the review |
+| The logs | The review's words: 0 in the app's log and 0 in the audit log. The list's opening was audited once |
+| The removal | The made-up accounts were removed, and the review went with its account |
+| Not tried on dev | JavaScript off, by the coach's decision, and the coach's delete of a review. The tests cover both, and neither keeps `v1-e42-t32` open |
+
+From this day the policy's rule on reviews holds in dev. `v1-e42-t32` stays open for prod.
 
 **`v1-e42-t04`, dev, 2026-12-26.** The PM read the full plan before the apply.
 

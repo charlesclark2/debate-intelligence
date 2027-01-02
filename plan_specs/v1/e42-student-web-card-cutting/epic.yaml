@@ -1251,5 +1251,24 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e42-t44-the-log-says-how-long-a-counts-connection-really-took
+    - id: t45
+      kind: Task
+      name: 'The form that finishes a cite has its own link to the article'
+      description: >-
+        A debater who is asked to finish a cite can open the article from the form itself.
+      inputs:
+        specRef: plan_specs/v1/e42-student-web-card-cutting/t45-the-form-that-finishes-a-cite-links-to-the-article.yaml
+        goalRef: v1-e42-t45-the-form-that-finishes-a-cite-links-to-the-article
+      dependsOn:
+      - t42
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e42-t45-the-form-that-finishes-a-cite-links-to-the-article reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e42-t45-the-form-that-finishes-a-cite-links-to-the-article
 status:
   phase: Pending

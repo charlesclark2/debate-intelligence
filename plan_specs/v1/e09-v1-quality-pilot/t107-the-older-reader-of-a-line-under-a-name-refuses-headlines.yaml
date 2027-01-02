@@ -1,0 +1,99 @@
+# TASK v1-e09-t107-the-older-reader-of-a-line-under-a-name-refuses-headlines - A headline under an author's name is not read as the author's post
+# Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e09-t107-the-older-reader-of-a-line-under-a-name-refuses-headlines
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+  annotations:
+    debate/title: "A headline under an author's name is not read as the author's post"
+spec:
+  # Filed by the PM, 2027-01-02, from the review of v1-e09-t103.
+  description: >-
+    **Why.** v1-e09-t103 reads a line by a name as a credential only when every word of it has a
+    place in a post or an institution's name. An older reader of the line under a name doesn't
+    follow that rule. It takes made-up headlines such as "Tide College Hires Dean" and "Policy
+    Institute Names Director" for the author's post.
+    **What is built.** The older reader reads each line with `credential_alone`, v1-e09-t103's
+    own function. "Law School Cuts Budget" under a name then gives nothing. A byline "By Mara
+    Quell, Ines Reed" gives neither of them the other's name as a credential, which it does
+    today for the second.
+    **One recording.** The request of one held-out eval card, `ld-015`, changes. Nobody opens
+    the card, and the report gives its figures as counts only. The operator records it again at
+    the pinned version, for well under $0.05, on any day but a Wednesday and after the PM has
+    read the block. If any other card's request changes, the session stops and asks.
+    **When.** After v1-e09-t103. It never runs beside v1-e09-t80, t89, t90, t97, t104 or t106,
+    which change the same cite code. No proposal is needed.
+  priority: 3
+  constraints:
+    packages:
+      - debate_core.retrieval
+      - debate_core.application
+      - packages/debate_core/tests
+      - tests/evals
+      - docs/data
+    forbidden:
+      - "A true credential lost from a stored source"
+      - "A held-out card's text or answer opened"
+      - "A prompt or its pin changed"
+      - "A title, a link or a word of a stored article in the repository"
+      - "A live model call or a live request by a session or a test (the operator records)"
+  context:
+    - kind: TaskRef
+      name: v1-e09-t103-credentials-on-web-pages-are-read
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The made-up headlines and the byline of two names above give no credential, by tests
+        shown failing first, and every made-up line accepted before that is a true credential
+        still is.
+    - id: ac2
+      description: >-
+        The stored dev sources are compared before and after with no live request. Each that
+        changes is read by hand and listed by id, and none loses a true credential.
+    - id: ac3
+      description: >-
+        Of the 43 eval cards only the one held-out card's request changes. It is recorded again
+        at the pinned version, and its result is given as counts (operator records).
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e09-t107-the-older-reader-of-a-line-under-a-name-refuses-headlines-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+spec:
+  description: >-
+    The older reader of a line under a name follows the rule of v1-e09-t103, so a headline there
+    gives no credential.
+  goalRef:
+    name: v1-e09-t107-the-older-reader-of-a-line-under-a-name-refuses-headlines
+  graph:
+    nodes:
+      - id: headlines-under-a-name-refused
+        kind: Task
+        name: Headlines under a name refused
+        description: >-
+          The older reader of a line under a name follows the rule of v1-e09-t103, so a headline
+          there gives no credential.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Credential tests pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, -k, author or credentials]
+status:
+  phase: Pending

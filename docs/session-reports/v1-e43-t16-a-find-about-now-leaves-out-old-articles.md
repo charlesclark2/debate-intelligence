@@ -566,9 +566,24 @@ Older tests changed only where the one new line is printed, and in the lists of 
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED (step 1, partial: ac4's web half and ac5 stay open)
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM, 2027-01-02, on commit `64d6633`
 
 **Notes:**
+
+- **The question: keep it.** When a source failed and the date leaves nothing, the find ends with exit 8 and its report. Exit 7
+  says that every source answered, and that would not be true.
+- **The words:** the coach approved all six lines for `find` on 2027-01-02. I compared them with the code. The singular forms
+  are fine.
+- **With no date, nothing else changes.** The test for it was pinned on the old code in its own commit, and it fails when
+  uniqueness alone gets a year's limit.
+- **Joined with dev at `7dddcc43`** there is no conflict. I planted 17 faults in the joined code and 15 were caught.
+  Two small ones were not: saying "Only ... articles" at exactly ten, and counting the articles past the first
+  20. Step 2 adds both cases to tests that exist.
+- **The stopped run is covered.** The pull request's CI chooses the same affected set and has no 600-second limit, and a
+  separate job runs its slow tests. So CI runs the 578 tests that this run didn't reach. CI must be green before the merge.
+- **The two lines of `epic.yaml`** are right to change.
+- **ac5's check is good as written.** It needs a dev build that has `--since`, so the PM gives a block that installs one first.
+- **Step 2 is next,** the date on the students' form. It starts after this merges, from a prompt that the PM writes.

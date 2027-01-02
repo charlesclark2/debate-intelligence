@@ -70,7 +70,7 @@ v2.3's extension work.
 | [v1.7](plan_specs/releases/v1.7.yaml) | Team evidence search pilot | 1 | 45 | 36 | 167 |
 | [v1.8](plan_specs/releases/v1.8.yaml) | Weekly caselist run in the cloud | 2 | 107 | 69 | 232 |
 | [v1.9](plan_specs/releases/v1.9.yaml) | Students cut a card on the tub | 1 | 45 | 25 | 254 |
-| [v1.10](plan_specs/releases/v1.10.yaml) | Finds measured from sentence to card | 1 | 17 | 0 | 106 |
+| [v1.10](plan_specs/releases/v1.10.yaml) | Finds measured from sentence to card | 1 | 18 | 1 | 112 |
 | [v2.0](plan_specs/releases/v2.0.yaml) | Cloud platform foundation | 3 | 17 | 0 | 164 |
 | [v2.1](plan_specs/releases/v2.1.yaml) | Web app, debate tub & async jobs | 3 | 18 | 0 | 198 |
 | [v2.2](plan_specs/releases/v2.2.yaml) | Research workspace | 2 | 12 | 0 | 117 |
@@ -1000,7 +1000,7 @@ The path from a sentence to a card is measured: whether the right article is fou
 
 | Task | Status | Prereqs | Est. hours |
 |---|---|---|---|
-| [A test set of real finds says how well a sentence finds its articles](plan_specs/v1/e43-finds-measured-from-sentence-to-card/t01-a-test-set-of-real-finds.yaml) `v1-e43-t01-a-test-set-of-real-finds` | Pending | 1 | 6.0 |
+| [A test set of real finds says how well a sentence finds its articles](plan_specs/v1/e43-finds-measured-from-sentence-to-card/t01-a-test-set-of-real-finds.yaml) `v1-e43-t01-a-test-set-of-real-finds` | Succeeded | 1 | 6.0 |
 | [Each find reports how many articles it found, opened, was refused and cut, with time and cost](plan_specs/v1/e43-finds-measured-from-sentence-to-card/t02-each-find-reports-its-stages.yaml) `v1-e43-t02-each-find-reports-its-stages` | InProgress | 3 | 6.0 |
 | [A test set says whether a cut supports its tag](plan_specs/v1/e43-finds-measured-from-sentence-to-card/t03-a-test-set-for-support.yaml) `v1-e43-t03-a-test-set-for-support` | Pending | 1 | 6.0 |
 | [The coach's yes or no on each card is counted, and one command prints the scorecard](plan_specs/v1/e43-finds-measured-from-sentence-to-card/t04-the-coachs-yes-or-no-and-one-scorecard.yaml) `v1-e43-t04-the-coachs-yes-or-no-and-one-scorecard` | Pending | 3 | 6.0 |
@@ -1017,6 +1017,7 @@ The path from a sentence to a card is measured: whether the right article is fou
 | [Two out-of-date sentences and two missing tests of the search's second try are put right](plan_specs/v1/e43-finds-measured-from-sentence-to-card/t15-what-the-second-try-left-is-put-right.yaml) `v1-e43-t15-what-the-second-try-left-is-put-right` | Pending | 1 | 6.0 |
 | [A find for a sentence about now leaves out articles too old to support it](plan_specs/v1/e43-finds-measured-from-sentence-to-card/t16-a-find-about-now-leaves-out-old-articles.yaml) `v1-e43-t16-a-find-about-now-leaves-out-old-articles` | Pending | 1 | 10.0 |
 | [A find asks again for a page whose site could not be reached](plan_specs/v1/e43-finds-measured-from-sentence-to-card/t17-a-site-that-could-not-be-reached-is-asked-again.yaml) `v1-e43-t17-a-site-that-could-not-be-reached-is-asked-again` | Pending | 2 | 6.0 |
+| [Solvency is a kind of card in a find, in a cut and on the students' form](plan_specs/v1/e43-finds-measured-from-sentence-to-card/t18-solvency-is-a-kind-of-card.yaml) `v1-e43-t18-solvency-is-a-kind-of-card` | Pending | 2 | 6.0 |
 
 
 ## V2

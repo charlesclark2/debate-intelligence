@@ -37,9 +37,18 @@ spec:
     impact, where age means little. The proposal says for which sentences age should count. This
     way meets the same bar as the others, and the odds above are given again with one more way.
     **The new rows are graded first.** A way can bring articles into its top results that nobody
-    has graded. The coach grades those, in a second sitting of about 15 minutes on v1-e43-t01's
-    page, which takes added rows and shows only those. The rule is read only after that. Recall is
-    never compared between two ways while either has rows that nobody graded.
+    has graded. The coach grades those, in a second sitting of about 30 minutes on v1-e43-t01's
+    page, which takes added rows and shows only those. The rule is read only after that. Recall
+    is never compared between two ways while either has rows that nobody graded. (The coach's
+    first round took about 23 seconds a row, where the plan allowed 12, so the proposal counts
+    the new rows and plans on 23.)
+    (PM, 2027-01-02, from v1-e43-t01's review.) **Before any way is scored, the build adds three
+    tests of `score`** that v1-e43-t01 lacks: recall reads the first twenty results; a baseline
+    made from other searches is refused; and writing one part of the baseline keeps the other.
+    **The figure to beat is nDCG@10 0.561,** today's ranking on the tuning sentences' completed
+    search. Ten of them could be scored, and ten can show a difference of about 0.12, which is
+    more than the bar of 0.10. The proposal gives the odds with that, and says whether the bar
+    goes up before the recording.
     **A win changes nothing yet.** The report names what a live version would need, and the PM
     files that as its own task.
   priority: 2

@@ -1,0 +1,128 @@
+# TASK v1-e43-t18-solvency-is-a-kind-of-card - Solvency is a kind of card in a find, in a cut and on the students' form
+# Epic: E43 Finds Measured and Improved, from a Sentence to a Card | Release: v1.10 (Finds measured from sentence to card) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e43-t18-solvency-is-a-kind-of-card
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.10
+    debate/epic: v1-e43-finds-measured-from-sentence-to-card
+  annotations:
+    debate/title: "Solvency is a kind of card in a find, in a cut and on the students' form"
+spec:
+  # Filed by the PM, 2027-01-02, from the coach's grading of the test sentences on 2027-01-01.
+  description: >-
+    **Stop at a proposal; the PM and the coach rule before any code, prompt or recording.**
+    While grading, the coach met a sentence that is solvency, and no such type was on the list.
+    A solvency card says that the plan, or what the affirmative defends, fixes the problem its
+    advantage names.
+    **The gap is in three places.** (1) A find's needs hold solvency for a counterplan alone. So
+    an affirmative's solvency sentence is read as another need or as none. (2) The cutter has
+    guidance for uniqueness, link, internal link, impact, answers and kritik cards, and none for
+    solvency. (3) The students' form on the site has no such type.
+    **The proposal settles:** where the need goes, so that an advantage has it and a
+    disadvantage doesn't; the searches it asks; how a find tells solvency from a link, an
+    internal link and an answer, with made-up sentences for each pair; what happens to a
+    counterplan's solvency and to an answer that says a plan doesn't solve; what the cutter is
+    told, and how that is measured when few golden cards may be solvency; and the cost of any
+    recording. It starts from the coach's counts: how many test sentences were solvency, and
+    what the rule of v1-e43-t09 called them.
+    **If too few solvency cards exist to measure a prompt by,** the proposal says so and builds
+    the need and the name first, with the cut untyped as today. A type the cutter has no
+    guidance for is never passed to it as another type. A student still names the type on the
+    page, and none is guessed there.
+    **When.** After v1-e43-t09's count and v1-e43-t02's paid run, because a new need changes
+    what a find searches for, and that run is the baseline. It never runs beside v1-e43-t06,
+    t07, t09 or t11, or a task that changes the students' form.
+  priority: 3
+  constraints:
+    packages:
+      - config
+      - debate_core.domain
+      - debate_core.application
+      - debate_core.evidence
+      - packages/debate_core/tests
+      - prompts/card
+      - prompts/prompts.lock.json
+      - debate_cli
+      - packages/debate_cli/tests
+      - debate_api
+      - packages/debate_api/tests
+      - debate_workers
+      - packages/debate_workers/tests
+      - tests/evals
+      - docs/data
+      - docs/guides
+    forbidden:
+      - "Code, a prompt or a recording before the ruling on the proposal"
+      - "Started before v1-e43-t02's paid run is recorded"
+      - "A type guessed for a web cut"
+      - "A new word on the site before the coach has approved it"
+      - "A prod pin changed without the promotion gate"
+      - "A test sentence of the coach's, or a held-out card, in the repository or a session"
+      - "A live model call or a live request by a session or a test (the operator records)"
+  context:
+    - kind: TaskRef
+      name: v1-e43-t02-each-find-reports-its-stages
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e43-t09-a-find-says-which-card-type-it-wants
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The proposal settles the points above with made-up sentences and the coach's counts, and
+        the PM and the coach rule before any code.
+    - id: ac2
+      description: >-
+        A made-up solvency sentence for an advantage is read as solvency and searched as ruled,
+        and made-up link, internal link, impact and answer sentences are read as before, by
+        tests shown failing first.
+    - id: ac3
+      description: >-
+        What the cutter is told for solvency is measured by a rule committed before the
+        recording, and no other type's cards score lower, or the cut stays untyped (operator
+        records).
+    - id: ac4
+      description: >-
+        The students' form offers solvency as ruled, an older job still reads, and the coach has
+        approved the words (coach).
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e43-t18-solvency-is-a-kind-of-card-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.10
+    debate/epic: v1-e43-finds-measured-from-sentence-to-card
+spec:
+  description: >-
+    A sentence about what the plan solves is read as solvency, and its card is cut and named as
+    one.
+  goalRef:
+    name: v1-e43-t18-solvency-is-a-kind-of-card
+  graph:
+    nodes:
+      - id: solvency-is-a-card-type
+        kind: Task
+        name: Solvency is a card type
+        description: >-
+          A sentence about what the plan solves is read as solvency, and its card is cut and
+          named as one.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Need and card type tests pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, -k, taxonomy or card_type]
+status:
+  phase: Pending

@@ -38,6 +38,13 @@ spec:
     **When.** In the next free slot after the P1 and P2 work already promised, and by
     2027-01-08. Until it merges, the operator repeats prod's round after each weekly publish to
     prod.
+    (PM ruling, 2027-01-01, on the proposal.) **The object is read over four connections with
+    threads, the function gets 4,096 MB, and the cold start gets cheaper, as one change.** The
+    memory is 5,120 MB instead if quota L-14320ECE reads 3,000 before the build ends. Every
+    request after the first carries the first answer's entity tag in If-Match and none names a
+    version, because the function's role has no s3:GetObjectVersion, on purpose. The role
+    doesn't change. It comes back to the PM if dev's round is over 6.0 s with the cold start, or
+    if the object arrives at under 130 MB/s (160 at 5,120 MB).
   priority: 1
   constraints:
     packages:

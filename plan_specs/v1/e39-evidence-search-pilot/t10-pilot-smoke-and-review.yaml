@@ -107,6 +107,12 @@ spec:
     longer waits for it.** It took 7.27 s with the cold start, on the format 5 index, with no
     refusal line. v1-e39-t35 is closed on it. The index grows, and v1-e39-t44 keeps the wait
     under 8 s; no account waits for that task.
+    (PM record, 2027-01-01.) **Prod's removal exercise is complete, the search included,** so
+    ac2 is met: RM-2026-93 showed a removed card gone from prod's search, its page and its
+    downloads, and a rebuilt index without it. The counts are in
+    docs/data/caselist-removal-requests.md. Rows 6 to 16 were done on 2026-12-28. The data-use
+    policy's first gate item for the pilot is met in dev and in prod. What is left here is the
+    seven accounts and the rows recorded as each debater signs in.
   priority: 1
   constraints:
     # PM amendment 2026-10-21: validate-dev's wiring and its test.
@@ -147,7 +153,7 @@ spec:
     - id: ac2
       description: >-
         The coach's own check on prod is complete and recorded: prod's removal exercise and
-        rows 6 to 16 of the beta checklist (operator).
+        rows 6 to 16 of the beta checklist (operator). (Met 2027-01-01.)
     - id: ac3
       description: >-
         The seven debaters have prod accounts, and rows 1 to 4 of the beta checklist are

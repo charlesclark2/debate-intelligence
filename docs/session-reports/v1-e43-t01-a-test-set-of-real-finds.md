@@ -6,9 +6,15 @@
 | Spec | [`plan_specs/v1/e43-finds-measured-from-sentence-to-card/t01-a-test-set-of-real-finds.yaml`](../../plan_specs/v1/e43-finds-measured-from-sentence-to-card/t01-a-test-set-of-real-finds.yaml) |
 | Epic / release | `v1-e43-finds-measured-from-sentence-to-card` / `v1.10` |
 | Branch | `task/v1-e43-t01-a-test-set-of-real-finds` |
-| Session status | PARTIAL: built as ruled, and stopped before anything is recorded <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | COMPLETE: recorded, graded and scored by 2027-01-01 <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
+
+**2027-01-01, added by the PM after the coach graded the set:** it is finished. The PM wrote this note, the
+section "The grading and the scores", the last state of the criteria, and the new parts of
+[the set's page](../data/find-test-set.md). No code changed. The rest of this report is the session's own, from before
+the recording, and is left as it was.
+
 
 The test set is built as the PM ruled on 2026-12-29, and **nothing has been recorded**. No search, request or
 model call was made. I did not open the coach's sentences. The Goal stays `InProgress`.
@@ -549,20 +555,48 @@ are free.
 10. **Storage.** `~/.debate-intelligence/find-test-set/`, and where should the second copy go?
     *I recommend a folder that is not synced or shared,* such as an external disk.
 
+## The grading and the scores (the PM, 2027-01-01)
+
+**The recording.** All 20 sentences were recorded on 2026-12-31 for $0.078. Six of the 480 calls are still missing, all
+of them Semantic Scholar's.
+
+**The grading.** The coach graded 450 of the pool's 526 rows: 303 got a 0, 103 a 1, 39 a 2 and 5 a 3. All 20 sentences
+have a card type. The other 76 rows were left out by rule: round two is cut from rank 20 upwards to stay within 450,
+and a doubtful sentence's later rows are held back when its first ten get no 2 or 3.
+
+**It took far longer than estimated.** Round one's 390 rows and 20 types took about 151 minutes, or 23 seconds a row.
+The estimate was 12 seconds a row, and about an hour. Plan any later grading on 23 seconds.
+
+**What the coach was told after 210 rows were graded.** The page and the four grades' words didn't change:
+- Grade against the sentence itself, whichever side would read it. "Argues the other side" means that the article says
+  the sentence is wrong.
+- An article's date is part of what the coach sees. If its age alone means that no card would be cut from it for this
+  sentence, it isn't worth opening. The coach had graded such articles 0 from the start, so no grade changed for this.
+- "Answers" is for a sentence whose job is to beat the other team's argument, turns included.
+
+**Solvency.** The page has no such card type. Three of the 20 sentences are solvency, and all three are recorded as
+"None of these". Two of them had another type, and were changed after the grading and before any score was read. No
+grade was touched.
+
+**The scores** are in [the set's page](../data/find-test-set.md#scores). The tuning part was scored three times and the
+held-out part twice, with the same figures each time. The main figure, nDCG@10 on the completed search, is **0.561** on
+the ten tuning sentences that had something to find, and every row in it is graded. The held-out part was read for this
+baseline alone, and no ranking was chosen with it.
+
 ## Plan nodes
 
 | Node | Status | Notes |
 |---|---|---|
-| `a-test-set-of-real-finds`: Find test set | Built, not finished | Its command passes. The recording, the grading and the baseline are still to come |
+| `a-test-set-of-real-finds`: Find test set | Done | Its command passes. The set is recorded, graded and scored |
 
 ## Acceptance criteria
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
 | ac1: the proposal gives how the sentences are shared out, how results are pooled, the grading page, the split and the storage, and the PM rules before any code | PASS | The proposal was committed at `306fa82` with no code. The PM ruled on 2026-12-29, and the first code commit, `16d8f50`, came after |
-| ac2: the coach has written and graded the set, and the split was committed before any score was read (coach, operator) | NOT RUN | The split is committed, before any search. The recording and the coach's grading are still to come |
-| ac3: the replay runs with no network, gives the same figures twice, and its baseline is in docs/data by event, tuning and held-out apart | NOT RUN | Needs the grades. On invented data the replay gives the same figures twice with no network, by test. [The set's page](../data/find-test-set.md) says there are no scores yet |
-| ac4: no sentence, title, link, snippet or grade tied to an article is in the repository, by test | NOT RUN | The test exists and passes: only the named files may be in the set's folder, and `split.json` may hold only numbers, digests and the like. The real `split.json` passes it, and `check-private-words` with the real sentences ended `CLEAN: 0 private words in the branch`. The baseline isn't here yet, and block 6 has to run again on the real titles and snippets |
+| ac2: the coach has written and graded the set, and the split was committed before any score was read (coach, operator) | PASS | The split was committed on 2026-12-29, before any search. The searches were recorded on 2026-12-31, and the coach finished grading on 2027-01-01: 450 rows and 20 card types. Only then was a score read |
+| ac3: the replay runs with no network, gives the same figures twice, and its baseline is in docs/data by event, tuning and held-out apart | PASS | `score` and `score --held-out`, each run again, gave the same tables (`cmp`), and the replay uses no network, by test. [The set's page](../data/find-test-set.md#scores) has the baseline by event, tuning and held-out apart, and `baseline.json` has its digests |
+| ac4: no sentence, title, link, snippet or grade tied to an article is in the repository, by test | PASS | The test passes with `baseline.json` in the folder: counts, scores and digests only. `check-private-words`, on the real sentences, titles and snippets with `baseline.json` there, ended `CLEAN: 0 private words in the branch` |
 | Node: `uv run pytest tests/evals -k find` | PASS | `.venv/bin/python scripts/hard_stop.py 115 .venv/bin/python -m pytest tests/evals -k find -q` → `16 passed in 6.14s` |
 
 ## Files changed
@@ -655,7 +689,7 @@ before the first search is saved, tell the PM first: the block would have to nam
 
 ## Follow-up work
 
-None new. The two failing sources have their own task on dev now, v1-e43-t12, and v1-e43-t06's bar is +0.10 there.
+Solvency as a card type of its own gets a proposal after v1-e43-t09's count (the PM, 2027-01-01). Nothing else is new. The two failing sources have their own task on dev now, v1-e43-t12, and v1-e43-t06's bar is +0.10 there.
 
 ## PM review
 

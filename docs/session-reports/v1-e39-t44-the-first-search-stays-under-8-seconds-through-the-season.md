@@ -776,9 +776,22 @@ Success looks like dev's, with case (ii) under 8 s. Record it the same way. Both
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2027-01-01
 
-**Notes:**
+**Notes:** Accepted, partial. The Goal stays `InProgress` for ac3's two rounds. No fault that holds the merge.
+
+**What I checked**
+
+- I read the download, the two steps beside it, the shared session, the clients built on first use and the log line. Every ruling is met: `If-Match` and never a version, every check made before the file is opened, both limits held while bytes arrive, and the threads ended before an error leaves `_download`.
+- I ran the built source and its real S3 client against a small server of my own. The object came back whole, and again after one refused request. A changed tag, a connection that dropped and one that stalled each ended in an error, and no thread was left.
+- Joined with dev at 37adc7d0, the site's tests and the closest files of the index, S3, sign-in, cut jobs, workers, scripts and docs passed: 4,244 tests. Your stopped affected run is CI's to finish, and it must be green before the merge.
+- I planted 13 faults of my own and the tests caught nine. Nothing holds these yet: the S3 client's two time limits and that the site asks for them, the lock around the shared session, and a piece that stops early once a download has failed. The code does each today. The next PM batch adds tests for the limits and the lock, and the merge doesn't wait for them.
+
+**The S3 client's shorter limits: kept.** They are right for a client that a student's page waits for, and they reach the tub's own S3 client alone. One correction to the report: a server that accepts a request and never begins its answer, three times running, took 31 s here, which is past the function's 30. Lambda then ends the environment, so nothing is left working, but the student gets a plain error. That needs three stalls in a row, so it waits: if it ever shows in the log, two tries give 20 s.
+
+**Operator steps.** They are safe, but don't run dev's as written. `v1-e42-t32`'s settings are also unapplied on dev, so the plan would show four changes and not one. The PM's file has one plan, one apply and one deploy for both tasks, and then this task's round. It opens four search tabs and not two, because two left dev's round of 2026-12-30 without a cold start. Prod's steps wait for the promotion, where one plan carries every task.
+
+**What sends it back:** dev's round over 6.0 s with the cold start, or the object under 130 MB/s. Until prod has this change, its round is repeated after each weekly publish.

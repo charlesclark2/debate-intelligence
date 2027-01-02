@@ -28,6 +28,12 @@ uvicorn's app factory is here too, :func:`create_app_from_environment` (`v1-e39-
 :mod:`debate_api.app` never imports this module: a test that builds the app with its own services
 then reaches none of the adapters above.
 
+A student waits while all this is built, so it is built once and no sooner than it is needed
+(`v1-e39-t44`): every AWS client comes from one session
+(:class:`~debate_core.integrations.aws_session.AwsSession`), and the clients that neither sign-in nor
+search needs, web cutting's four and those of the feature requests and the reviews, are made by the first
+call that needs them. Everything that reads or checks a setting still runs here, at the start.
+
 The function's role allows exactly what is built here and nothing more (ADR-0019, The function's
 role): `ssm:GetParameter` on the two parameters, `logs:CreateLogStream` and `logs:PutLogEvents` on
 its audit group, `s3:GetObject` under `reports/tub/search/` for the index, which the holder
@@ -36,7 +42,7 @@ reads to a directory of its own in the function's ephemeral storage, `/tmp/tub-i
 for a download's sources, and `s3:ListBucket` limited to the prefix `reports/landscape/` with
 `s3:GetObject` under it, for the landscape pages, and `dynamodb:UpdateItem` and `dynamodb:Query` on the three
 kinds of item that hold the counts of how the site is used, and what the three that hold debaters' feature
-requests need (`v1-e42-t31`). The Cognito
+requests need (`v1-e42-t31`) and the three that hold their reviews of the site (`v1-e42-t32`). The Cognito
 calls need no IAM grant: the token-authorized ones send the student's access token through an
 unsigned client, and the OAuth endpoints take the client secret.
 """
@@ -59,7 +65,7 @@ from debate_api.app_logging import configure_app_logging
 from debate_api.configuration import PilotConfiguration, parse_cookie_keys
 from debate_api.cutting import Cutting, may_cut
 from debate_api.landscape_markdown import render_bundle
-from debate_api.state import PilotServices, RequestServices, UsageServices
+from debate_api.state import PilotServices, RequestServices, ReviewServices, UsageServices
 from debate_core.application.card_download import CardDownloadService
 from debate_core.application.caselist.camp_metadata import load_camp_aliases
 from debate_core.application.cut_jobs.service import CutJobService
@@ -77,9 +83,12 @@ from debate_core.application.tub.account_page import AccountPageService
 from debate_core.application.tub.landscape_pages import TOPIC_ROWS_AT_ONCE, LandscapeShelf
 from debate_core.application.tub.landscape_topic_names import landscape_topic_names
 from debate_core.application.tub.request_pages import CoachsRequests, RequestSending
+from debate_core.application.tub.review_asking import ReviewAsking
+from debate_core.application.tub.review_pages import CoachsReviews, ReviewAnswering
 from debate_core.application.tub.sign_in import SignInService
 from debate_core.application.tub.usage_counting import UsageCounting
 from debate_core.application.tub.usage_page import SiteUsage
+from debate_core.integrations.aws_session import AwsSession, on_first_use
 from debate_core.integrations.cloudwatch_audit import CloudWatchAuditSink, build_logs_client
 from debate_core.integrations.cognito import (
     CognitoIdTokenVerifier,
@@ -102,6 +111,7 @@ from debate_core.integrations.cut_jobs import (
 )
 from debate_core.integrations.cut_jobs.choice_files import ARGUMENT_TAXONOMY_FILE, CutChoiceFiles
 from debate_core.integrations.cut_jobs.feature_requests import DynamoDbFeatureRequests
+from debate_core.integrations.cut_jobs.reviews import DynamoDbReviewAsker, DynamoDbReviews
 from debate_core.integrations.cut_jobs.tub_activity import DynamoDbUsageCounts, build_activity_client
 from debate_core.integrations.docx_file_writer.base_template import load_base_template
 from debate_core.integrations.docx_file_writer.writer import DocxEvidenceFileWriter
@@ -151,7 +161,8 @@ def create_app_from_environment() -> FastAPI:
 def build_pilot_services(environ: Mapping[str, str]) -> PilotServices:
     """The app's services for this function, from its environment and its two parameters."""
     configuration = PilotConfiguration.from_environment(environ)
-    parameters = build_ssm_client(region=configuration.region)
+    session = AwsSession(region=configuration.region)
+    parameters = build_ssm_client(region=configuration.region, session=session)
     cookie_keys = parse_cookie_keys(read_secure_parameter(parameters, configuration.cookie_keys_parameter))
     client_secret = read_secure_parameter(parameters, configuration.client_secret_parameter)
 
@@ -170,16 +181,18 @@ def build_pilot_services(environ: Mapping[str, str]) -> PilotServices:
         ),
         transport=transport,
     )
-    self_service = CognitoSelfService(client=build_cognito_self_service_client(region=configuration.region))
+    self_service = CognitoSelfService(
+        client=build_cognito_self_service_client(region=configuration.region, session=session)
+    )
     # One stream per execution environment, made the first time it writes: the role may create
     # streams in its own audit group, and streams never collide between environments.
     audit = CloudWatchAuditSink(
-        client=build_logs_client(profile=None, region=configuration.region),
+        client=build_logs_client(profile=None, region=configuration.region, session=session),
         log_group=configuration.audit_log_group,
         log_stream=f"tub-app-{_now():%Y-%m-%d}-{uuid.uuid4().hex}",
         create_stream=True,
     )
-    s3 = build_s3_client(region=configuration.region)
+    s3 = build_s3_client(region=configuration.region, session=session, for_a_request=True)
     evidence = S3SearchIndexSource(bucket=configuration.evidence_bucket, client=s3)
     build_service = partial(
         EvidenceSearchService,
@@ -222,6 +235,7 @@ def build_pilot_services(environ: Mapping[str, str]) -> PilotServices:
             )
         return source_stores[prefix]
 
+    counts = _usage_counts(configuration, session)
     return PilotServices(
         configuration=configuration,
         cookie_keys=cookie_keys,
@@ -266,32 +280,43 @@ def build_pilot_services(environ: Mapping[str, str]) -> PilotServices:
         openev_camp_words=load_camp_aliases().openev_words,
         clock=_now,
         seasons=seasons,
-        cutting=_cutting(configuration, audit),
-        usage=_usage(configuration, audit),
-        requests=_requests(configuration, audit),
+        cutting=_cutting(configuration, audit, session),
+        usage=_usage(counts, audit),
+        requests=_requests(configuration, audit, session),
+        reviews=_reviews(configuration, counts, audit, session),
     )
 
 
-def _usage(configuration: PilotConfiguration, audit: AuditSink) -> UsageServices | None:
-    """The counts of how the site is used, over the table the function was given, or None while it was given
-    none. The first connection is opened on a thread of its own while the app goes on starting."""
+def _usage_counts(configuration: PilotConfiguration, session: AwsSession) -> DynamoDbUsageCounts | None:
+    """The counts in the table the function was given, or None while it was given none."""
     if configuration.activity_table is None:
         return None
-    counts = DynamoDbUsageCounts(
-        partial(build_activity_client, region=configuration.region), table=configuration.activity_table
+    return DynamoDbUsageCounts(
+        partial(build_activity_client, region=configuration.region, session=session),
+        table=configuration.activity_table,
     )
+
+
+def _usage(counts: DynamoDbUsageCounts | None, audit: AuditSink) -> UsageServices | None:
+    """The counts of how the site is used, or None while there are none. The first connection is opened on a
+    thread of its own while the app goes on starting."""
+    if counts is None:
+        return None
     counting = UsageCounting(store=counts, clock=_now)
     counting.connect()
     return UsageServices(counting=counting, page=SiteUsage(counts=counts, audit=audit, clock=_now))
 
 
-def _requests(configuration: PilotConfiguration, audit: AuditSink) -> RequestServices | None:
+def _requests(
+    configuration: PilotConfiguration, audit: AuditSink, session: AwsSession
+) -> RequestServices | None:
     """Debaters' feature requests, or None while the function was not told that it may keep them. Its client
     is built when the first one is sent or read."""
     if configuration.activity_table is None or not configuration.feature_requests:
         return None
     store = DynamoDbFeatureRequests(
-        partial(build_dynamodb_client, region=configuration.region), table=configuration.activity_table
+        partial(build_dynamodb_client, region=configuration.region, session=session),
+        table=configuration.activity_table,
     )
     return RequestServices(
         sending=RequestSending(store=store, clock=_now),
@@ -299,18 +324,49 @@ def _requests(configuration: PilotConfiguration, audit: AuditSink) -> RequestSer
     )
 
 
-def _cutting(configuration: PilotConfiguration, audit: AuditSink) -> Cutting | None:
-    """Web cutting over the names the function was given, or None while it was given none."""
+def _reviews(
+    configuration: PilotConfiguration,
+    counts: DynamoDbUsageCounts | None,
+    audit: AuditSink,
+    session: AwsSession,
+) -> ReviewServices | None:
+    """Debaters' reviews of the site, or None while the function was not told that it may keep them. Whether
+    to ask is read over the counts' own connection, which is open already, because a page waits for it."""
+    if configuration.activity_table is None or counts is None or not configuration.reviews:
+        return None
+    store = DynamoDbReviews(
+        partial(build_dynamodb_client, region=configuration.region, session=session),
+        table=configuration.activity_table,
+    )
+    asker = DynamoDbReviewAsker(counts, table=configuration.activity_table)
+    return ReviewServices(
+        asking=ReviewAsking(store=asker, days=counts, clock=_now),
+        answering=ReviewAnswering(store=store, clock=_now),
+        coachs=CoachsReviews(store=store, audit=audit, clock=_now),
+    )
+
+
+def _cutting(configuration: PilotConfiguration, audit: AuditSink, session: AwsSession) -> Cutting | None:
+    """Web cutting over the names the function was given, or None while it was given none. Each of its clients
+    is made by the first page that needs it (`v1-e39-t44`)."""
     names, caps = configuration.cut_jobs, WEB_CUT_CAPS.get(configuration.environment)
     if names is None or caps is None:
         return None
     region, choices = configuration.region, CutChoiceFiles(configuration.cut_files, clock=_now)
-    jobs = DynamoDbCutJobStore(build_dynamodb_client(region=region), table=names.table)
-    results = S3CutResultStore(build_result_bucket_client(region=region), bucket=names.result_bucket)
+    jobs = DynamoDbCutJobStore(
+        on_first_use(lambda: build_dynamodb_client(region=region, session=session)), table=names.table
+    )
+    results = S3CutResultStore(
+        on_first_use(lambda: build_result_bucket_client(region=region, session=session)),
+        bucket=names.result_bucket,
+    )
     service = CutJobService(
         jobs=jobs,
         results=results,
-        worker=LambdaCutWorkerStarter(build_lambda_client(region=region), function=names.worker_function),
+        worker=LambdaCutWorkerStarter(
+            on_first_use(lambda: build_lambda_client(region=region, session=session)),
+            function=names.worker_function,
+        ),
         audit=audit,
         clock=_now,
         caps=caps,
@@ -320,7 +376,10 @@ def _cutting(configuration: PilotConfiguration, audit: AuditSink) -> Cutting | N
     stops = CutStops(jobs=jobs, audit=audit, clock=_now)
     dev = None
     if configuration.cut_dev_table is not None:
-        dev = DynamoDbTeamMonths(build_team_months_client(region=region), table=configuration.cut_dev_table)
+        dev = DynamoDbTeamMonths(
+            on_first_use(lambda: build_team_months_client(region=region, session=session)),
+            table=configuration.cut_dev_table,
+        )
     spending = TeamSpending(
         jobs=jobs, audit=audit, clock=_now, environment=configuration.environment, dev=dev
     )

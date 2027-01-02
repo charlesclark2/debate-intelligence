@@ -54,6 +54,7 @@ from debate_core.domain.enums import DatePrecision
 from debate_core.domain.schema_export import JSON_SCHEMA_DIALECT
 from debate_core.retrieval.access import AccessEvidence
 from debate_core.retrieval.extraction import DocumentKind
+from debate_core.retrieval.fetch_types import RobotsRefusalReason
 
 __all__ = [
     "FETCH_RESULT_SCHEMA_FILENAME",
@@ -231,6 +232,9 @@ class FetchReport(BaseModel):
     unreadable_document: DocumentKind | None = Field(default=None, exclude=True)
     """What the document was when the extractor could not read it, which a find counts (v1-e43-t02). Never in
     the JSON."""
+    robots_refusal: RobotsRefusalReason | None = Field(default=None, exclude=True)
+    """Which of the three cases a ROBOTS_DISALLOWED page is, which picks `cut`'s sentence (v1-e04-t12). Never
+    in the JSON, whose `reason` says it in words."""
 
 
 class ArticleFetch:
@@ -343,6 +347,7 @@ class ArticleFetch:
             pdf_address=outcome.pdf_address,
             text_characters=text_characters,
             unreadable_document=outcome.unreadable_document,
+            robots_refusal=outcome.robots_refusal,
         )
 
 

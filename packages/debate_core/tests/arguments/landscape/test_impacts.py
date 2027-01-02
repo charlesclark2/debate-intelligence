@@ -183,7 +183,7 @@ def test_the_tag_openings_are_the_rulings_fifteen() -> None:
 def test_a_card_is_an_impact_card_by_either_signal() -> None:
     assert is_impact_card(("spending da", "impact"), "Debt spirals")
     assert is_impact_card(("spending da", "link"), "2. Extinction")
-    assert is_impact_card(("midterms da", "no impact"), "Extinction outweighs")
+    assert is_impact_card(("midterms da", "no impact"), "Extinction from a shutdown")
     assert not is_impact_card(("midterms da", "no impact"), "Polls are wrong")
     assert not is_impact_card((), None)
 

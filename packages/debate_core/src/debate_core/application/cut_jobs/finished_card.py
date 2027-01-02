@@ -17,6 +17,9 @@ so it is shown as text and never followed.
 :attr:`FinishedCard.unconfirmed` names the fields the coach's Word files mark `[... unverified]`. A web
 card's Word file has the cite the copy has, with no such mark (`v1-e42-t11`).
 
+**Credentials a model wrote** (`v1-e42-t10`). :attr:`FinishedCard.model_wrote_credentials` says so for the
+page alone too, by the source the stored card keeps for them.
+
 **An author with no credentials** (`v1-e42-t10`). :attr:`FinishedCard.no_credentials` is for the page alone
 too. It is worked out from the stored card, so a card cut before the page said this says it as well.
 
@@ -46,7 +49,7 @@ from debate_core.domain.citation import (
     Citation,
     CitationField,
 )
-from debate_core.domain.enums import DatePrecision, SpanStyle
+from debate_core.domain.enums import CitationFieldSource, DatePrecision, SpanStyle
 from debate_core.domain.evidence_search import CardRun
 from debate_core.domain.style_profile import RunEmphasis
 from debate_core.evidence.card_length import words_read
@@ -112,6 +115,8 @@ class FinishedCard:
     :attr:`answers` does not answer."""
     answers: CiteAnswers | None = field(default=None, repr=False)
     """What the person who cut the card answered for them (`v1-e42-t27`)."""
+    model_wrote_credentials: bool = False
+    """Whether `cite.choose` wrote the credentials the cite has (`v1-e42-t10`)."""
     no_credentials: NoCredentials | None = None
     """Whose credentials the page says were not found; None when it says nothing of the kind."""
 
@@ -145,6 +150,7 @@ class FinishedCard:
             unconfirmed=tuple(name for name in _unconfirmed(citation) if name not in cite_gaps),
             cite_gaps=cite_gaps,
             answers=answers,
+            model_wrote_credentials=citation.author_credentials.source is CitationFieldSource.MODEL,
             no_credentials=_no_credentials(citation),
         )
 

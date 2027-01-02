@@ -78,6 +78,7 @@ from debate_core.integrations.pdf_spaces import spaces_shown, with_spaces
 from debate_core.integrations.pdf_stacked_formulas import stacked_formula_marks
 from debate_core.retrieval.author_names import person_key
 from debate_core.retrieval.citation_harvest import CitationCandidates, Harvested, harvest_url
+from debate_core.retrieval.closing_credit import read_closing_credit
 from debate_core.retrieval.content_sniffing import sniff_content_type
 from debate_core.retrieval.cover_sheet import CoverSheet, read_cover_sheet
 from debate_core.retrieval.extraction import (
@@ -100,7 +101,9 @@ from debate_core.retrieval.first_page_doi import PageDoi, own_lines, read_page_d
 from debate_core.retrieval.joined_letters import plain_letters
 from debate_core.retrieval.pdf_layout import PdfPageText, PositionedLine, lay_out_pages, plain_line
 from debate_core.retrieval.person_names import people_in_one_string
+from debate_core.retrieval.printed_credentials import PrintedNames, read_printed_names
 from debate_core.retrieval.report_cover import read_cover
+from debate_core.retrieval.title_page_authors import read_title_page_authors, same_people
 
 __all__ = [
     "DEFAULT_MAX_BYTES",
@@ -321,9 +324,7 @@ def _line_starts(text: str) -> list[int]:
     return starts
 
 
-def _page_lines(  # pyright: ignore[reportUnusedFunction]
-    page: pypdf.PageObject,
-) -> tuple[PositionedLine, ...]:
+def _page_lines(page: pypdf.PageObject) -> tuple[PositionedLine, ...]:
     """The page's lines in drawing order, with no power written: `scripts/golden_gaps.py` lines a frozen
     snapshot up with them."""
     runs = page_runs(page)
@@ -358,6 +359,9 @@ class PdfMetadataReader:
       when the first page states its surname (the PM's ruling P7, `v1-e09-t41`). Two people in it, with "and"
       or a comma between them, are two authors (`v1-e09-t72`), each by that rule. A file's name is no title,
       and an institution after a slash is no part of a name (`v1-e09-t88`).
+    * **Only when none of these names anybody** (`v1-e09-t105`): whom the line at the PDF's end credits with
+      its text (:mod:`~debate_core.retrieval.closing_credit`), or whom its first pages print under the title
+      (:mod:`~debate_core.retrieval.title_page_authors`), and nobody when the two name different people.
     * The dates the first page states as its own (:mod:`~debate_core.retrieval.first_page_dates`,
       `v1-e09-t88`), in reading order. Later pages are not read: a revision or a reference names other dates.
       **The day a file was made is never one**, not even as a candidate.
@@ -367,6 +371,8 @@ class PdfMetadataReader:
       `v1-e09-t88`), for the cite service to look up.
     * The footnotes of the first pages, and what may be one there: an author's note says who the author is,
       and the article's text no longer holds it (`v1-e09-t53`).
+    * The names on the first pages, each with what stands beside it, under it or in the note with its mark
+      (:mod:`~debate_core.retrieval.printed_credentials`, `v1-e09-t102`).
 
     No date after the retrieval day is a candidate. The same size and decompression
     limits as :class:`PdfExtractor` apply; a file pypdf cannot read gives no candidate and no error.
@@ -392,7 +398,7 @@ class PdfMetadataReader:
                 info = reader.metadata
                 title = _one_line(info.title if info is not None else None)
                 author = _one_line(info.author if info is not None else None)
-                first = _FirstPage.read(reader)
+                first = _FirstPage.read(reader, "" if is_a_file_name(title) else title)
         except Exception:
             # pypdf raises its own errors and plain ones on a malformed file; a candidate is optional.
             return CitationCandidates()
@@ -403,10 +409,13 @@ class PdfMetadataReader:
         found = self._shown(first, "" if is_a_file_name(title) else title, author)
         if sheet is not None:
             found = _with_the_cover(found, sheet)
+        if not (found.authors or found.organization_authors):
+            found = replace(found, authors=first.authors_by_their_place())
         return replace(
             found,
             **first.dates(retrieved_url, retrieved_at.date()),
             footnotes=first.notes,
+            printed_names=first.names if first.names != PrintedNames() else None,
             cover=sheet,
             page_doi=doi,
         )
@@ -457,9 +466,16 @@ class _FirstPage:
     doi: PageDoi | None = None
     notes: tuple[str, ...] = ()
     """What the feet of the first pages say in footnotes, or in lines that may be some."""
+    names: PrintedNames = PrintedNames()
+    """The names on the first pages, and what stands with each."""
+    closing_credit: tuple[str, ...] = ()
+    """Whom the PDF's last lines credit with its text."""
+    under_the_title: tuple[str, ...] = ()
+    """Whom the first pages print as the author, under the title."""
 
     @classmethod
-    def read(cls, reader: PdfReader) -> _FirstPage:
+    def read(cls, reader: PdfReader, title: str) -> _FirstPage:
+        """The first page of `reader`, whose file states `title` of itself."""
         drawn = _drawn_pages(reader.pages[:_PAGES_THAT_SHOW_THE_BODY])
         if not drawn:
             return cls()
@@ -475,12 +491,35 @@ class _FirstPage:
         )
         unclear = frozenset(index for page, index in layout.unclear_places if page == 1)
         lines = tuple(plain_line(line) for line in pages[0].lines)
+        with_the_authors = [
+            replace(page, lines=tuple(map(plain_line, page.lines)))
+            for page in pages[:_PAGES_WITH_AN_AUTHORS_NOTE]
+        ]
         return cls(
             lines,
             tuple(own_lines(lines, footnotes).values()),
             read_page_doi(lines, footnotes, unclear),
             tuple(text for page, text in layout.note_texts if page <= _PAGES_WITH_AN_AUTHORS_NOTE),
+            read_printed_names(with_the_authors),
+            read_closing_credit(
+                _last_lines(reader) if len(reader.pages) > len(pages) else pages[-1].lines,
+            ),
+            read_title_page_authors(with_the_authors, file_title=title),
         )
+
+    def authors_by_their_place(self) -> tuple[Harvested[tuple[str, ...]], ...]:
+        """The authors whom only the place of their names shows, for a PDF that names them in no other way."""
+        found = [
+            Harvested(names, _HEURISTIC, f"{place}: {', '.join(names)}")
+            for place, names in (
+                ("closing credit", self.closing_credit),
+                ("under the title", self.under_the_title),
+            )
+            if names
+        ]
+        if len(found) == 2 and not same_people(self.closing_credit, self.under_the_title):
+            return ()
+        return tuple(found[:1])
 
     def dates(self, address: str, latest: date) -> _UrlAndPageDates:
         """The dates the page states, none after `latest`, and those of its `address` that no cite takes."""
@@ -507,6 +546,14 @@ class _FirstPage:
             "unprinted_days": unprinted(of_the_address.published_at, True),
             "unprinted_months": unprinted(of_the_address.published_months, False),
         }
+
+
+def _last_lines(reader: PdfReader) -> tuple[PositionedLine, ...]:
+    """The lines of the PDF's last page; none when that page cannot be read, which costs only its credit."""
+    try:
+        return _page_lines(reader.pages[-1])
+    except Exception:
+        return ()
 
 
 def _with_the_cover(found: CitationCandidates, sheet: CoverSheet) -> CitationCandidates:

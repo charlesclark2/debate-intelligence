@@ -129,6 +129,12 @@ spec:
     policy's E42 gate recorded item by item. Item 6 of that gate asks the page to name the company
     that receives a cut and to say how long it keeps it (policy version 1.34, which the coach
     approved on 2026-12-29). For this version that is Amazon, which keeps nothing.
+    (PM record, 2027-01-01.) **The landscape report is ready on prod, for the week of
+    2026-12-29** (ac6). That week's reports and school views, and the same week's disclosures,
+    are in prod. The coach read the LD and the Policy report on the live site that day and says
+    they are ready for debaters. Each new week is still published by hand until the weekly run
+    moves to prod. The landscape report leaves the list above of what comes before the first
+    grant; the rest of that list stands.
   priority: 2
   constraints:
     packages:
@@ -244,7 +250,8 @@ spec:
     - id: ac6
       description: >-
         Before the first grant to a student, the landscape report is ready on prod, by the four
-        points above, with the date and the week shown recorded (operator).
+        points above, with the date and the week shown recorded (operator). (Met 2027-01-01, for
+        the week of 2026-12-29.)
 status:
   phase: Pending
 ---

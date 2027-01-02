@@ -83,6 +83,13 @@ from debate_core.retrieval.passage_check import MissingText, PassageCheck, TextK
 from debate_core.testing.fakes.model_router import ScriptedModelRouter
 
 from .model_mode_hints import FAKE_HINT, LIVE_MODE_HINT, RECORD_HINT
+from .robots_answers import (
+    REFUSED_PAGE,
+    ROBOTS_ANSWERS,
+    RobotsAnswer,
+    says_only_what_is_known,
+    transport_answering,
+)
 
 runner = CliRunner()
 
@@ -366,7 +373,7 @@ def test_a_cut_says_it_is_long_by_what_joining_its_passages_kept_or_by_its_words
             for number in (2, 3)
         ]
         _, markup = one_paragraph_and_every_word_of_it()
-        seams.router = ScriptedModelRouter([committed_selection() | {"passages": whole}, markup] * 2)
+        seams.router = ScriptedModelRouter([committed_selection() | {"passages": whole}, markup, {}] * 2)
 
     person = cut_news(tmp_path / "person.docx")
     script = envelope(cut_news(tmp_path / "script.docx", json_output=True))["data"]
@@ -395,7 +402,7 @@ def test_a_card_that_falls_short_of_its_need_says_so_on_the_screen_and_in_json_o
     selection, markup = one_paragraph_and_every_word_of_it()
     selection["tag"] |= {"need_alignment": alignment, "text": "Revival [on loan]\ncosts elephants"}
     markup["spans"][0]["end_offset"] = 40
-    seams.router = ScriptedModelRouter([selection, markup] * 2)
+    seams.router = ScriptedModelRouter([selection, markup, {}] * 2)
     need = "revival [always]\n\x1b[31mcosts elephants"
 
     person, script = (
@@ -439,13 +446,9 @@ def test_an_answer_that_does_not_support_the_need_cuts_no_card_and_says_what_to_
 
 
 def test_an_author_with_no_credentials_is_named_beside_the_card_and_never_in_it(
-    seams: Seams, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    seams: Seams, tmp_path: Path
 ) -> None:
     """The news page says nothing of its author's work, and the model is scripted to change nothing."""
-    plain = envelope(cut_news(tmp_path / "plain.docx", json_output=True))["data"]
-    assert "authors_without_credentials" not in plain, "nothing looked, so nothing is said"
-
-    monkeypatch.setenv("DEBATE_MODELS__CITE_CHOOSE_VERSION", "1.1.0")
     seams.router = LeavesTheCiteAsItIs(FakeModelRouter(MODEL_OUTPUTS))
     person = cut_news(tmp_path / "person.docx")
     script = cut_news(tmp_path / "script.docx", json_output=True)
@@ -679,7 +682,7 @@ def test_a_journal_pdf_is_cited_from_crossref_through_the_file_cache_and_asked_o
 ) -> None:
     seams.crossref.serve(JOURNAL_DOI, "works-10.5555-jscs.2026.0012.json")
     seams.expected_lookups = [f"https://api.crossref.org/works/{JOURNAL_DOI}"]
-    seams.router = ScriptedModelRouter([JOURNAL_SELECTION, JOURNAL_MARKUP, JOURNAL_SELECTION, JOURNAL_MARKUP])
+    seams.router = ScriptedModelRouter([JOURNAL_SELECTION, JOURNAL_MARKUP, {}] * 2)
     first, again = tmp_path / "first.docx", tmp_path / "again.docx"
 
     results = [cut(JOURNAL_PDF_URL, "--need", NEWS_NEED, "--output", str(path)) for path in (first, again)]
@@ -753,7 +756,7 @@ def test_an_arxiv_link_is_cited_from_its_abstract_page_asked_for_once_by_the_com
     seams: Seams, tmp_path: Path
 ) -> None:
     seams.transport = arxiv_answers(200)
-    seams.router = ScriptedModelRouter([ARXIV_SELECTION, ARXIV_MARKUP, ARXIV_SELECTION, ARXIV_MARKUP])
+    seams.router = ScriptedModelRouter([ARXIV_SELECTION, ARXIV_MARKUP, {}] * 2)
     first, again = tmp_path / "first.docx", tmp_path / "again.docx"
 
     results = [cut(ARXIV_LINK, "--need", NEWS_NEED, "--output", str(path)) for path in (first, again)]
@@ -891,6 +894,32 @@ def test_every_other_retrieval_status_exit_code_is_3_and_writes_nothing(
     assert error["details"]["canonical_url"] == url
     assert not out.exists()
     assert stored_cards(data_dir) == []
+
+
+@pytest.mark.parametrize("answer", ROBOTS_ANSWERS)
+def test_cut_and_fetch_say_which_robots_case_kept_the_page_from_being_fetched(
+    seams: Seams, out: Path, answer: RobotsAnswer
+) -> None:
+    for command, sentence in (
+        (["cut", REFUSED_PAGE, "--need", NEWS_NEED, "--output", str(out)], answer.in_cut),
+        (["fetch", REFUSED_PAGE], answer.elsewhere),
+    ):
+        seams.transport = transport_answering(answer)
+
+        result = runner.invoke(create_app(), ["--json", *command])
+
+        error = envelope(result)["error"]
+        assert error["message"].startswith(f"ROBOTS_DISALLOWED: {sentence}"), error["message"]
+        assert error["message"].endswith(f"({answer.reason})")
+        assert says_only_what_is_known(answer, error["message"] + error["hint"])
+        if command[0] == "cut":
+            unreachable = answer.reason == "robots_unreachable"
+            assert ("The same command asks the site again." in error["hint"]) is unreachable
+        # What is fetched, the status and the exit code are the same in all three.
+        assert set(seams.transport.requested) == {"https://www.closed-stacks.example/robots.txt"}
+        assert (result.exit_code, error["code"]) == (ExitCode.RETRIEVAL_FAILURE, "SOURCE_NOT_ACCESSIBLE")
+        assert error["details"]["access_status"] == "ROBOTS_DISALLOWED"
+    assert not out.exists()
 
 
 JOURNAL_URL: Final = "https://www.meadow-studies.example/article/view/12"
@@ -1450,13 +1479,18 @@ def test_a_card_still_wholly_underlined_after_the_second_question_is_written_and
     monkeypatch.setenv("DEBATE_MODELS__CARD_MARKUP_VERSION", "1.1.0")
     monkeypatch.setenv("DEBATE_MODELS__CARD_MARK_AGAIN_VERSION", "1.0.0")
     selection, every_word = one_paragraph_and_every_word_of_it()
-    router = ScriptedModelRouter([selection, every_word, every_word])
+    router = ScriptedModelRouter([selection, every_word, every_word, {}])
     seams.router = router
 
     result = cut_news(out, json_output=json_output)
 
     assert result.exit_code == ExitCode.OK, result.output
-    assert prompts_called(router) == ["card.select@1.1.0", "card.markup@1.1.0", "card.mark_again@1.0.0"]
+    assert prompts_called(router) == [
+        "card.select@1.1.0",
+        "card.markup@1.1.0",
+        "card.mark_again@1.0.0",
+        "cite.choose@1.1.0",
+    ]
     assert out.exists()
     if json_output:
         assert envelope(result)["data"]["every_word_underlined"] is True
@@ -1501,16 +1535,22 @@ def test_a_prod_cut_asks_again_from_its_pin_and_keeps_the_first_card_when_the_ti
     asked: list[str],
     every_word: bool,
 ) -> None:
-    """v1-e09-t68. The only time limit on the command line is a call's own."""
+    """v1-e09-t68. The only time limit on the command line is a call's own. The cite is asked about after it,
+    at prod's pin too (v1-e42-t10)."""
     monkeypatch.setenv("DEBATE_ENV", "prod")
     selection, _ = one_paragraph_and_every_word_of_it()
-    router = ScriptedModelRouter([selection, EVERY_SENTENCE, *second])
+    router = ScriptedModelRouter([selection, EVERY_SENTENCE, *second, {}])
     seams.router = router
 
     result = cut_news(out, json_output=True)
 
     assert result.exit_code == ExitCode.OK, result.output
-    assert prompts_called(router) == ["card.select@1.1.0", "card.markup@2.0.0", *asked]
+    assert prompts_called(router) == [
+        "card.select@1.1.0",
+        "card.markup@2.0.0",
+        *asked,
+        "cite.choose@1.1.0",
+    ]
     assert out.exists()
     assert envelope(result)["data"].get("every_word_underlined", False) is every_word
     [card] = stored_cards(data_dir)
@@ -1534,25 +1574,24 @@ def test_a_second_question_no_prompt_file_registers_is_refused_before_any_fetch_
 
 
 # --------------------------------------------------------------------------------------------
-# models.cite_choose_version: cite.choose in dev's cut, once ac2 passes (v1-e09-t20, the PM's Q8 ruling)
+# cite.choose at the version config/promoted.yaml pins (v1-e42-t10), or at dev's
+# models.cite_choose_version (v1-e09-t20, the PM's Q8 ruling)
 # --------------------------------------------------------------------------------------------
 
 
-def test_a_cut_with_no_cite_choose_version_set_asks_no_model_for_its_cite(seams: Seams, out: Path) -> None:
-    router = ScriptedModelRouter([committed_selection(), REFUSED_MARKUP, REFUSED_MARKUP])
-    seams.router = router
-
-    cut_news(out)
-
-    assert "cite.choose" not in {call.prompt.prompt_id for call in router.calls}
-
-
-def test_a_cut_with_a_cite_choose_version_set_asks_it_for_the_cite_after_the_markup(
-    seams: Seams, data_dir: Path, out: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize(("setting", "asked"), [(None, "1.1.0"), ("1.0.0", "1.0.0")], ids=["pin", "setting"])
+def test_a_cut_asks_the_pinned_cite_choose_or_the_one_set_for_the_cite_after_the_markup(
+    seams: Seams,
+    data_dir: Path,
+    out: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    setting: str | None,
+    asked: str,
 ) -> None:
     """The cite is resolved after the card is marked up; an empty answer agrees with the harvested cite,
     so no field of the stored card's cite comes from the model."""
-    monkeypatch.setenv("DEBATE_MODELS__CITE_CHOOSE_VERSION", "1.1.0")
+    if setting is not None:
+        monkeypatch.setenv("DEBATE_MODELS__CITE_CHOOSE_VERSION", setting)
     router = ScriptedModelRouter([committed_selection(), REFUSED_MARKUP, REFUSED_MARKUP, {}])
     seams.router = router
 
@@ -1562,7 +1601,7 @@ def test_a_cut_with_a_cite_choose_version_set_asks_it_for_the_cite_after_the_mar
         "card.select@1.1.0",
         "card.markup@2.0.0",
         "model.repair@1.0.0",
-        "cite.choose@1.1.0",
+        f"cite.choose@{asked}",
     ]
     assert router.calls[3].prompt.variables["url"] == NEWS_URL
     (card,) = stored_cards(data_dir)

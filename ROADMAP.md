@@ -62,15 +62,15 @@ v2.3's extension work.
 |---|---|---|---|---|---|
 | [v1.0](plan_specs/releases/v1.0.yaml) | Foundation & verified evidence core | 3 | 55 | 55 | 252 |
 | [v1.1](plan_specs/releases/v1.1.yaml) | Caselist evidence store | 4 | 129 | 109 | 560 |
-| [v1.2](plan_specs/releases/v1.2.yaml) | Argument landscape & file building | 3 | 117 | 96 | 440 |
-| [v1.3](plan_specs/releases/v1.3.yaml) | URL → verified card | 2 | 29 | 25 | 134 |
+| [v1.2](plan_specs/releases/v1.2.yaml) | Argument landscape & file building | 3 | 121 | 101 | 464 |
+| [v1.3](plan_specs/releases/v1.3.yaml) | URL → verified card | 2 | 30 | 26 | 139 |
 | [v1.4](plan_specs/releases/v1.4.yaml) | Federated research from the CLI | 2 | 69 | 57 | 203 |
-| [v1.5](plan_specs/releases/v1.5.yaml) | V1 quality gate & team pilot | 1 | 105 | 75 | 529 |
+| [v1.5](plan_specs/releases/v1.5.yaml) | V1 quality gate & team pilot | 1 | 107 | 78 | 541 |
 | [v1.6](plan_specs/releases/v1.6.yaml) | Public team website | 3 | 37 | 31 | 183 |
-| [v1.7](plan_specs/releases/v1.7.yaml) | Team evidence search pilot | 1 | 42 | 33 | 143 |
-| [v1.8](plan_specs/releases/v1.8.yaml) | Weekly caselist run in the cloud | 2 | 106 | 69 | 230 |
-| [v1.9](plan_specs/releases/v1.9.yaml) | Students cut a card on the tub | 1 | 42 | 17 | 244 |
-| [v1.10](plan_specs/releases/v1.10.yaml) | Finds measured from sentence to card | 1 | 14 | 0 | 84 |
+| [v1.7](plan_specs/releases/v1.7.yaml) | Team evidence search pilot | 1 | 45 | 36 | 167 |
+| [v1.8](plan_specs/releases/v1.8.yaml) | Weekly caselist run in the cloud | 2 | 107 | 69 | 232 |
+| [v1.9](plan_specs/releases/v1.9.yaml) | Students cut a card on the tub | 1 | 45 | 25 | 254 |
+| [v1.10](plan_specs/releases/v1.10.yaml) | Finds measured from sentence to card | 1 | 17 | 0 | 106 |
 | [v2.0](plan_specs/releases/v2.0.yaml) | Cloud platform foundation | 3 | 17 | 0 | 164 |
 | [v2.1](plan_specs/releases/v2.1.yaml) | Web app, debate tub & async jobs | 3 | 18 | 0 | 198 |
 | [v2.2](plan_specs/releases/v2.2.yaml) | Research workspace | 2 | 12 | 0 | 117 |
@@ -349,7 +349,7 @@ Weekly argument-landscape reports show which positions are being read and with w
 | [Claude Platform on AWS is a second model provider, so dev can route to the 5.5 models Bedrock's quotas withhold](plan_specs/v1/e05-model-router/t23-claude-platform-on-aws-provider.yaml) `v1-e05-t23-claude-platform-on-aws-provider` | Succeeded | 2 | 6.0 |
 | [Claude Platform on AWS has its dev IAM grant, and the model budget counts its Marketplace charges](plan_specs/v1/e05-model-router/t24-claude-platform-iam-and-marketplace-budget.yaml) `v1-e05-t24-claude-platform-iam-and-marketplace-budget` | Blocked | 1 | 3.0 |
 | [An installed build reads the Anthropic API key from the user's own settings, so it runs outside the checkout](plan_specs/v1/e05-model-router/t25-anthropic-key-from-the-per-user-settings.yaml) `v1-e05-t25-anthropic-key-from-the-per-user-settings` | Succeeded | 1 | 2.0 |
-| [The card calls can use the providers' prompt cache, and every cached token is counted at its price](plan_specs/v1/e05-model-router/t26-card-calls-can-use-the-prompt-cache.yaml) `v1-e05-t26-card-calls-can-use-the-prompt-cache` | Pending | 1 | 6.0 |
+| [The card calls can use the providers' prompt cache, and every cached token is counted at its price](plan_specs/v1/e05-model-router/t26-card-calls-can-use-the-prompt-cache.yaml) `v1-e05-t26-card-calls-can-use-the-prompt-cache` | Succeeded | 1 | 6.0 |
 | [The platform plans to spend at most $400 a month in all, and one report shows the month so far against it](plan_specs/v1/e05-model-router/t27-the-platform-spends-at-most-400-dollars-a-month.yaml) `v1-e05-t27-the-platform-spends-at-most-400-dollars-a-month` | Succeeded | 3 | 8.0 |
 | [Dev's models get $239 a month, so that web cuts' worst case stays inside the $400](plan_specs/v1/e05-model-router/t28-dev-gives-up-11-dollars-so-the-month-stays-within-400.yaml) `v1-e05-t28-dev-gives-up-11-dollars-so-the-month-stays-within-400` | Succeeded | 1 | 6.0 |
 
@@ -423,13 +423,17 @@ Weekly argument-landscape reports show which positions are being read and with w
 | [The coach can correct any heading's placement, not only the headings the review queue lists](plan_specs/v1/e32-argument-landscape/t64-every-placement-can-be-corrected.yaml) `v1-e32-t64-every-placement-can-be-corrected` | Succeeded | 1 | 3.0 |
 | [A card the matcher could not place inherits the position of the block it is read in, measured first](plan_specs/v1/e32-argument-landscape/t65-a-card-inherits-its-blocks-position.yaml) `v1-e32-t65-a-card-inherits-its-blocks-position` | Succeeded | 2 | 3.0 |
 | [A block of cards the matcher left unplaced is classified as a whole from its tags in order, scored on the coach's labels](plan_specs/v1/e32-argument-landscape/t66-a-block-is-classified-from-its-tags-in-order.yaml) `v1-e32-t66-a-block-is-classified-from-its-tags-in-order` | Succeeded | 1 | 4.0 |
-| [The LD landscape report can be made on the military AI topic, from the week of its first tournaments](plan_specs/v1/e32-argument-landscape/t67-ld-landscape-report-on-military-ai.yaml) `v1-e32-t67-ld-landscape-report-on-military-ai` | InProgress | 2 | 4.0 |
+| [The LD landscape report can be made on the military AI topic, from the week of its first tournaments](plan_specs/v1/e32-argument-landscape/t67-ld-landscape-report-on-military-ai.yaml) `v1-e32-t67-ld-landscape-report-on-military-ai` | Succeeded | 2 | 4.0 |
 | [A landscape report says when it has no breakdown of kritikal affirmatives](plan_specs/v1/e32-argument-landscape/t68-a-report-says-when-kritikal-affs-are-not-counted.yaml) `v1-e32-t68-a-report-says-when-kritikal-affs-are-not-counted` | Pending | 1 | 1.0 |
 | [A landscape report says in one line what each position argues](plan_specs/v1/e32-argument-landscape/t69-a-report-says-what-each-position-argues.yaml) `v1-e32-t69-a-report-says-what-each-position-argues` | Succeeded | 2 | 2.0 |
 | [A model writes a short summary of what teams argue on each position, and the coach judges it before any debater sees one](plan_specs/v1/e32-argument-landscape/t70-a-written-summary-of-each-position.yaml) `v1-e32-t70-a-written-summary-of-each-position` | InProgress | 5 | 8.0 |
 | [A position's page in the school view is split before it passes the page budget, with every team kept](plan_specs/v1/e32-argument-landscape/t71-position-pages-stay-inside-the-page-budget.yaml) `v1-e32-t71-position-pages-stay-inside-the-page-budget` | InProgress | 2 | 4.0 |
 | [One command copies dev's finished landscape report to prod, after checking that it was accepted](plan_specs/v1/e32-argument-landscape/t72-devs-finished-landscape-report-is-copied-to-prod.yaml) `v1-e32-t72-devs-finished-landscape-report-is-copied-to-prod` | InProgress | 2 | 4.0 |
-| [A stopped landscape copy waits for its downloads before it deletes its private copy](plan_specs/v1/e32-argument-landscape/t73-a-stopped-landscape-copy-waits-for-its-downloads.yaml) `v1-e32-t73-a-stopped-landscape-copy-waits-for-its-downloads` | Pending | 1 | 6.0 |
+| [A stopped landscape copy waits for its downloads before it deletes its private copy](plan_specs/v1/e32-argument-landscape/t73-a-stopped-landscape-copy-waits-for-its-downloads.yaml) `v1-e32-t73-a-stopped-landscape-copy-waits-for-its-downloads` | Succeeded | 1 | 6.0 |
+| [A cancelled download never writes its file afterwards](plan_specs/v1/e32-argument-landscape/t74-a-cancelled-download-never-writes-its-file-afterwards.yaml) `v1-e32-t74-a-cancelled-download-never-writes-its-file-afterwards` | Succeeded | 1 | 6.0 |
+| [A framework card is not ranked as an impact, and the impact blocks stop repeating themselves](plan_specs/v1/e32-argument-landscape/t75-a-framework-card-is-not-an-impact.yaml) `v1-e32-t75-a-framework-card-is-not-an-impact` | Succeeded | 2 | 4.0 |
+| [A model sorts the cards no team labelled into uniqueness, link, internal link, impact, inherency, solvency or framework](plan_specs/v1/e32-argument-landscape/t76-an-unlabelled-card-gets-its-role-from-a-model.yaml) `v1-e32-t76-an-unlabelled-card-gets-its-role-from-a-model` | InProgress | 2 | 10.0 |
+| [Every position with a description says what it argues in the report](plan_specs/v1/e32-argument-landscape/t77-every-described-position-says-what-it-argues.yaml) `v1-e32-t77-every-described-position-says-what-it-argues` | Pending | 1 | 4.0 |
 
 #### [E33 — Evidence File Builder](plan_specs/v1/e33-file-builder/epic.yaml)
 
@@ -472,7 +476,8 @@ A student can run `debate-research cut <URL>` and receive a verified, tagged, ci
 | [fetch --paste can report the access status of the user's own copy](plan_specs/v1/e04-article-retrieval/t09-reported-status-for-pasted-text.yaml) `v1-e04-t09-reported-status-for-pasted-text` | Succeeded | 1 | 1.0 |
 | [A snapshot's canonical URL drops the tracking parameters its article's does](plan_specs/v1/e04-article-retrieval/t10-snapshot-canonical-url-without-tracking-parameters.yaml) `v1-e04-t10-snapshot-canonical-url-without-tracking-parameters` | Succeeded | 2 | 1.0 |
 | [A user's reported status never sets the Article's access status](plan_specs/v1/e04-article-retrieval/t11-a-reported-status-never-sets-the-articles-status.yaml) `v1-e04-t11-a-reported-status-never-sets-the-articles-status` | Pending | 1 | 1.0 |
-| [A site whose robots.txt cannot be reached says try again later, not that its rules forbid the page](plan_specs/v1/e04-article-retrieval/t12-an-unreachable-robots-file-is-not-a-refusal.yaml) `v1-e04-t12-an-unreachable-robots-file-is-not-a-refusal` | Pending | 1 | 2.0 |
+| [A site whose robots.txt cannot be reached says try again later, not that its rules forbid the page](plan_specs/v1/e04-article-retrieval/t12-an-unreachable-robots-file-is-not-a-refusal.yaml) `v1-e04-t12-an-unreachable-robots-file-is-not-a-refusal` | Succeeded | 1 | 2.0 |
+| [The site says why it could not read a page, and guesses at no paywall](plan_specs/v1/e04-article-retrieval/t13-an-open-article-is-not-refused-as-paywalled.yaml) `v1-e04-t13-an-open-article-is-not-refused-as-paywalled` | Pending | 2 | 5.0 |
 
 #### [E06 — Card Cutting, Citation & Export](plan_specs/v1/e06-card-cutting/epic.yaml)
 
@@ -601,10 +606,12 @@ Golden-card and LLM evaluations gate prompt/model changes; the CLI is packaged a
 | [Model markup spans are snapped to whole words and same-style overlaps merged before the guard, so no card is refused](plan_specs/v1/e09-v1-quality-pilot/t10-overlapping-underlines-merged-before-the-guard.yaml) `v1-e09-t10-overlapping-underlines-merged-before-the-guard` | Succeeded | 2 | 3.0 |
 | [Six more first halves keep their hyphen in a PDF](plan_specs/v1/e09-v1-quality-pilot/t100-six-more-first-halves-keep-their-hyphen.yaml) `v1-e09-t100-six-more-first-halves-keep-their-hyphen` | Pending | 1 | 6.0 |
 | [A role that isn't the author's is refused](plan_specs/v1/e09-v1-quality-pilot/t101-a-role-that-is-not-the-authors-is-refused.yaml) `v1-e09-t101-a-role-that-is-not-the-authors-is-refused` | Succeeded | 2 | 6.0 |
-| [Credentials printed in papers and PDFs are read](plan_specs/v1/e09-v1-quality-pilot/t102-credentials-printed-in-papers-and-pdfs-are-read.yaml) `v1-e09-t102-credentials-printed-in-papers-and-pdfs-are-read` | Pending | 1 | 6.0 |
-| [Credentials on web pages are read](plan_specs/v1/e09-v1-quality-pilot/t103-credentials-on-web-pages-are-read.yaml) `v1-e09-t103-credentials-on-web-pages-are-read` | Pending | 1 | 6.0 |
+| [Credentials printed in papers and PDFs are read](plan_specs/v1/e09-v1-quality-pilot/t102-credentials-printed-in-papers-and-pdfs-are-read.yaml) `v1-e09-t102-credentials-printed-in-papers-and-pdfs-are-read` | Succeeded | 1 | 6.0 |
+| [Credentials on web pages are read](plan_specs/v1/e09-v1-quality-pilot/t103-credentials-on-web-pages-are-read.yaml) `v1-e09-t103-credentials-on-web-pages-are-read` | Succeeded | 1 | 6.0 |
 | [An author's own page on another site is read](plan_specs/v1/e09-v1-quality-pilot/t104-an-authors-own-page-on-another-site-is-read.yaml) `v1-e09-t104-an-authors-own-page-on-another-site-is-read` | Pending | 1 | 6.0 |
-| [A person a PDF mentions is not its author](plan_specs/v1/e09-v1-quality-pilot/t105-a-person-a-pdf-mentions-is-not-its-author.yaml) `v1-e09-t105-a-person-a-pdf-mentions-is-not-its-author` | Pending | 1 | 6.0 |
+| [A person a PDF mentions is not its author](plan_specs/v1/e09-v1-quality-pilot/t105-a-person-a-pdf-mentions-is-not-its-author.yaml) `v1-e09-t105-a-person-a-pdf-mentions-is-not-its-author` | Succeeded | 1 | 6.0 |
+| [The note on missing credentials knows an author who is cited by an initial](plan_specs/v1/e09-v1-quality-pilot/t106-the-note-knows-an-author-cited-by-an-initial.yaml) `v1-e09-t106-the-note-knows-an-author-cited-by-an-initial` | Pending | 2 | 6.0 |
+| [A headline under an author's name is not read as the author's post](plan_specs/v1/e09-v1-quality-pilot/t107-the-older-reader-of-a-line-under-a-name-refuses-headlines.yaml) `v1-e09-t107-the-older-reader-of-a-line-under-a-name-refuses-headlines` | Pending | 1 | 6.0 |
 | [card.select and card.markup 1.1.0 are the promoted versions, so the coach's auto-cuts use them](plan_specs/v1/e09-v1-quality-pilot/t11-card-prompts-1-1-0-promoted.yaml) `v1-e09-t11-card-prompts-1-1-0-promoted` | Succeeded | 2 | 2.0 |
 | [Sonnet 5.5 is measured on the golden cards, and dev's card cutting moves to it if it clears main's thresholds](plan_specs/v1/e09-v1-quality-pilot/t12-sonnet-5-5-cuts-cards-if-it-passes-the-gate.yaml) `v1-e09-t12-sonnet-5-5-cuts-cards-if-it-passes-the-gate` | Succeeded | 2 | 3.0 |
 | [A card.markup version written for Sonnet 5.5 underlines as a coach would, or markup stays on Sonnet 4.6](plan_specs/v1/e09-v1-quality-pilot/t13-card-markup-for-sonnet-5-5.yaml) `v1-e09-t13-card-markup-for-sonnet-5-5` | Succeeded | 2 | 4.0 |
@@ -770,7 +777,7 @@ Debaters search the team's evidence store from a school Chromebook or at home: a
 | [Removal, access audit and exposure: the pilot meets the policy's E39 gate](plan_specs/v1/e39-evidence-search-pilot/t07-removal-audit-and-exposure.yaml) `v1-e39-t07-removal-audit-and-exposure` | Succeeded | 1 | 5.0 |
 | [Download a card or a small file as Verbatim .docx through the E33 writer](plan_specs/v1/e39-evidence-search-pilot/t08-card-download.yaml) `v1-e39-t08-card-download` | Succeeded | 3 | 4.0 |
 | [The weekly agent run rebuilds and publishes the search index when the parsed store changed](plan_specs/v1/e39-evidence-search-pilot/t09-weekly-index-refresh.yaml) `v1-e39-t09-weekly-index-refresh` | Succeeded | 1 | 3.0 |
-| [Dev smoke checks, the coach's beta and the student pilot](plan_specs/v1/e39-evidence-search-pilot/t10-pilot-smoke-and-review.yaml) `v1-e39-t10-pilot-smoke-and-review` | InProgress | 7 | 3.0 |
+| [Dev smoke checks, the coach's beta and the student pilot](plan_specs/v1/e39-evidence-search-pilot/t10-pilot-smoke-and-review.yaml) `v1-e39-t10-pilot-smoke-and-review` | InProgress | 6 | 3.0 |
 | [Search pages: a result count, a way back to the results, a link to the disclosed file, and Copy card without the provenance line](plan_specs/v1/e39-evidence-search-pilot/t11-search-pages-follow-ups.yaml) `v1-e39-t11-search-pages-follow-ups` | Succeeded | 2 | 4.0 |
 | [Only real cards come back: entries with no cite or a few words of text, counted before any rule](plan_specs/v1/e39-evidence-search-pilot/t12-card-only-results.yaml) `v1-e39-t12-card-only-results` | Succeeded | 1 | 3.0 |
 | [Find a card that says something: passage search, word stems and prefixes](plan_specs/v1/e39-evidence-search-pilot/t13-passage-search.yaml) `v1-e39-t13-passage-search` | Succeeded | 2 | 5.0 |
@@ -795,14 +802,17 @@ Debaters search the team's evidence store from a school Chromebook or at home: a
 | [The first search's wait after a cold start is measured on the function itself](plan_specs/v1/e39-evidence-search-pilot/t32-the-first-searchs-wait-measured-on-the-function.yaml) `v1-e39-t32-the-first-searchs-wait-measured-on-the-function` | Succeeded | 1 | 1.0 |
 | [The first search after a cold start waits under ADR-0019's 8 seconds again](plan_specs/v1/e39-evidence-search-pilot/t33-the-first-searchs-wait-brought-under-8-seconds.yaml) `v1-e39-t33-the-first-searchs-wait-brought-under-8-seconds` | Succeeded | 1 | 4.0 |
 | [The dev journey checks that the card page's provenance line names its season](plan_specs/v1/e39-evidence-search-pilot/t34-dev-journey-checks-the-provenance-lines-season.yaml) `v1-e39-t34-dev-journey-checks-the-provenance-lines-season` | Pending | 1 | 1.0 |
-| [The first search after a cold start stays under 8 seconds as the index grows](plan_specs/v1/e39-evidence-search-pilot/t35-the-first-searchs-wait-stays-under-8-seconds-as-the-index-grows.yaml) `v1-e39-t35-the-first-searchs-wait-stays-under-8-seconds-as-the-index-grows` | InProgress | 1 | 6.0 |
+| [The first search after a cold start stays under 8 seconds as the index grows](plan_specs/v1/e39-evidence-search-pilot/t35-the-first-searchs-wait-stays-under-8-seconds-as-the-index-grows.yaml) `v1-e39-t35-the-first-searchs-wait-stays-under-8-seconds-as-the-index-grows` | Succeeded | 1 | 6.0 |
 | [The weekly run warns of the compressed index at ADR-0019's 800 MB trigger](plan_specs/v1/e39-evidence-search-pilot/t36-the-compressed-index-warning-moves-to-800-mb.yaml) `v1-e39-t36-the-compressed-index-warning-moves-to-800-mb` | Succeeded | 1 | 1.0 |
 | [The tub function has 10,240 MB of temporary storage, so a weekly swap fits with a season index held](plan_specs/v1/e39-evidence-search-pilot/t37-function-temporary-storage-raised-to-10240-mb.yaml) `v1-e39-t37-function-temporary-storage-raised-to-10240-mb` | Succeeded | 3 | 2.0 |
 | [The tub's cookie keys stay out of Terraform state, and both keys are replaced in dev and prod](plan_specs/v1/e39-evidence-search-pilot/t38-the-tubs-cookie-keys-stay-out-of-terraform-state.yaml) `v1-e39-t38-the-tubs-cookie-keys-stay-out-of-terraform-state` | Succeeded | 2 | 3.0 |
-| [The landscape pages keep each earlier topic's last report](plan_specs/v1/e39-evidence-search-pilot/t39-earlier-topics-on-the-landscape-pages.yaml) `v1-e39-t39-earlier-topics-on-the-landscape-pages` | InProgress | 1 | 4.0 |
+| [The landscape pages keep each earlier topic's last report](plan_specs/v1/e39-evidence-search-pilot/t39-earlier-topics-on-the-landscape-pages.yaml) `v1-e39-t39-earlier-topics-on-the-landscape-pages` | Succeeded | 1 | 4.0 |
 | [The tub's pages look like the team's website](plan_specs/v1/e39-evidence-search-pilot/t40-the-tubs-pages-look-like-the-teams-website.yaml) `v1-e39-t40-the-tubs-pages-look-like-the-teams-website` | InProgress | 1 | 8.0 |
 | [A first sign-in to the tub is not cut off at five minutes, and a stopped one says how to go on](plan_specs/v1/e39-evidence-search-pilot/t41-a-first-sign-in-is-not-cut-off-at-five-minutes.yaml) `v1-e39-t41-a-first-sign-in-is-not-cut-off-at-five-minutes` | Succeeded | 1 | 6.0 |
 | [A search finds earlier seasons' cards without picking a season, and lists them lower](plan_specs/v1/e39-evidence-search-pilot/t42-earlier-seasons-are-searched-without-picking-one.yaml) `v1-e39-t42-earlier-seasons-are-searched-without-picking-one` | Pending | 2 | 6.0 |
+| [A landscape report opens as a short list, and each argument has its own page](plan_specs/v1/e39-evidence-search-pilot/t43-each-argument-has-its-own-landscape-page.yaml) `v1-e39-t43-each-argument-has-its-own-landscape-page` | Succeeded | 1 | 6.0 |
+| [The first search after a cold start stays under 8 seconds through the season](plan_specs/v1/e39-evidence-search-pilot/t44-the-first-search-stays-under-8-seconds-through-the-season.yaml) `v1-e39-t44-the-first-search-stays-under-8-seconds-through-the-season` | InProgress | 1 | 10.0 |
+| [What a full class meets when it opens the site at once, and whether the limit is raised](plan_specs/v1/e39-evidence-search-pilot/t45-more-than-ten-people-can-open-the-site-at-once.yaml) `v1-e39-t45-more-than-ten-people-can-open-the-site-at-once` | Pending | 1 | 8.0 |
 
 
 ### v1.8 — Weekly caselist run in the cloud
@@ -871,6 +881,7 @@ The weekly caselist run (pull, import, publish, parse, search index) runs in the
 | [The caselist smoke tests stop waiting on the real clock where they can](plan_specs/v1/e40-cloud-caselist-run/t56-smoke-caselist-tests-pace-on-a-test-clock.yaml) `v1-e40-t56-smoke-caselist-tests-pace-on-a-test-clock` | Pending | 1 | 2.0 |
 | [The weekly cloud run writes the position summaries](plan_specs/v1/e40-cloud-caselist-run/t57-the-weekly-run-writes-the-position-summaries.yaml) `v1-e40-t57-the-weekly-run-writes-the-position-summaries` | Pending | 2 | 4.0 |
 | [The S3 clients of one command share one botocore loader, and so do the other moto tests](plan_specs/v1/e40-cloud-caselist-run/t58-one-botocore-loader-for-commands-and-moto-tests.yaml) `v1-e40-t58-one-botocore-loader-for-commands-and-moto-tests` | Pending | 1 | 6.0 |
+| [The weekly cloud run sorts the cards no team labelled](plan_specs/v1/e40-cloud-caselist-run/t59-the-weekly-run-sorts-the-unlabelled-cards.yaml) `v1-e40-t59-the-weekly-run-sorts-the-unlabelled-cards` | Pending | 2 | 3.0 |
 
 #### [E41 — Delivery Tooling Upkeep](plan_specs/v1/e41-delivery-tooling-upkeep/epic.yaml)
 
@@ -943,7 +954,7 @@ Debaters cut their own cards on the tub: a signed-in student pastes an argument 
 | [The article fetcher connects only to public addresses, whatever name a link uses](plan_specs/v1/e42-student-web-card-cutting/t07-links-lead-to-public-addresses-only.yaml) `v1-e42-t07-links-lead-to-public-addresses-only` | Succeeded | 2 | 5.0 |
 | [The cut worker in AWS: its table, bucket, roles, image and deploy, for dev and prod](plan_specs/v1/e42-student-web-card-cutting/t08-the-cut-worker-in-aws.yaml) `v1-e42-t08-the-cut-worker-in-aws` | Succeeded | 1 | 8.0 |
 | [The coach's cutting commands, their permissions, and the budget the web's share comes out of](plan_specs/v1/e42-student-web-card-cutting/t09-the-coachs-cutting-commands.yaml) `v1-e42-t09-the-coachs-cutting-commands` | Succeeded | 2 | 8.0 |
-| [A student's web card carries the author's credentials, as the coach's cuts do](plan_specs/v1/e42-student-web-card-cutting/t10-a-students-card-carries-the-authors-credentials.yaml) `v1-e42-t10-a-students-card-carries-the-authors-credentials` | InProgress | 2 | 6.0 |
+| [A student's web card carries the author's credentials, as the coach's cuts do](plan_specs/v1/e42-student-web-card-cutting/t10-a-students-card-carries-the-authors-credentials.yaml) `v1-e42-t10-a-students-card-carries-the-authors-credentials` | Succeeded | 2 | 6.0 |
 | [The cut worker is deployed in dev and prod with the version the coach chose for LD debaters](plan_specs/v1/e42-student-web-card-cutting/t11-the-cut-worker-selects-with-a-newer-prompt.yaml) `v1-e42-t11-the-cut-worker-selects-with-a-newer-prompt` | InProgress | 4 | 3.0 |
 | [Web cutting has its own routing file and prompt pins, so the coach's command line can move without it](plan_specs/v1/e42-student-web-card-cutting/t12-web-cutting-has-its-own-routing-file-and-pins.yaml) `v1-e42-t12-web-cutting-has-its-own-routing-file-and-pins` | Blocked | 5 | 8.0 |
 | [Prod's command line and cut worker select cards on the candidate that passed](plan_specs/v1/e42-student-web-card-cutting/t13-the-coachs-prod-card-selection-moves-provider.yaml) `v1-e42-t13-the-coachs-prod-card-selection-moves-provider` | Blocked | 9 | 4.0 |
@@ -951,13 +962,13 @@ Debaters cut their own cards on the tub: a signed-in student pastes an argument 
 | [A student's card says when every word of it is underlined](plan_specs/v1/e42-student-web-card-cutting/t15-a-students-card-says-when-every-word-is-underlined.yaml) `v1-e42-t15-a-students-card-says-when-every-word-is-underlined` | Succeeded | 2 | 3.0 |
 | [The cut worker signs in to Anthropic from AWS with a short-lived token, so no key is stored](plan_specs/v1/e42-student-web-card-cutting/t16-the-cut-worker-signs-in-to-anthropic-with-no-stored-key.yaml) `v1-e42-t16-the-cut-worker-signs-in-to-anthropic-with-no-stored-key` | Pending | 1 | 6.0 |
 | [Cuts with a card type and cuts without one can each have their own models and settings in prod](plan_specs/v1/e42-student-web-card-cutting/t17-typed-and-untyped-cuts-hold-their-routes-apart.yaml) `v1-e42-t17-typed-and-untyped-cuts-hold-their-routes-apart` | Blocked | 1 | 6.0 |
-| [The coach can choose to go past the coach's own daily and hourly cutting limits, and never past the site's money](plan_specs/v1/e42-student-web-card-cutting/t18-the-coach-may-go-past-the-coachs-own-daily-limit.yaml) `v1-e42-t18-the-coach-may-go-past-the-coachs-own-daily-limit` | InProgress | 2 | 6.0 |
+| [The coach can choose to go past the coach's own daily and hourly cutting limits, and never past the site's money](plan_specs/v1/e42-student-web-card-cutting/t18-the-coach-may-go-past-the-coachs-own-daily-limit.yaml) `v1-e42-t18-the-coach-may-go-past-the-coachs-own-daily-limit` | Succeeded | 2 | 6.0 |
 | [When a passage held up and only its cite could not be confirmed, the web says so](plan_specs/v1/e42-student-web-card-cutting/t19-the-web-says-when-only-the-cite-could-not-be-confirmed.yaml) `v1-e42-t19-the-web-says-when-only-the-cite-could-not-be-confirmed` | Succeeded | 2 | 6.0 |
 | [Ten cuts asked for at once are tried with no paid call, and the limits are weighed](plan_specs/v1/e42-student-web-card-cutting/t20-ten-cuts-at-once-are-tried-with-no-paid-call.yaml) `v1-e42-t20-ten-cuts-at-once-are-tried-with-no-paid-call` | Pending | 2 | 6.0 |
 | [A student can ask for a card's passage or underlining to be tried again, after a second model has reviewed the card](plan_specs/v1/e42-student-web-card-cutting/t21-a-student-can-ask-for-a-cards-passage-or-underlining-again.yaml) `v1-e42-t21-a-student-can-ask-for-a-cards-passage-or-underlining-again` | Pending | 3 | 6.0 |
 | [A student can't save a card that joins two distant parts of the article](plan_specs/v1/e42-student-web-card-cutting/t22-a-students-card-says-when-it-joins-two-distant-parts.yaml) `v1-e42-t22-a-students-card-says-when-it-joins-two-distant-parts` | Succeeded | 2 | 6.0 |
 | [The coach sees every student's web cut for 90 days](plan_specs/v1/e42-student-web-card-cutting/t23-the-coach-sees-every-students-web-cut.yaml) `v1-e42-t23-the-coach-sees-every-students-web-cut` | InProgress | 2 | 6.0 |
-| [The coach stops one student's cutting at once, from the site](plan_specs/v1/e42-student-web-card-cutting/t24-the-coach-stops-one-student-at-once.yaml) `v1-e42-t24-the-coach-stops-one-student-at-once` | InProgress | 1 | 6.0 |
+| [The coach stops one student's cutting at once, from the site](plan_specs/v1/e42-student-web-card-cutting/t24-the-coach-stops-one-student-at-once.yaml) `v1-e42-t24-the-coach-stops-one-student-at-once` | Succeeded | 1 | 6.0 |
 | [A very long article is not refused by an over-count](plan_specs/v1/e42-student-web-card-cutting/t25-a-very-long-article-is-not-refused-by-an-over-count.yaml) `v1-e42-t25-a-very-long-article-is-not-refused-by-an-over-count` | Succeeded | 1 | 6.0 |
 | [A web card whose cite has a gap reaches the student, with the gap marked](plan_specs/v1/e42-student-web-card-cutting/t26-a-web-card-shows-the-gap-in-its-cite.yaml) `v1-e42-t26-a-web-card-shows-the-gap-in-its-cite` | Succeeded | 2 | 6.0 |
 | [A cite's missing parts are filled in before a card can be saved](plan_specs/v1/e42-student-web-card-cutting/t27-a-cites-missing-parts-are-filled-in-before-a-card-is-saved.yaml) `v1-e42-t27-a-cites-missing-parts-are-filled-in-before-a-card-is-saved` | Succeeded | 1 | 6.0 |
@@ -965,17 +976,20 @@ Debaters cut their own cards on the tub: a signed-in student pastes an argument 
 | [The Coach page shows what cuts cost and how many cards the team has cut](plan_specs/v1/e42-student-web-card-cutting/t29-the-coach-page-shows-spending-and-cards-cut.yaml) `v1-e42-t29-the-coach-page-shows-spending-and-cards-cut` | InProgress | 1 | 6.0 |
 | [The Coach page shows how often debaters use the site](plan_specs/v1/e42-student-web-card-cutting/t30-the-coach-page-shows-how-the-site-is-used.yaml) `v1-e42-t30-the-coach-page-shows-how-the-site-is-used` | InProgress | 1 | 6.0 |
 | [A debater can send the coach a feature request, and the coach can post it on GitHub](plan_specs/v1/e42-student-web-card-cutting/t31-a-debater-sends-the-coach-a-feature-request.yaml) `v1-e42-t31-a-debater-sends-the-coach-a-feature-request` | InProgress | 2 | 6.0 |
-| [A debater is asked now and then how well the site works for them](plan_specs/v1/e42-student-web-card-cutting/t32-a-debater-is-asked-to-review-the-site.yaml) `v1-e42-t32-a-debater-is-asked-to-review-the-site` | Pending | 1 | 6.0 |
-| [The web reads an arXiv paper's abstract page, as the command line does](plan_specs/v1/e42-student-web-card-cutting/t33-the-web-reads-an-arxiv-papers-abstract-page.yaml) `v1-e42-t33-the-web-reads-an-arxiv-papers-abstract-page` | InProgress | 2 | 6.0 |
-| [A cut from a sentence goes on to the next article when one is too long for its limit](plan_specs/v1/e42-student-web-card-cutting/t34-a-sentences-cut-tries-the-next-article-after-one-too-long.yaml) `v1-e42-t34-a-sentences-cut-tries-the-next-article-after-one-too-long` | Pending | 1 | 6.0 |
+| [A debater is asked now and then how well the site works for them](plan_specs/v1/e42-student-web-card-cutting/t32-a-debater-is-asked-to-review-the-site.yaml) `v1-e42-t32-a-debater-is-asked-to-review-the-site` | InProgress | 1 | 6.0 |
+| [The web reads an arXiv paper's abstract page, as the command line does](plan_specs/v1/e42-student-web-card-cutting/t33-the-web-reads-an-arxiv-papers-abstract-page.yaml) `v1-e42-t33-the-web-reads-an-arxiv-papers-abstract-page` | Succeeded | 2 | 6.0 |
+| [A cut from a sentence goes on to the next article when one is too long for its limit](plan_specs/v1/e42-student-web-card-cutting/t34-a-sentences-cut-tries-the-next-article-after-one-too-long.yaml) `v1-e42-t34-a-sentences-cut-tries-the-next-article-after-one-too-long` | Succeeded | 1 | 6.0 |
 | [The coach reads messages written for the coach, not for a student](plan_specs/v1/e42-student-web-card-cutting/t35-the-coach-reads-messages-written-for-the-coach.yaml) `v1-e42-t35-the-coach-reads-messages-written-for-the-coach` | Pending | 1 | 6.0 |
 | [The cut form offers only the topics in season](plan_specs/v1/e42-student-web-card-cutting/t36-the-cut-form-offers-the-topics-in-season.yaml) `v1-e42-t36-the-cut-form-offers-the-topics-in-season` | Succeeded | 1 | 6.0 |
 | [A debater who has just set up the authenticator sees Cut a card at once](plan_specs/v1/e42-student-web-card-cutting/t37-a-new-debater-sees-cut-a-card-at-once.yaml) `v1-e42-t37-a-new-debater-sees-cut-a-card-at-once` | Succeeded | 1 | 6.0 |
-| [The spending page says when cutting is off](plan_specs/v1/e42-student-web-card-cutting/t38-the-spending-page-says-when-cutting-is-off.yaml) `v1-e42-t38-the-spending-page-says-when-cutting-is-off` | InProgress | 1 | 6.0 |
+| [The spending page says when cutting is off](plan_specs/v1/e42-student-web-card-cutting/t38-the-spending-page-says-when-cutting-is-off.yaml) `v1-e42-t38-the-spending-page-says-when-cutting-is-off` | Succeeded | 1 | 6.0 |
 | [The dev journey says plainly when it meets a page it doesn't expect](plan_specs/v1/e42-student-web-card-cutting/t39-the-dev-journey-knows-the-authenticator-page.yaml) `v1-e42-t39-the-dev-journey-knows-the-authenticator-page` | Pending | 1 | 6.0 |
 | [The cut worker refuses an older card.select version once a newer one is pinned](plan_specs/v1/e42-student-web-card-cutting/t40-the-cut-worker-refuses-an-older-pin.yaml) `v1-e42-t40-the-cut-worker-refuses-an-older-pin` | Pending | 2 | 6.0 |
-| [The spending guard counts the whole call that reads a sentence](plan_specs/v1/e42-student-web-card-cutting/t41-the-guard-counts-a-finds-own-wording.yaml) `v1-e42-t41-the-guard-counts-a-finds-own-wording` | Pending | 1 | 6.0 |
-| [The copy and download box stands above the tag, the cite and the card](plan_specs/v1/e42-student-web-card-cutting/t42-the-copy-box-stands-above-the-card.yaml) `v1-e42-t42-the-copy-box-stands-above-the-card` | Pending | 1 | 6.0 |
+| [The spending guard counts the whole call that reads a sentence](plan_specs/v1/e42-student-web-card-cutting/t41-the-guard-counts-a-finds-own-wording.yaml) `v1-e42-t41-the-guard-counts-a-finds-own-wording` | Succeeded | 1 | 6.0 |
+| [The copy and download box stands above the tag, the cite and the card](plan_specs/v1/e42-student-web-card-cutting/t42-the-copy-box-stands-above-the-card.yaml) `v1-e42-t42-the-copy-box-stands-above-the-card` | Succeeded | 1 | 6.0 |
+| [The spending page marks a debater whom a coach has stopped](plan_specs/v1/e42-student-web-card-cutting/t43-the-spending-page-marks-a-stopped-debater.yaml) `v1-e42-t43-the-spending-page-marks-a-stopped-debater` | Pending | 2 | 6.0 |
+| [The log line on the usage counts' connection no longer passes a frozen function's time off as a wait](plan_specs/v1/e42-student-web-card-cutting/t44-the-log-says-how-long-a-counts-connection-really-took.yaml) `v1-e42-t44-the-log-says-how-long-a-counts-connection-really-took` | Pending | 1 | 2.0 |
+| [The form that finishes a cite has its own link to the article](plan_specs/v1/e42-student-web-card-cutting/t45-the-form-that-finishes-a-cite-links-to-the-article.yaml) `v1-e42-t45-the-form-that-finishes-a-cite-links-to-the-article` | Pending | 1 | 2.0 |
 
 
 ### v1.10 — Finds measured from sentence to card
@@ -990,7 +1004,7 @@ The path from a sentence to a card is measured: whether the right article is fou
 | [Each find reports how many articles it found, opened, was refused and cut, with time and cost](plan_specs/v1/e43-finds-measured-from-sentence-to-card/t02-each-find-reports-its-stages.yaml) `v1-e43-t02-each-find-reports-its-stages` | InProgress | 3 | 6.0 |
 | [A test set says whether a cut supports its tag](plan_specs/v1/e43-finds-measured-from-sentence-to-card/t03-a-test-set-for-support.yaml) `v1-e43-t03-a-test-set-for-support` | Pending | 1 | 6.0 |
 | [The coach's yes or no on each card is counted, and one command prints the scorecard](plan_specs/v1/e43-finds-measured-from-sentence-to-card/t04-the-coachs-yes-or-no-and-one-scorecard.yaml) `v1-e43-t04-the-coachs-yes-or-no-and-one-scorecard` | Pending | 3 | 6.0 |
-| [When an article's page is closed, a free copy the search already knows is tried](plan_specs/v1/e43-finds-measured-from-sentence-to-card/t05-a-closed-pages-free-copy-is-tried.yaml) `v1-e43-t05-a-closed-pages-free-copy-is-tried` | InProgress | 2 | 6.0 |
+| [When an article's page is closed, a free copy the search already knows is tried](plan_specs/v1/e43-finds-measured-from-sentence-to-card/t05-a-closed-pages-free-copy-is-tried.yaml) `v1-e43-t05-a-closed-pages-free-copy-is-tried` | Cancelled | 2 | 6.0 |
 | [Ways to sort search results again are compared once with today's ranking](plan_specs/v1/e43-finds-measured-from-sentence-to-card/t06-ways-to-sort-the-results-again-are-compared.yaml) `v1-e43-t06-ways-to-sort-the-results-again-are-compared` | Pending | 1 | 6.0 |
 | [A find reads several articles and cuts the strongest, not the first that passes](plan_specs/v1/e43-finds-measured-from-sentence-to-card/t07-several-articles-are-read-before-one-is-cut.yaml) `v1-e43-t07-several-articles-are-read-before-one-is-cut` | Pending | 2 | 6.0 |
 | [A second reader is tested on whether a cut supports its tag](plan_specs/v1/e43-finds-measured-from-sentence-to-card/t08-a-second-reader-checks-support.yaml) `v1-e43-t08-a-second-reader-checks-support` | Pending | 2 | 6.0 |
@@ -1000,6 +1014,9 @@ The path from a sentence to a card is measured: whether the right article is fou
 | [Why Semantic Scholar and Crossref fail over half their calls in a find is found and stopped](plan_specs/v1/e43-finds-measured-from-sentence-to-card/t12-two-sources-fail-over-half-their-calls-in-a-find.yaml) `v1-e43-t12-two-sources-fail-over-half-their-calls-in-a-find` | InProgress | 1 | 6.0 |
 | [An article that can't be read takes no place in a find](plan_specs/v1/e43-finds-measured-from-sentence-to-card/t13-an-article-that-cant-be-read-takes-no-place-in-a-find.yaml) `v1-e43-t13-an-article-that-cant-be-read-takes-no-place-in-a-find` | InProgress | 1 | 6.0 |
 | [A pasted link to a draft is cited as a draft](plan_specs/v1/e43-finds-measured-from-sentence-to-card/t14-a-pasted-link-to-a-draft-is-cited-as-a-draft.yaml) `v1-e43-t14-a-pasted-link-to-a-draft-is-cited-as-a-draft` | Pending | 1 | 6.0 |
+| [Two out-of-date sentences and two missing tests of the search's second try are put right](plan_specs/v1/e43-finds-measured-from-sentence-to-card/t15-what-the-second-try-left-is-put-right.yaml) `v1-e43-t15-what-the-second-try-left-is-put-right` | Pending | 1 | 6.0 |
+| [A find for a sentence about now leaves out articles too old to support it](plan_specs/v1/e43-finds-measured-from-sentence-to-card/t16-a-find-about-now-leaves-out-old-articles.yaml) `v1-e43-t16-a-find-about-now-leaves-out-old-articles` | Pending | 1 | 10.0 |
+| [A find asks again for a page whose site could not be reached](plan_specs/v1/e43-finds-measured-from-sentence-to-card/t17-a-site-that-could-not-be-reached-is-asked-again.yaml) `v1-e43-t17-a-site-that-could-not-be-reached-is-asked-again` | Pending | 2 | 6.0 |
 
 
 ## V2

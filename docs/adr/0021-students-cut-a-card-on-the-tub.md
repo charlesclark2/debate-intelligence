@@ -126,7 +126,9 @@ This applies to release v1.9, in dev and prod. No part of it changes the search 
      fetched *(amended by the PM, 2026-12-22: this said "at most 3 articles tried", and many publishers
      refuse an AWS address before anything is spent)*. *Amended 2026-12-28 (`v1-e42-t26`):* when none is verified, the job
      gives the first card that lacks only parts of its cite ([(6) 3](#6-the-card-no-added-line-in-the-copy-its-origin-on-the-page)).
-     It gives it also when a limit, the clock or the switch stopped the job after that card was made.
+     It gives it also when a limit, the clock or the switch stopped the job after that card was made. *Amended 2026-12-31
+     (`v1-e42-t34`):* an article too long for what is left of the job's $0.75 is passed over for the next one
+     ([(2)](#2-spending-reserved-before-the-job-held-again-before-each-call)).
    - *A link:* that one article is fetched and cut for the sentence the student gives with it. The
      sentence is required, because the pipeline cuts an article *for* an argument.
    - Both run the same `debate_core` services as `find` and `cut`. The worker adds only their wiring.
@@ -210,7 +212,9 @@ one is refused as too long.
 *Amended 2026-12-28 (`v1-e42-t25`, the PM's ruling of that day).* **The guard's input bound is measured for four calls:**
 `card.select` 1.1.0, `card.markup` 2.0.0 and one repair of each, on Sonnet 4.6. It is 6,000 tokens for the prompt's wording, plus 0.35
 tokens a byte for a selection or 0.65 for a markup, where the text is ordinary English. All other text, and every other
-prompt, version and model, keeps one token a byte. The first call can now take about 463 KB from a link and 417 KB from a sentence, and
+prompt, version and model, keeps one token a byte, and `cite.choose`, `search.claim` and one repair of each have the same 6,000
+tokens on top of that *(corrected 2026-12-31, `v1-e42-t10`, and 2027-01-01, `v1-e42-t41`: this left out `cite.choose` and then
+`search.claim`, whose bounds have counted their wording since those tasks)*. The first call can now take about 463 KB from a link and 417 KB from a sentence, and
 a selection with its repair about 243 KB and 217 KB. The $0.75 and the 16,384 tokens of answer are unchanged. On 1,068 saved calls the
 real count was at most 67% of the bound.
 
@@ -232,6 +236,35 @@ them has that much unspent.
 
 *Amended 2026-12-28 (`v1-e05-t28`, the coach's decision of that day).* Dev gives up $11, so the $400 is dev's $239, prod's $100,
 hosting's $50 and $11 kept for exactly this: the two months' worst case, $7.22 + $3.61 = $10.83.
+
+*Amended 2026-12-31 (`v1-e05-t26`, the PM's ruling of that day).* **Claude's prices on Bedrock are 10% above the ones used
+until now.** Our routes go through `us.` profiles, which pay AWS's regional price: $3.30 and $16.50 per million tokens on
+Sonnet 4.6. The $0.75 and the 16,384 tokens of answer stay, so shorter articles fit them:
+
+| The longest article, in ordinary English | From a link | From a sentence |
+|---|---|---|
+| The first call | About 398 KB, was 463 | About 352 KB, was 417 |
+| A selection with its repair | About 206 KB, was 243 | About 180 KB, was 217 |
+
+All 40 golden cards still fit with every call repaired: the highest need is $0.685, from $0.623. The 204,000-character article's
+repair no longer fits from a sentence ($0.787), and does from a link ($0.733). One call can now take a cut at most $0.85 over
+its $0.75, so the table of what each limit could be passed by still holds, and so does the $11.
+
+*Amended 2026-12-31 (`v1-e42-t34`).* **A cut from a sentence goes on past an article too long for what is left of its $0.75.** Until
+now the first refused call ended the job.
+
+- **Only the job's own $0.75 lets it go on.** The team's or the environment's day or month, a call with no price, a provider's
+  spending limit, the clock and the switch each end the job as before. So does every refused call of `find`, `search --auto-cut` and
+  `daily --auto-cut`.
+- **It starts no article once less than $0.2973 is left.** No article, however short, could then give a card: the guard must hold
+  $0.2901 for the second of a card's calls, and the first has really cost $0.0072 or more. The worker works the figure out from the
+  routes, the prices and the guard's own bounds, so it moves with them. It counts the credentials' call too, which needs $0.0317 in
+  all. A card whose credentials' call no longer fits is given with the cite its article states, as before.
+- **No limit is raised.** The reservation is still one $0.75, money spent stays spent, and an article passed over is one of the 3 that
+  may be cut.
+- **What it ends as.** Whatever ended the job names it. If nothing did, and there is no card, one article passed over for its size
+  makes it `LIMIT_REACHED`, whatever the other articles came to. The debater reads the same words as before, and the day's count
+  comes back by the same rule.
 
 **The one gap** is a cut of unknown cost. It keeps $0.75, so an excess in it is not counted, and the log can't show it because no token count
 came back. AWS's own budget alerts are what would show it.
@@ -585,6 +618,18 @@ fail.
    underlining's second question, which the PM ruled in on 2026-12-26. The key's home is Parameter Store, stored by the coach
    ([the runbook](../runbooks/cut-worker.md#the-anthropic-key-v1-e42-t14)). Only a job with such a route reads it. A call that
    fails there ends the job, and is never sent to another provider or model.
+9. **Added 2026-12-31 (`v1-e42-t10`, the PM's rulings of 2026-12-30 and 2026-12-31): a model may write a web card's
+   credentials.** When the article's own data gives a confirmed author none, the worker asks `cite.choose` for them, at the
+   version pinned under `high_volume` in `config/promoted.yaml`: 1.1.0 since 2026-12-31. With none pinned it asks nothing.
+   - **The credentials alone.** The answer's author and date are never used, so a finished card gets no new gap. Only words
+     the article says about that author are kept, and they are never verified. The card's page says that an AI model wrote
+     them. The copy and the file have them with no mark.
+   - **The article alone.** No page that the article links to is asked for, the author's own among them. That needs a sentence
+     in the data-use policy first, which the coach approves. An arXiv paper's abstract page is read as point 9 of (1) says.
+   - **Amazon alone.** The call and its repair go to Haiku 4.5 on Bedrock. The worker refuses to start on a file that routes
+     either to another provider, and a test refuses another model.
+   - **No failure costs a card.** Whatever fails, the card keeps the cite the article gives, and the job ends as it would
+     have. The call is inside the job's $0.75, and one that might not fit is not sent.
 
 ### (8) The way in: a link on wfbdebate.com to tub.wfbdebate.com
 

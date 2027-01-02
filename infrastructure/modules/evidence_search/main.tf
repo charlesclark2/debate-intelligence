@@ -13,7 +13,7 @@
 #   user_pool.tf        the user pool, its groups, domain and app client, and the SES identity
 #   parameters.tf       the client secret and the cookie keys, in Parameter Store
 #   budget.tf           the pilot's own monthly budget
-#   activity_table.tf   the counts of how the site is used, feature requests, and who may touch them
+#   activity_table.tf   the counts of how the site is used, feature requests, reviews, and who may touch them
 #   pilot_access.tf     the TubDeployer and TubAccounts permission sets
 #
 # The function's role is ADR-0019's role table and what ADR-0021 adds to it for a cut job
@@ -43,7 +43,7 @@ locals {
 
   # ADR-0019 (a) 1. Fixed by the decision record rather than offered as inputs: changing one is a
   # change to the ADR first.
-  function_memory_mb            = 2048
+  function_memory_mb            = 4096
   function_ephemeral_storage_mb = 10240
   function_timeout_seconds      = 30
   function_reserved_concurrency = 10
@@ -288,7 +288,7 @@ locals {
       local.function_activity_statement,
       # No delete of a job or its files (v1-e42-t23): a student's removal is an update of the record, and
       # what is kept is erased by its 90 days, or by the coach's `tub users remove` as TubAccounts.
-      ], local.function_request_statements, local.dev_cut_table_arn == null ? [] : [
+      ], local.function_request_statements, local.function_review_statements, local.dev_cut_table_arn == null ? [] : [
       {
         # In prod alone (v1-e42-t29). A policy can limit the partition and not the sort key, so this
         # reaches every item of the partition: dev's months, and dev's days, which name accounts by an
@@ -376,6 +376,8 @@ resource "aws_lambda_function" "pilot" {
   # TUB_ACTIVITY_TABLE (v1-e42-t30): without it the app counts nothing and says nothing of counting.
   # TUB_FEATURE_REQUESTS (v1-e42-t31) comes with the permission to keep debaters' requests in that table:
   # without it the app has no form, no list and no link to either.
+  # TUB_REVIEWS (v1-e42-t32) comes with the permission to keep debaters' reviews there: without it the app asks
+  # nobody for one.
   environment {
     variables = merge({
       TUB_ENVIRONMENT              = var.environment
@@ -392,6 +394,7 @@ resource "aws_lambda_function" "pilot" {
       TUB_CUT_WORKER_FUNCTION      = local.cut_worker_function_name
       TUB_ACTIVITY_TABLE           = aws_dynamodb_table.activity.name
       TUB_FEATURE_REQUESTS         = "on"
+      TUB_REVIEWS                  = "on"
       AWS_LWA_PORT                 = tostring(local.lambda_web_adapter_port)
       AWS_LWA_READINESS_CHECK_PATH = local.lambda_web_adapter_readiness
       }, length(var.earlier_seasons) > 0 ? {

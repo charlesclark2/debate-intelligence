@@ -30,6 +30,10 @@ same use case. One run, for one caselist at one weekly snapshot (the newest unle
    then the report shows the affirmative side's unidentified share), and `v1-e34-t03`'s staleness hook
    given the sync run log, so a run the daily download cap held back makes the report stale whatever its
    snapshot's age (the PM's ruling of 2026-10-24).
+   Then the roles of the cards no team labelled (`v1-e32-t76`,
+   :class:`~debate_core.application.landscape_role_stage.CardRoleStage`): with answers that stand and an
+   event the coach accepted, the report is built again with them, each marked; with
+   :attr:`LandscapeRunRequest.card_roles` live a model is asked first. Otherwise nothing changes.
    Then the position summaries (`v1-e32-t70`,
    :class:`~debate_core.application.landscape_summary_stage.PositionSummaryStage`): the saved ones that
    still pass are printed in `schools.md`, and with :attr:`LandscapeRunRequest.position_summaries` live a
@@ -98,7 +102,7 @@ from debate_core.application.landscape_model_stage import (
     ModelClassificationStage,
     ModelStageInterrupted,
 )
-from debate_core.application.landscape_page_sizes import measure_school_view
+from debate_core.application.landscape_page_sizes import measure_landscape_pages
 from debate_core.application.landscape_report import (
     SCHOOL_VIEW_FILES,
     LandscapeReportInputs,
@@ -107,6 +111,7 @@ from debate_core.application.landscape_report import (
     overrides_digest,
 )
 from debate_core.application.landscape_restored_copy import LANDSCAPE_RUNBOOK
+from debate_core.application.landscape_role_stage import CardRoleStage, RoleMode, RoleRun
 from debate_core.application.landscape_scan import (
     ExemptedLines,
     ScanAcceptance,
@@ -139,7 +144,12 @@ from debate_core.arguments.landscape.render import render_schools_markdown
 from debate_core.arguments.landscape.review_queue import DEFAULT_REVIEW_THRESHOLD, ReviewRow
 from debate_core.domain.landscape import LateDisclosures, Taxonomy, Topic
 from debate_core.domain.landscape_classification import OverrideRules, PositionClassification
-from debate_core.domain.landscape_pages import PAGE_BUDGET, SCHOOL_VIEW_FILE, SchoolViewPageSizes
+from debate_core.domain.landscape_pages import (
+    PAGE_BUDGET,
+    REPORT_FILE,
+    SCHOOL_VIEW_FILE,
+    LandscapePageSizes,
+)
 from debate_core.domain.landscape_report import LandscapeCard, LandscapeReport
 from debate_core.domain.landscape_schools import SchoolView
 from debate_core.domain.landscape_trends import LandscapeTrends
@@ -353,6 +363,8 @@ class LandscapeRunRequest:
     """Cards the model stage may ask about in this run; None for the service's limit."""
     position_summaries: SummaryMode = SummaryMode.SAVED
     """Whether to print the saved summaries of positions, or to ask a model first (`v1-e32-t70`)."""
+    card_roles: RoleMode = RoleMode.SAVED
+    """Whether to use the saved roles of cards no team labelled, or to ask a model first (`v1-e32-t76`)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -448,7 +460,7 @@ class LandscapeRunResult:
     (`v1-e33-t14`); empty when the topic has no such file. No count reads them."""
     cards: tuple[LandscapeCard, ...] = field(default=(), repr=False)
     """Every card the report ranked from, with its cluster and its headings as the matcher reads them."""
-    pages: SchoolViewPageSizes = field(default_factory=SchoolViewPageSizes)
+    pages: LandscapePageSizes = field(default_factory=LandscapePageSizes)
     """Every page the pilot will cut from `schools.md`, measured against ADR-0019's budget; those over it
     are named and published all the same (`v1-e32-t57`, the PM's ruling of 2026-11-07)."""
     bundle_files: Mapping[str, str] = field(default_factory=dict[str, str], repr=False)
@@ -458,6 +470,8 @@ class LandscapeRunResult:
     """How long its phases took (`v1-e40-t19`); None only from a result built by hand."""
     summaries: SummaryRun | None = field(default=None, repr=False)
     """What the position summaries came to (`v1-e32-t70`); None when the run was wired without the stage."""
+    card_roles: RoleRun | None = field(default=None, repr=False)
+    """What the roles of cards came to (`v1-e32-t76`); None when the run was wired without the stage."""
 
     @property
     def model_calls(self) -> int:
@@ -506,6 +520,7 @@ class LandscapeRunService:
         queue_order: ReviewQueueOrdering | None = None,
         page_budget: int | None = None,
         summaries: PositionSummaryStage | None = None,
+        card_roles: CardRoleStage | None = None,
         timer: Callable[[], float] = time.perf_counter,
     ) -> None:
         self._taxonomies = taxonomies
@@ -534,6 +549,7 @@ class LandscapeRunService:
         # ADR-0019's budget unless a test asks for another: the check names pages against it.
         self._page_budget = page_budget
         self._summaries = summaries
+        self._card_roles = card_roles
         self._timer = timer
 
     def _classifier_for(self, store: ClassificationStore, request: LandscapeRunRequest) -> PositionClassifier:
@@ -570,6 +586,8 @@ class LandscapeRunService:
             if self._summaries is None:
                 raise LandscapeRequestRefused("this run was built with no stage of position summaries")
             self._summaries.refuse_unless_accepted()
+        if request.card_roles is RoleMode.LIVE and self._card_roles is None:
+            raise LandscapeRequestRefused("this run was built with no stage of card roles")
         snapshot = await self._snapshot(request.caselist, request.snapshot)
         if self._parser_version is not None:
             await self._refuse_another_parser_version(request.caselist, self._parser_version)
@@ -592,6 +610,8 @@ class LandscapeRunService:
                 topic_id=resolved.topic.id,
             )
         taxonomy = resolved.taxonomy
+        if request.card_roles is RoleMode.LIVE and self._card_roles is not None:
+            self._card_roles.refuse_unless_accepted(taxonomy.event)
         reading = await read_seed_sources(
             store=self._parsed,
             local=self._local,
@@ -669,28 +689,43 @@ class LandscapeRunService:
             if request.top_cards is None
             else LandscapeReportService(review_threshold=self._threshold, top_cards=request.top_cards)
         )
-        bundle = counting.bundle(
-            LandscapeReportInputs(
-                caselist=request.caselist,
-                through=snapshot,
-                taxonomy=taxonomy,
-                overrides=overrides,
-                parser_version=parse_version_directory(reading.version)[0],
-                classifications=classified.classifications,
-                disclosures=reading.disclosures,
-                cards=cards,
-                aff_assignments=assignments,
-                analytic_texts=texts.inputs if texts is not None else None,
-                kritikal_affs=affs.kritikal,
-                transition_plans=affs.transition,
-                snapshot_topics=snapshot_topics,
-                topic_range=topic_range,
-                tournament_entry_snapshots=reading.tournament_entry_snapshots,
-                late_disclosures=late,
-                other_topic_files=reading.other_topic_files,
-            ),
-            staleness,
+        inputs = LandscapeReportInputs(
+            caselist=request.caselist,
+            through=snapshot,
+            taxonomy=taxonomy,
+            overrides=overrides,
+            parser_version=parse_version_directory(reading.version)[0],
+            classifications=classified.classifications,
+            disclosures=reading.disclosures,
+            cards=cards,
+            aff_assignments=assignments,
+            analytic_texts=texts.inputs if texts is not None else None,
+            kritikal_affs=affs.kritikal,
+            transition_plans=affs.transition,
+            snapshot_topics=snapshot_topics,
+            topic_range=topic_range,
+            tournament_entry_snapshots=reading.tournament_entry_snapshots,
+            late_disclosures=late,
+            other_topic_files=reading.other_topic_files,
         )
+        bundle = counting.bundle(inputs, staleness)
+        # The summaries read what teams labelled alone: a sorted role would reach them without its mark.
+        labelled_report = bundle.report
+        card_roles: RoleRun | None = None
+        if self._card_roles is not None:
+            card_roles = await self._card_roles.run(
+                request.card_roles,
+                caselist=request.caselist,
+                snapshot=snapshot,
+                reading=reading,
+                taxonomy=taxonomy,
+                copies=bundle.card_copies,
+                dry_run=request.dry_run,
+            )
+            if card_roles.sorted_roles is not None:
+                bundle = counting.bundle(
+                    dataclasses.replace(inputs, sorted_roles=card_roles.sorted_roles), staleness
+                )
         summaries: SummaryRun | None = None
         if self._summaries is not None:
             summaries = await self._summaries.run(
@@ -698,16 +733,17 @@ class LandscapeRunService:
                 caselist=request.caselist,
                 reading=reading,
                 taxonomy=taxonomy,
-                report=bundle.report,
+                report=labelled_report,
                 dry_run=request.dry_run,
             )
             if summaries.lines:
                 # schools.md alone holds them (`v1-e32-t70`); without any, the bundle is as it was built.
                 page = render_schools_markdown(bundle.schools, bundle.report, summaries.lines)
                 bundle.files[SCHOOL_VIEW_FILE] = with_stale_banner(page, staleness)
-        # The pages the pilot will cut from schools.md, as it will send them (`v1-e32-t57`): any over
+        # The pages the pilot will cut from the bundle, as it will send them (`v1-e32-t57`): any over
         # ADR-0019's budget is named, in a dry run and a publish alike, and refuses nothing.
-        pages = measure_school_view(
+        pages = measure_landscape_pages(
+            bundle.files[REPORT_FILE],
             bundle.files[SCHOOL_VIEW_FILE],
             request.caselist,
             budget=PAGE_BUDGET if self._page_budget is None else self._page_budget,
@@ -760,6 +796,7 @@ class LandscapeRunService:
             pages=pages,
             seconds=LandscapeRunSeconds(placement=placement, text_caches=text_caches, publish=publishing),
             summaries=summaries,
+            card_roles=card_roles,
         )
 
     async def _late_disclosures(self, caselist: str, snapshot: date, version: str) -> LateDisclosures | None:

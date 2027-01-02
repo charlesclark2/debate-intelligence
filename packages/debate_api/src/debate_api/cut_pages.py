@@ -6,11 +6,12 @@ three seconds and loads the page again when the job is over, so the card is writ
 
 A web card's page is not a disclosed card's. It never says "Disclosed evidence": it says that an AI model
 chose the passage and wrote the tag, that the words were checked against the article, and that the student
-checks the cite, and it names each part of the cite nobody confirmed. What the check for missing text found
-is a warning above Copy card and the download, and so is a card cut from what may be only the article's
-abstract (`v1-e09-t70`), one with every word underlined, and one of more than 750 words (`v1-e42-t15`). All
-of these are on the page alone: the copy holds the tag, the cite and the text, and the file is the one the
-worker wrote, with the cite finished where a person finished it.
+checks the cite, and it names each part of the cite nobody confirmed. Credentials that a model wrote are said
+to be a model's (`v1-e42-t10`), and the form says that a model looks for them once it does. What the check for
+missing text found is a warning above Copy card and the download, and so is a card cut from what may be only
+the article's abstract (`v1-e09-t70`), one with every word underlined, and one of more than 750 words
+(`v1-e42-t15`). All of these are on the page alone: the copy holds the tag, the cite and the text, and the
+file is the one the worker wrote, with the cite finished where a person finished it.
 The whole card is always shown and copied, whatever its length. A copy and a download are each recorded
 before the card or the file is sent, and one that cannot be recorded is not sent.
 
@@ -81,6 +82,7 @@ from debate_core.application.cut_jobs.page_words import (
     progress_words,
     short_text_words,
     what_removing_leaves,
+    what_the_ai_does,
     where_the_text_goes,
 )
 from debate_core.application.cut_jobs.record import (
@@ -161,6 +163,7 @@ def cut_form(request: Request) -> HTMLResponse:
             (one.value, card_type_name(one), what_a_card_type_shows(one)) for one in choices.card_types
         ],
         types_not_offered=", ".join(card_type_name(one).lower() for one in choices.types_not_offered),
+        what_the_ai_does=what_the_ai_does(),
         where_the_text_goes=where_the_text_goes(choices.sent_to),
         sentence_limit=MAX_SENTENCE_CHARACTERS,
         link_limit=MAX_LINK_CHARACTERS,
@@ -204,7 +207,9 @@ def cut_job_page(job_id: str, request: Request) -> Response:
         if card and card.cite_gaps
         else None,
         cite_form=cite_form(job, session.role),
-        cite_check=cite_check_words(card.unconfirmed) if card else None,
+        cite_check=cite_check_words(card.unconfirmed, model_wrote_credentials=card.model_wrote_credentials)
+        if card
+        else None,
         no_credentials=no_credentials_words(card.no_credentials) if card else None,
         missing_text=missing_text_words(job.passage) if card else (),
         short_text=short_text_words(job.passage) if card else None,

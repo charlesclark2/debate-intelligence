@@ -32,6 +32,7 @@ from debate_cli.build_info import current_build_info, settings_loader
 from debate_cli.command_registry import register_commands
 from debate_cli.container import ServiceContainer, validating_routing
 from debate_cli.context import CliContext, command_name
+from debate_cli.download_wait_notice import DownloadWaitNotice
 from debate_cli.exit_codes import ExitCode
 from debate_cli.installation import incomplete_installation_failure
 from debate_cli.output import CliOutput, CommandFailure, OutputMode
@@ -197,7 +198,11 @@ def root_callback(
     # build's channel and bundled configuration (v1-e01-t09, debate_cli.build_info), and loads and
     # validates the routing file the settings name (v1-e05-t03).
     ctx.obj = CliContext(
-        output=output, services=ServiceContainer(settings_loader=validating_routing(settings_loader()))
+        output=output,
+        services=ServiceContainer(
+            settings_loader=validating_routing(settings_loader()),
+            on_long_download_wait=DownloadWaitNotice(output),
+        ),
     )
 
     if show_version:

@@ -1,0 +1,108 @@
+# TASK v1-e32-t77-every-described-position-says-what-it-argues - Every position with a description says what it argues in the report
+# Epic: E32 Argument Landscape Reports | Release: v1.2 (Argument landscape & file building) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e32-t77-every-described-position-says-what-it-argues
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.2
+    debate/epic: v1-e32-argument-landscape
+  annotations:
+    debate/title: "Every position with a description says what it argues in the report"
+spec:
+  # Filed by the PM, 2027-01-01, from the review of v1-e39-t43. No model is used.
+  description: >-
+    **The gap.** report.md prints "What it argues" at a position's first heading, so a position
+    that is listed without a heading of its own, such as a row of a table, never gets its line.
+    v1-e39-t43 gave each argument a page of its own on the site, and the page reads that line
+    from report.md. In the newest Policy report 27 of 103 arguments have none.
+    **What to do.** Every position that has a description in the taxonomy and is in the report
+    has its line in report.md once, and the site's page for it shows it. The session first
+    counts how many of the 27 have a description, and says where each of the rest gets one or
+    that it has none: no description is written here. It says how the line is printed for a
+    position with no heading, so that the report stays easy to read and grows as little as it
+    can. The name check reads the new lines as it reads the others, before anything is
+    published. A report published before this task still opens on the site.
+    **Two tests that v1-e39-t43's review found missing.** A block in a kind's section that is
+    not a table stays on the list. A row of the Overviews table that names no listed argument
+    stays under "How this was counted".
+    **Two more, from v1-e32-t76's review.** The coach's draw takes at most three cards from a
+    position on each page. The summaries of positions read the report without the sorted roles.
+    The code is right in both, and no test holds either.
+    It starts after v1-e32-t76's build, because both change the renderer, and after v1-e39-t43
+    is merged. It goes live with the next image of the weekly run.
+  priority: 3
+  constraints:
+    packages:
+      - debate_core.arguments
+      - debate_core.application
+      - packages/debate_core/tests
+      - debate_api
+      - packages/debate_api/tests
+      - tests/fixtures/landscape
+      - docs/guides
+    forbidden:
+      - "A model call"
+      - "A description written or changed in the taxonomy"
+      - "A line published that the name check did not read"
+      - "A real tag, school or team code in the repository"
+  context:
+    - kind: TaskRef
+      name: v1-e32-t76-an-unlabelled-card-gets-its-role-from-a-model
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        Every position in the report that has a description has its line once, whether or not it
+        has a heading, by tests and goldens shown failing first.
+    - id: ac2
+      description: >-
+        The name check reads every new line, by a test with an invented name in one.
+    - id: ac3
+      description: >-
+        The site's page for such a position shows the line, and a report without the new lines
+        still opens, by test.
+    - id: ac4
+      description: >-
+        The four tests named above exist, and each fails when its rule is removed.
+    - id: ac5
+      description: >-
+        The session report gives, for both events, how many positions had no line before and
+        after, and the size of report.md before and after. Counts only.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e32-t77-every-described-position-says-what-it-argues-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.2
+    debate/epic: v1-e32-argument-landscape
+spec:
+  description: >-
+    report.md says what each described position argues, wherever the position is listed.
+  goalRef:
+    name: v1-e32-t77-every-described-position-says-what-it-argues
+  graph:
+    nodes:
+      - id: what-each-position-argues
+        kind: Task
+        name: What each position argues
+        description: >-
+          report.md says what each described position argues, wherever the position is listed.
+        estimatedEffort: 4h
+        acceptanceCriteria:
+          - type: test_passes
+            name: What each position argues checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, packages/debate_api/tests, -k, landscape]
+status:
+  phase: Pending

@@ -1,0 +1,121 @@
+# TASK v1-e43-t16-a-find-about-now-leaves-out-old-articles - A find for a sentence about now leaves out articles too old to support it
+# Epic: E43 Finds Measured and Improved, from a Sentence to a Card | Release: v1.10 (Finds measured from sentence to card) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e43-t16-a-find-about-now-leaves-out-old-articles
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.10
+    debate/epic: v1-e43-finds-measured-from-sentence-to-card
+  annotations:
+    debate/title: "A find for a sentence about now leaves out articles too old to support it"
+spec:
+  # Filed by the PM, 2027-01-01, from the coach's note while grading v1-e43-t01's sentences.
+  description: >-
+    **Stop at a proposal; the PM rules before any code.** The coach graded the test sentences
+    and found that for some uniqueness sentences and some answers, the search listed articles
+    far too old to count.
+    **The cause.** `find` and the web cut read the sentence and often name its need, such as
+    uniqueness. Nothing uses that need to limit dates. The coach's windows in
+    `argument_taxonomy.yaml` (a year for uniqueness, five for a link, any age for an impact)
+    apply only to a search with an argument and a need picked by hand. In a find, age is one
+    small part of the score, so an old article whose words match can still rank first.
+    **What the proposal settles.** (1) When a sentence is about now, by its need or by its
+    words, and what a find does when the reading names no need. (2) The window. A year may be
+    too long when something has just changed: an article from before the change can't say what
+    comes next. An answer to a uniqueness claim is about now too, and its window today is five
+    years. (3) Whether sources are asked only for the window, old results are left out
+    afterwards, or both. (4) What happens when too few articles are left: the window widens, and
+    the find says so. (5) An article with no date stays in and is marked as undated.
+    **Measured free first.** On the saved searches of v1-e43-t01, count by event how many listed
+    articles fall outside each window, and how many of those the coach graded as useful. A
+    window that drops useful articles is too short. The saved searches can't show what a source
+    would have sent instead, so the proposal says what a live check by the operator would cost.
+    **What stays.** A sentence on philosophy, a framework or an impact keeps articles of any
+    age. v1-e43-t06 compares ways to sort the results and owns whether age counts in the score.
+    This task owns which articles are too old to list.
+  priority: 2
+  constraints:
+    packages:
+      - debate_core.application
+      - debate_core.domain
+      - packages/debate_core/tests
+      - debate_cli
+      - packages/debate_cli/tests
+      - packages/debate_workers/tests
+      - config
+      - scripts
+      - tests/scripts
+      - tests/evals
+      - docs/data
+      - docs/guides
+    forbidden:
+      - "Code before the PM's ruling on the proposal"
+      - "A released prompt version, a pin or a ranking weight changed"
+      - "An article left out for its age when the sentence is not about now"
+      - "An article dropped without the find saying how many it left out for age"
+      - "A sentence of the coach's, an article's title, link or text, a card's text or a name in the repository"
+      - "A live model call or a live request by a session or a test (the operator records)"
+  context:
+    - kind: TaskRef
+      name: v1-e43-t01-a-test-set-of-real-finds
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The proposal gives the rule for a sentence about now, the windows, and the free count on
+        the saved searches by event, and the PM rules before any code.
+    - id: ac2
+      description: >-
+        A find for a sentence about now lists no article dated before its window, says how many
+        it left out, and widens the window when too few are left, by tests shown failing first.
+    - id: ac3
+      description: >-
+        A find for any other sentence lists the same articles in the same order as before, by
+        test.
+    - id: ac4
+      description: >-
+        The command line and the web cut follow the same rule, by test.
+    - id: ac5
+      description: >-
+        The coach runs one uniqueness sentence on dev, and the articles tried are recent enough
+        to speak to it. Counts only in the report (coach).
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e43-t16-a-find-about-now-leaves-out-old-articles-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.10
+    debate/epic: v1-e43-finds-measured-from-sentence-to-card
+spec:
+  description: >-
+    A find for a sentence about now lists only articles recent enough to support it, and says
+    what it left out.
+  goalRef:
+    name: v1-e43-t16-a-find-about-now-leaves-out-old-articles
+  graph:
+    nodes:
+      - id: old-articles-left-out
+        kind: Task
+        name: Old articles are left out
+        description: >-
+          A find for a sentence about now lists only articles recent enough to support it, and
+          says what it left out.
+        estimatedEffort: 10h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Old articles are left out checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, -k, find or claim_reading or ranking]
+status:
+  phase: Pending

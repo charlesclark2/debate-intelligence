@@ -502,7 +502,9 @@ $ uv run debate-research fetch --paste my-copy.txt --source-url https://www.exam
 
 A person sees the canonical URL, title, identifiers, access status and reason, provenance, and the
 snapshot's id, both SHA-256 hashes, paragraph count, extractor and normalizer versions; a refusal is
-a panel with the status, reason, status code, marker and rules version. `--json` prints one envelope,
+a panel with the status, reason, status code, marker and rules version. ROBOTS_DISALLOWED covers three cases,
+and the reason says which: the site's robots rules forbid the page, the site refused to show its rules, or it
+could not be reached to read them. Only the last is worth trying again later (`v1-e04-t12`). `--json` prints one envelope,
 published as `packages/debate_core/schemas/fetch_result.v1.json`. Neither ever holds page text.
 
 `--refresh` asks the publisher again even when a snapshot younger than `articles.refetch_after_hours`
@@ -936,6 +938,10 @@ bundle's block heading is the sentence. The inferred argument and need change no
 `v1-e09-t17` wires cutting by argument type. The report and the JSON's `data` carry `claim`: the
 sentence, the queries, the argument and need, `fell_open`, the warning and the prompt. An unknown
 `--topic` exits `2` before the model is asked.
+
+**A result with ROBOTS_DISALLOWED has a line under the table** (`v1-e04-t12`) that says which of its three cases
+it is. Later searches skip such a page, also when its site only could not be reached, and know the status
+alone: their line says that it is not known which, and that `cut` with the page's link asks the site again.
 
 **An article that can't be read takes no place** (`v1-e43-t13`). `find` and `search --auto-cut` go on in rank
 order, past the results the search keeps and stores, until `--max-results` articles were read (20 for `find`).

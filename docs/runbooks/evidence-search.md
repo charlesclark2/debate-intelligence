@@ -1672,7 +1672,7 @@ Where: the first terminal, not on a Wednesday
 cd "$WT"
 if [ "$(TZ=America/Chicago date +%u)" = 3 ]; then echo "STOP: it is Wednesday, the weekly run's day"; elif [ -z "$JOURNEY_STUDENT" ]; then echo "STOP: no account name is set in this terminal"; else uv run debate-research tub users remove "$JOURNEY_STUDENT" --env dev && rm -f "$HOME/web-cut-journey-start-seconds"; fi
 ```
-Success looks like `Removed <the name>. Its cuts, counts and requests are deleted. Any open session ends within five minutes.` If it says that
+Success looks like `Removed <the name>. Its cuts, counts, requests and reviews are deleted. Any open session ends within five minutes.` If it says that
 a cut may still be running, run the command it prints, when it says. Then remove the entry from your authenticator app.
 
 If the terminal was closed, set `JOURNEY_STUDENT` again from your paper, and paste step 1's first two lines again.
@@ -1745,15 +1745,18 @@ itself. The wait is the server's: a Chromebook waits for one HTML response, as a
   2026-12-19, `v1-e39-t33`).
 
 Since `v1-e39-t32` the holder writes a second line after each load,
-`search index <id> load parts: manifest <n> ms, reading the object <n> ms, unzstd <n> ms, object sha256 <n> ms, file writes <n> ms, open <n> ms`.
+`search index <id> load parts: manifest <n> ms, reading the object <n> ms, unzstd <n> ms, object sha256 <n> ms, file writes <n> ms, open <n> ms; the object arrived at <r> MB/s`.
 It says `gunzip` in place of `unzstd` for an index of format 3 or earlier, and a function image from
-before `v1-e39-t33` also times `file sha256`, the hash of the SQLite file. *Reading the object* is the wait for the bucket's chunks; the rest is the function's own work, one
-step after another in one thread, so the parts add up to the load. An image built before that task
-writes no parts line; the round still measures the wait.
+before `v1-e39-t33` also times `file sha256`, the hash of the SQLite file. *Reading the object* is the wait for the bucket's chunks; the rest is the function's own work. **Since
+`v1-e39-t44` the hash and the writes run beside the rest, so the parts no longer add up to the load**, and
+the line ends with the speed the object arrived at, its bytes over the time from asking for it to its last
+chunk. A line from an older image has no speed, and its parts do add up; the script reads both. An image
+built before `v1-e39-t32` writes no parts line; the round still measures the wait.
 
 `scripts/first_search_wait.py` reads one round's events from a file, pairs each environment's first
 load with its own `REPORT` line, and prints, per environment, the case, the cold start, the load and
-its parts, the query, and the first search against (c) 7's 8 s, with its cold start in case (ii),
+its parts, the speed the object arrived at against the one ruled for the function's memory, the query,
+and the first search against (c) 7's 8 s, with its cold start in case (ii),
 then the load per GB of SQLite and both projected to 1,700,000,000 bytes (the weekly warning until
 `v1-e39-t35`, kept so rounds compare), then the size of that SQLite file at which the wait reaches 8 s
 (`8 s reached at about <n> GB of this SQLite file`). For an index of format 5 the file is the search
@@ -1800,6 +1803,43 @@ wait an hour without using the pilot, then run both blocks again. On prod, read
 Record each environment's lines, with the date, the image's digest and tab 1's DevTools figures, in
 [the first-search table](../data/evidence-search-pilot.md#the-first-search-after-a-cold-start). They
 hold no card, school or team.
+
+**What a round should show since `v1-e39-t44`**, at 4,096 MB. The middle column is an estimate from
+2027-01-01, for a search half of 575 MB (a 393 MB object); a larger index takes longer in proportion.
+
+| Figure | Expected | Take it to the PM when |
+|---|---|---|
+| The load | about 2.7 s | |
+| The object's speed | about 150 MB/s | `UNDER the 130 MB/s ruled` is printed |
+| Case (ii), with the cold start | about 5.0 s | It is over 6.0 s in dev's first round, or over 8 s in any |
+| `8 s reached at about` | about 1.2 GB | It is a size the index reaches before June 20, 2027, at the last four weeks' growth |
+
+**When one misses**, read the parts line first:
+
+* **The speed is under 130 MB/s and *reading the object* is the longest part.** The network is slower than
+  AWS's line for this memory ([ADR-0019 (c) 8](../adr/0019-student-search-pilot-stack-sign-in-and-hosting.md#c-the-index-one-sqlite-fts5-file-fetched-at-cold-start)).
+  Check that the function reads back 4,096 MB: at 2,048 MB, 80 to 100 MB/s is right. If it does, run one more
+  round an hour later, and take both to the PM.
+* **The speed is under 130 MB/s and *reading the object* is short.** The function was the slower one, so the
+  speed isn't the network's. Take the parts line to the PM.
+* **The speed is fine and the wait is over.** The time is in the cold start, or the index has grown: the
+  `Init Duration` and the object's bytes say which. Take the round to the PM.
+
+Nothing is broken meanwhile: a first search is slower, and every later one is as fast as before.
+
+**The next step is 5,120 MB**, for an index that grows faster than about 23 MB a week of the search half. It
+needs more than the 1,250 Mbps the account's quota `L-14320ECE` gave on 2027-01-01: about 1,516, so the
+3,000 Mbps requested that day comes first. Check it with the block below. Then a task changes
+`function_memory_mb` in `infrastructure/modules/evidence_search/main.tf`, its test, the module's README and
+ADR-0019 (a) 1, and the operator applies it as `v1-e39-t44`'s report says for 4,096. The script already holds
+5,120 MB's least speed, 160 MB/s. With the quota still at 1,250, 5,120 MB gives no more than 156 MB/s.
+
+**Operator command** (expected runtime seconds; read-only)
+Where: your Mac, anywhere
+```bash
+aws service-quotas get-service-quota --profile debate-admin --region us-east-1 --service-code lambda --quota-code L-14320ECE --query Quota.Value --output text
+```
+Success looks like `3000.0`. `1250.0` means the request is not granted yet.
 
 ## Promoting the pilot to prod
 
@@ -1879,7 +1919,9 @@ real run, in a window with no leftover `DEBATE_*` override.
     `v1-e39-t10`'s report, and tick this item when it reads `APPROVED`. **Granted 2026-11-04**, so
     400,000,000 bytes is no longer the trigger: at 1,250 Mbps the same 5 s is about 800,000,000 bytes,
     where the weekly run now warns, and the concern past it is how long the first search waits
-    (ADR-0019 (c) 7 and 8, `v1-e39-t36`).
+    (ADR-0019 (c) 7 and 8, `v1-e39-t36`). *(Note 2027-01-01, `v1-e39-t44`.)* The quota is a cap: at
+    2,048 MB of memory the function's own share is 625 Mbps, whatever the quota. 3,000 Mbps was requested
+    that day, for [5,120 MB](#the-first-search-after-a-cold-start-v1-e39-t32) if it is needed.
 14. *(PM note 2026-11-13.)* This item may follow the start of the coach's beta: the beta searches an
     index published once by hand (items 7 and 8), and the weekly run's move is the largest single
     piece of the promotion. It is done before Wednesday 2026-11-25's run, never on a Wednesday, and
@@ -2458,7 +2500,8 @@ into its buffer. So the next read often finds its bytes already there, and *read
 only the waits the buffer did not cover. Round two of 2026-12-17 read 500,731,041 bytes with 765 to
 1,006 ms of reading: 498 to 655 MB/s by that time alone, more than the 1,250 Mbps (156 MB/s) quota
 allows. The object's bytes over the **whole load** are a lower bound instead: the whole object arrived
-within the load, so the bucket delivered at least that fast.
+within the load, so the bucket delivered at least that fast. (An image from `v1-e39-t44` on downloads
+otherwise, and its parts line ends with the speed itself.)
 
 Read the round's case (ii) environment this way. The speed is the load line's object bytes ÷ the load's
 seconds ÷ 1,000,000, in MB/s:
@@ -2562,7 +2605,7 @@ load), with synthetic sources the size of the mean disclosed file (236 KB, 3.6 M
 | 1 card from a camp-sized source (1,004 KB) | 4.5 s | |
 | 8 cards from 8 sources at both byte limits (20.6 MB of document XML, 51.2 MB of files) | 3.7 s | |
 
-CloudFront and the function both stop a request at 30 s, and the function has 2,048 MB, so a
+CloudFront and the function both stop a request at 30 s, and the function has 4,096 MB (2,048 until `v1-e39-t44`), so a
 download has three limits (the PM's ruling of 2026-10-22):
 
 | Limit | Value | What it bounds |
@@ -2740,8 +2783,9 @@ under policy 1.28, the page also lists each earlier topic, with the last report 
   its caselist's name, and that caselist then lists no earlier topics.
 - **The pages.** `/landscape`; `/landscape/<caselist>`, the report's header and its contents list;
   `/landscape/<caselist>/report/<part>`, one page per `#` part (Affirmative, Negative, Neither side),
-  by its heading's anchor; `/landscape/<caselist>/schools`, the view's front page listing every
-  school and position; one page per school (by its heading's anchor), per team
+  by its heading's anchor; one page per argument (`v1-e39-t43`),
+  `/landscape/<caselist>/report/<part>/<position id>`; `/landscape/<caselist>/schools`, the view's front
+  page listing every school and position; one page per school (by its heading's anchor), per team
   (`/landscape/<caselist>/schools/<school>/<team>`) and per position (by its id). A position whose page
   would send more than 115,200 bytes is on several (`v1-e32-t71`):
   `/landscape/<caselist>/positions/<position id>` is the first, and `/2`, `/3` and on under that address
@@ -2751,10 +2795,20 @@ under policy 1.28, the page also lists each earlier topic, with the last report 
   The site's header, Search link and cart included, is the same as on every page; the reports
   themselves offer no search, download or share link. The only links out are the view's team pages
   on openCaselist, each checked at render.
+- **A part is a short list** (`v1-e39-t43`): its arguments by kind, most teams first, each row a link to the
+  argument's own page, then the sections that are about no one argument (new this week, rising, falling),
+  and one closed **How this was counted** at the foot. An argument's page holds everything the part used to
+  say under its name, and its row of counts under its own **How this was counted**. It and the school
+  view's page for the same position link to each other when the report and the view both have it. An old
+  link to a section still opens that part's list, at the section, or at the row it moved to.
+- **How the site tells the arguments apart.** It reads `report.md` as the weekly run writes it, by the
+  position id in each row, marker line and heading, so a deploy changes every stored report and nothing is
+  published again. A report it cannot be sure of, such as one whose table of positions has no number of
+  teams, shows its parts whole, as they were before.
 - **The audit.** Every page view writes a `landscape-viewed` record to `debate-<env>-tub-audit`
-  with the page's kind (`caselists`, `report`, `report-part`, `school-view`, `school`,
-  `team` or `position`, any page of one) and the bundle's caselist and snapshot, never which part, school or position. A view whose record is not
-  written answers `503`.
+  with the page's kind (`caselists`, `report`, `report-part`, `report-argument`, `school-view`,
+  `school`, `team` or `position`, any page of one) and the bundle's caselist and snapshot, never which
+  part, argument, school or position. A view whose record is not written answers `503`.
 
 ### Granting the read, then deploying
 
@@ -2818,7 +2872,9 @@ Then signed in as the coach, in a browser on `https://tub.dev.wfbdebate.com/`:
    lists each topic that has ended, and is not there when none has.
 2. **The report** shows its title, its header and one contents list (`Affirmative`, `Negative`,
    `Neither side` with their sections, once the bundle is in `v1-e32-t20`'s shape). Each part's link
-   opens that part's page, and each section's link opens its part at the section.
+   opens that part's list, and each section's link opens its part at the section. A row of the list opens
+   that argument's page, **How this was counted** opens with a click or the Enter key, and the link at the
+   top goes back to the list.
 3. **Positions by school** lists the schools and the positions by kind. One school's page shows
    its table; one position's page shows its teams, and a team page opens openCaselist in a new tab.
 4. **An earlier topic**, if one is listed, opens its last report. Every page of it says at the top that the
@@ -3557,7 +3613,7 @@ loaded for a download*), and never a search (`v1-e39-t35`).
 | App log line (`WARNING` unless marked) | What happened | What to do |
 |---|---|---|
 | `search index <id> loaded in <s> s: <n> bytes from a <m>-byte object; <t> bytes in its directory` (`INFO`) | An environment fetched and checked an index, in that time, and has `<t>` bytes on `/tmp` (`v1-e39-t10`) | Nothing; [the app log's measurements](#measuring-the-pilot-from-the-app-log-v1-e39-t10) read it |
-| `search index <id> load parts: manifest <n> ms, reading the object <n> ms, unzstd <n> ms, object sha256 <n> ms, file writes <n> ms, open <n> ms` (`INFO`) | Right after each load line: where that load's time went (`v1-e39-t32`); `gunzip` for an index of format 3 or earlier | Nothing; [the first search after a cold start](#the-first-search-after-a-cold-start-v1-e39-t32) reads it |
+| `search index <id> load parts: manifest <n> ms, reading the object <n> ms, unzstd <n> ms, object sha256 <n> ms, file writes <n> ms, open <n> ms; the object arrived at <r> MB/s` (`INFO`) | Right after each load line: where that load's time went (`v1-e39-t32`); `gunzip` for an index of format 3 or earlier. The speed is there since `v1-e39-t44`, and since then the parts don't add up to the load | Nothing; [the first search after a cold start](#the-first-search-after-a-cold-start-v1-e39-t32) reads it |
 | `search answered in <n> ms` (`INFO`) | A search was answered in that time | Nothing; the query-time measurement reads it |
 | `search index <id> card half loaded in <s> s: <n> bytes from a <m>-byte object; <t> bytes in its directory` (`INFO`) | A format 5 index's card half was fetched and checked at the environment's first card page, copy or download (`v1-e39-t35`) | Nothing. Not a load of the index: the round's script does not read it |
 | `search index <id> card half was not loaded, so no card is shown: <reason>` | The card half was missing, damaged or another index's (`<reason>` is the refusal's code, such as `OBJECT_DIGEST_MISMATCH`, or an error's type, such as `OSError` for a full `/tmp`). That request's card was refused; searches go on; the next card request a full five minutes later fetches it again | Nothing if it does not repeat. If it does, publish again: `tub index publish` checks both halves before it uploads either |
@@ -3575,13 +3631,15 @@ loaded for a download*), and never a search (`v1-e39-t35`).
 | `the suppression list was not read, so no search is answered until it is: <error type>` | The list could not be read (`StoreAccessDenied` when it does not exist, see above), or holds a line this build cannot read (`ValueError`). Every search and card page answers `503`, and every request tries again | Create the list if it is missing; otherwise read the list with the operator profile and find the line, as the removal runbook's residue section does |
 | `tub audit: a card-viewed record was not written, so the card was not sent` (or `card-copied`, `cards-downloaded`, `cut-copied`, `cut-downloaded`) | The audit log refused a write; the card was not sent (gate item 4, and for a student's own cut the E42 gate's item 8) | Check the audit group exists and the role may write to it (step 9) |
 | `tub audit: a searched record was not written` | A search count was lost; the search was answered | Nothing if it does not repeat |
-| `tub audit: a landscape-viewed record was not written, so the page was not sent` (or `student-cuts-listed`, `one-students-cuts-listed`, `student-cut-viewed`, `cut-spending-viewed`, `usage-counts-viewed`, `feature-requests-viewed`) | The audit log refused a write; the landscape page, or the coach's page of what debaters cut, of one debater's cuts, of one cut, of spending, of how the site is used or of debaters' requests, was not sent (gate items 4 and 11, and the E42 gate's item 8) | As for a card view |
+| `tub audit: a landscape-viewed record was not written, so the page was not sent` (or `student-cuts-listed`, `one-students-cuts-listed`, `student-cut-viewed`, `cut-spending-viewed`, `usage-counts-viewed`, `feature-requests-viewed`, `reviews-viewed`) | The audit log refused a write; the landscape page, or the coach's page of what debaters cut, of one debater's cuts, of one cut, of spending, of how the site is used or of debaters' requests and reviews, was not sent (gate items 4 and 11, and the E42 gate's item 8) | As for a card view |
 | `tub audit: a stop was made and not recorded: <error type>` (`v1-e42-t24`) | A coach stopped a student's cutting, and the audit log refused its record. The stop stands, and the page says so | Press *Stop cutting* again, which records it. Then as for a card's record above |
 | `tub audit: cutting was not given back, since that was not recorded` | The audit log refused the record, so the stop still stands | Press *Give cutting back* again in a minute. Then as for a card's record above |
 | `dev's spending on cuts was not read: <error type>` (or `this function has no name for its table`) | On prod: the coach's page of spending was sent without dev's month, and says so | Nothing if it does not repeat. `StoreAccessDenied`, or no name for the table, means that [prod's apply](cut-worker.md#what-cuts-cost-and-how-many-cards-v1-e42-t29) is not done |
 | `the page of spending can't say if cutting is off: <error type>` | The coach's page of spending was sent with its figures, and without saying whether cutting is off | Nothing if it does not repeat; `tub cutting status` says whether it is off |
-| `tub audit: a feature-request-marked-done record was not written, so nothing was done` (or `feature-request-deleted`) (`v1-e42-t31`) | The audit log refused the record, so the request is as it was, and the page says to try again | As for a card's record above |
+| `tub audit: a feature-request-marked-done record was not written, so nothing was done` (or `feature-request-deleted`, `review-deleted`) (`v1-e42-t31`, `v1-e42-t32`) | The audit log refused the record, so the request or the review is as it was, and the page says to try again | As for a card's record above |
 | `a feature request was not sent: <error type>` | A debater's request was not kept, and the page told them to try again. Their words are in no log | Nothing if it does not repeat. `StoreAccessDenied` means that [the apply](cut-worker.md#feature-requests-v1-e42-t31) is not done or not whole |
+| `nobody was asked for a review (<why>): nobody is for 60 seconds` (`v1-e42-t32`) | The look at whether to ask a debater for a review failed or took over 0.25 seconds. The search page went out without the box | Nothing if it does not repeat. `StoreAccessDenied` means that [the apply](cut-worker.md#reviews-of-the-site-v1-e42-t32) is not done or not whole |
+| `a review was not sent: <error type>` (or `a Not now was not kept`) (`v1-e42-t32`) | A debater's answer was not kept, and the page told them to try again. Their words are in no log | As above |
 | `the connection for the counts of use took <n> ms`, `the first write of the counts of use took <n> ms` and `the second write ...` (`INFO`) | What a new environment's first counts took (`v1-e42-t30`) | Nothing; [the check in dev](cut-worker.md#dev-the-check-with-a-made-up-debater) reads them |
 | `a usage count was not waited for: it was slow, and may still be written` | A page went out after 0.25 seconds, or a sign-in after 1, without waiting for its count | Nothing if it does not repeat |
 | `a usage count was not written (<why>): none is for 60 seconds` (or `earlier ones are not over yet`) | A count was refused, or two in a row were slow. Every page still works; that minute's use is not counted | Nothing if it does not repeat. `StoreAccessDenied` means that [the apply](cut-worker.md#how-the-site-is-used-v1-e42-t30) is not done or not whole |

@@ -13,6 +13,7 @@ from debate_core.retrieval.credential_dates import (
     names_a_former_job,
     names_only_past_roles,
     roles_as_the_page_dates_them,
+    without_former_jobs,
     year_of_the_bio,
 )
 
@@ -145,3 +146,35 @@ def test_a_former_job_is_told_from_the_same_persons_others_in_the_hidden_data() 
     assert not names_a_former_job("Editor, Tide News", page, mara, ())
     unplaced = SourcePage((WAS,), jobs=(HiddenJob(mara, "Researcher", (), ""), jobs[2]))
     assert names_a_former_job("Researcher", unplaced, mara, ())
+
+
+@pytest.mark.parametrize(
+    ("shown", "title", "description", "left"),
+    [
+        pytest.param(
+            "was editor at Harbor News until 2015. She is editor again.",
+            "Editor",
+            "",
+            "Editor; Harbor News",
+            id="a job they hold again",
+        ),
+        pytest.param(
+            "was deputy editor at Harbor News.", "Editor", "", "Editor; Harbor News", id="a lower job there"
+        ),
+        pytest.param(
+            "was editor at Harbor News until 2015.",
+            "",
+            "Mara Quell is editor at Harbor News. She sails.",
+            "Harbor News; She sails.",
+            id="a sentence of the description",
+        ),
+    ],
+)
+def test_what_the_hidden_data_keeps_beside_a_past_job_in_the_bio(
+    shown: str, title: str, description: str, left: str
+) -> None:
+    """Three rules of v1-e09-t101 that no test held (v1-e09-t102)."""
+    job = HiddenJob("Mara Quell", title, ("Harbor News",), description)
+    page = SourcePage((f"Mara Quell {shown}",), people=((job.name, job.said),), jobs=(job,))
+
+    assert without_former_jobs(page, "Mara Quell", ()).people == (("Mara Quell", left),)

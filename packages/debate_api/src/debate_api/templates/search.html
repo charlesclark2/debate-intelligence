@@ -1,5 +1,8 @@
 {% extends "base.html" %}
 {% block title %}{% if searched %}Search results{% else %}Search{% endif %} · Team evidence search{% endblock %}
+{% block page_assets %}{% if asking %}
+<link rel="stylesheet" href="{{ cut_css }}">
+<script src="{{ cut_js }}" defer></script>{% endif %}{% endblock %}
 {% block main %}
 <h1>Search the team's evidence</h1>
 <form class="search-form" method="get" action="/search" role="search">
@@ -88,4 +91,32 @@
 {% endif %}
 {% if is_counted %}<p class="help">Your coach can see how often you sign in and search, and how many cards you open, add to the cart, copy and download. Your coach sees the counts here, not which cards or what you searched for.</p>
 {% endif %}<p class="reminder">On a shared Chromebook, sign out when you finish.</p>
-{% endblock %}
+{% if asking %}<section class="review" aria-labelledby="review-heading" data-tub-review>
+<h2 id="review-heading">How is this site working for you?</h2>
+<form method="get" action="/review" data-tub-review-send>
+<input type="hidden" name="asking" value="{{ asking }}" autocomplete="off">
+<fieldset class="review-answers">
+<legend>Has it helped you prepare in the last month?</legend>
+{% for value, label in helped_choices %}<div>
+<input id="helped-{{ value }}" name="helped" type="radio" value="{{ value }}" required>
+<label for="helped-{{ value }}">{{ label }}</label>
+</div>
+{% endfor %}</fieldset>
+<div class="cut-field" data-tub-review-words hidden>
+<label for="review-words">What should we fix or add first? (optional)</label>
+<textarea id="review-words" name="words" rows="3" maxlength="{{ longest_review }}" aria-describedby="review-help" disabled></textarea>
+</div>
+<p id="review-help" class="help">Don't type anyone's name. Your coach reads the answers and can see that they came from you.</p>
+<div class="review-buttons">
+<button type="submit">Send</button>
+<button type="submit" class="secondary" form="review-not-now">Not now</button>
+</div>
+<p data-tub-message role="status"></p>
+</form>
+<form id="review-not-now" method="get" action="/review/not-now" data-tub-review-not-now>
+<input type="hidden" name="asking" value="{{ asking }}" autocomplete="off">
+<p data-tub-message></p>
+</form>
+</section>
+<p role="status" data-tub-review-done></p>
+{% endif %}{% endblock %}

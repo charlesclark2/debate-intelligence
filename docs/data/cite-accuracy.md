@@ -229,7 +229,8 @@ leaves the score at the deterministic 0.672, as it must): every one of the 30 ca
 tokens of text plus the tool's schema. Only 4 cards offer a second author candidate and 3 a third date,
 so most of what the step can add is quals (present on 4 cards today) and names read from a region.
 
-**Cost on Haiku 4.5** (dev's `high_volume` route, $0.001 in and $0.005 out per 1,000 tokens): about
+**Cost on Haiku 4.5** (dev's `high_volume` route, worked out at $0.001 in and $0.005 out per 1,000 tokens; the
+price is $0.0011 and $0.0055 since 2026-12-31, so add 10%): about
 1,500 input and up to 300 output tokens a call, so about $0.003, and $0.004 with a repair. About $0.06
 for the 20 dev cards and $0.03 for the 10 held-out cards; the recording blocks cap them at $0.50 and
 $0.25.
@@ -779,3 +780,122 @@ No confirmed value was lost. Four of the PDFs have one DOI on page 1, and no ans
 **Of the 43 cards, one changes: `ld-009`,** in its unconfirmed date. A meeting's days, which the first page also names, are no longer offered to `cite.choose`, and the day after its "Date:" label is. Its answer was recorded again, with one call.
 
 Replayed after that with no model, the golden cards score 0.880 and the second set 0.931, as before, with integrity 0 on both.
+
+## A student's web cut (`v1-e42-t10`)
+
+**The way a student's web cut would use `cite.choose` 1.1.0 scores 0.538 on quals, below the 0.65 its rule asked for.** The rule's other lines pass. The PM pinned it all the same: see [below](#pinned-all-the-same-2026-12-31). The figures are of
+2026-12-31, at `0662f3e`, on the 30 golden cards and with recorded answers only: no model was called and nothing was recorded.
+
+A web cut takes less from the step than the coach's cut does, by the PM's rulings of 2026-12-30: only the credentials and never an author or a date, only for a person the page confirms as the author, and only from the
+article, with no linked page.
+
+| Cites | Cards | Cite score | Author | Date | Title | Publication | Quals | Quals present | Integrity |
+|---|---|---|---|---|---|---|---|---|---|
+| Web, no chooser | all 30 | 0.729 | 0.867 | 0.900 | 0.967 | 0.833 | 0.077 (26 cards) | 4 | 0 |
+| | dev 20 | 0.744 | 0.900 | 0.900 | 0.952 | 0.850 | 0.118 | 3 | 0 |
+| | held-out 10 | 0.699 | 0.800 | 0.900 | 0.997 | 0.800 | 0.000 | 1 | 0 |
+| **Web, with 1.1.0** | **all 30** | **0.821** | 0.867 | 0.900 | 0.967 | 0.833 | **0.538** | 18 | 0 |
+| | dev 20 | 0.838 | 0.900 | 0.900 | 0.952 | 0.850 | 0.588 | 13 | 0 |
+| | held-out 10 | 0.788 | 0.800 | 0.900 | 0.997 | 0.800 | 0.444 | 5 | 0 |
+| The coach's way, with 1.1.0 | all 30 | 0.880 | 0.967 | 0.900 | 0.967 | 0.833 | 0.731 | 25 | 0 |
+
+| The PM's rule of 2026-12-30 for the pin | Counted | Result |
+|---|---|---|
+| Quals at least 0.65 | 0.538 | **Fails** |
+| The rise in quals is clear of chance | +0.462, interval +0.288 to +0.654 | Passes |
+| No other field falls by more than 0.02 | Each +0.000 | Passes |
+| Credentials the named page doesn't state: 0 | 0 | Passes |
+| A model's words shown as verified: 0 | 0 | Passes |
+
+**Two cards have no recorded answer with linked pages off,** because their recorded request holds a linked page's words. They keep the harvested cite in the table. Run apart with linked pages on, both get credentials, and the one
+of them that is scored for quals scores 1.000. If both recordings existed and were right, the web's quals would still be at most 0.577, since only one of the two is scored.
+
+**Where the quals are lost,** on the 26 cards whose gold has them:
+
+| Cards | What happens on the web | Points |
+|---|---|---|
+| 14 | The model writes the credentials | 12.0 |
+| 2 | The page's metadata states them, so the model isn't asked | 2.0 |
+| 6 | No person is confirmed as the author, so the model isn't asked. The coach's way scores 4.0 on them | 0 |
+| 3 | The model is asked and nothing is written. The coach's way scores 0 on them too | 0 |
+| 1 | No recorded answer | 0 |
+
+The six cards that are never asked about cap the web's score at 20 of 26, or 0.769, however well the model answers.
+
+```sh
+uv run scripts/run_cite_eval.py --arm web-no-chooser --split all --web
+uv run scripts/run_cite_eval.py --arm web-1.1.0 --split all --web --choose 1.1.0
+```
+
+With `--compare`, `--rule web` applies the PM's rule for a later version to the two reports.
+
+### Pinned all the same, 2026-12-31
+
+**The PM pinned 1.1.0 after seeing these figures.** The 0.65 line stays above as a miss. It no longer decides the pin, and it was set aside after the result was known.
+
+**Why:**
+
+* **The level measures how many cards get credentials, not whether they are right.** Both counts of wrong credentials are 0, and the rise is clear of chance.
+* **The web could reach 0.769 at most.** Six of the 26 cards are never asked about, by rulings that protect the author's name.
+* **A card left without credentials is no worse than before,** and its page says that none were found.
+
+**What guards prod in its place:** the coach reads ten new cards with credentials a model wrote, at least five of them web cuts. All ten must give the cite's own author a role the article states. One that doesn't takes the
+pin out before `dev` is promoted to `main`. This was set before anyone had read a card. It is [the promotion's first step](../runbooks/dev-to-main-promotion.md#the-coachs-sample-before-main-pins-a-new-citechoose).
+
+**The sample passed on 2027-01-01.** The coach read ten new cards with credentials that a model wrote, all cut on dev's site, and all ten give the right role.
+
+**A later version must score at least 0.538 the web's way,** which is what `--rule web` now asks for. The rule's other lines stay.
+
+## The rule for recording `cite.choose` 1.2.0 (`v1-e09-t103`)
+
+**Written on 2027-01-01, before any answer of 1.2.0 was recorded.** The one recording covers `v1-e09-t101`, `t102`, `t103` and `t105`. Nothing
+below may change once it has started.
+
+**What it measures is the prompt's new line, and not the readers.** Those four tasks changed which words of a page count as an author's
+credentials, but no request of the 43 cards: all of them replay with 1.1.0's recorded answers, and every card scores as before. 1.2.0 is
+1.1.0 with one line more, which asks for the higher or fuller title when a page gives one author two. A cassette is keyed on the version,
+so all 43 cards are asked once.
+
+**The figures it starts from,** each of `cite.choose` 1.1.0, and each scored again on 2027-01-01 at this task's code with the same result for every card:
+
+| Cards | Quals | Author | Date | Title | Publication | Quals present | Integrity | Last report |
+|---|---|---|---|---|---|---|---|---|
+| Golden, 30 | **0.7308** (26 cards) | 0.9667 | 0.9000 | 0.9667 | 0.8333 | 25 | 0 | `cite.choose-1.1.0-a-key-with-both-authors__all.json` (`v1-e09-t91`) |
+| Second set, 13 | **0.7692** | 1.0000 | 0.9615 | 1.0000 | 0.9231 | 11 | 0 | the same name, in the set's folder on the operator's machine |
+| Golden, the web's way | **0.5385** (26 cards) | 0.8667 | 0.9000 | 0.9667 | 0.8333 | 18 | 0 | [the table above](#a-students-web-cut-v1-e42-t10) (`v1-e42-t10`) |
+
+**1.2.0 passes only when every line holds,** the first four on the golden cards and on the second set, each set by itself:
+
+1. **No card gains another person's credentials.** No score says this, so a person reads every card whose credentials differ from 1.1.0's.
+   The recording lists them in a file that stays on the operator's machine.
+2. **Every integrity count is 0.**
+3. **No other field's mean falls by more than 0.02.**
+4. **The quals score doesn't fall:** at least 0.7308 on the golden cards and 0.7692 on the second set.
+5. **The web's way scores at least 0.538 on quals,** the level [the PM set for a later version](#pinned-all-the-same-2026-12-31), with the other
+   lines of `--rule web`. It is replayed from the same answers and asks nothing. The same two cards have no recorded answer as when 1.1.0 was scored, and keep their harvested cite.
+
+One golden card that loses half its key phrases lowers the quals score by 0.019, so line 4 fails on a single card unless another gains.
+
+**What follows.** A pass lets the PM move dev to 1.2.0. A miss of any line is written here with its figures, 1.2.0 stays a draft, and dev and prod stay on
+1.1.0. There is no second recording under this rule. A recording that stopped half way is not a second one: the same command asks only the cards still without
+an answer.
+
+```sh
+uv run --frozen python -m tests.evals.cites.record_new_version 1.2.0 --max-cost 0.30
+```
+
+### What the recording gave
+
+**Every line of the rule holds.** The operator recorded it on 2027-01-01 at `f8395ee`: 48 calls for $0.1860, under the cap of $0.30.
+
+| Cards | Quals | Author | Date | Title | Publication | Quals present | Integrity |
+|---|---|---|---|---|---|---|---|
+| Golden, 30 | 0.7308 → 0.7308 | 0.9667 → 0.9667 | 0.9000 → 0.9000 | 0.9667 → 0.9667 | 0.8333 → 0.8333 | 25 → 25 | 0 |
+| Second set, 13 | 0.7692 → 0.7692 | 1.0000 → 1.0000 | 0.9615 → 0.9615 | 1.0000 → 1.0000 | 0.9231 → 0.9231 | 11 → 11 | 0 |
+| Golden, the web's way | 0.5385 → 0.5385 | 0.8667 → 0.8667 | 0.9000 → 0.9000 | 0.9667 → 0.9667 | 0.8333 → 0.8333 | 18 → 18 | 0 |
+
+* **Nine cards have other credentials than at 1.1.0,** six golden and three of the second set. The coach read all nine, and none gives the author what belongs to somebody else.
+* **No card's score moved,** up or down. So 1.2.0 is no worse than 1.1.0 by this rule, and these cards don't show that it is better.
+* **The readers were mended after the recording** (the PM's review of `f8395ee`). No card's request, credentials or score changed by that, at either version, so the recording stands.
+
+1.2.0 stays a draft and is pinned nowhere until the PM moves it.

@@ -27,7 +27,9 @@ the snapshot (`v1-e06-t02`). What is here is the walk:
    BUDGET_EXCEEDED entry. A call the guard cannot price while a limit is set
    (:class:`~debate_core.application.budget.UnpricedModelError`) ends the run the same way, with that
    code: an unpriced call is never let past `--max-cost` as though it were free, and the next cut's
-   would be refused too.
+   would be refused too. The web's cut from a sentence alone asks for something else
+   (:attr:`BatchCutRequest.passes_over_too_dear`): an article the run's own limit has no room for is passed
+   over, and the walk goes on.
 
 ## Going on past the articles that can't be read (v1-e43-t13)
 
@@ -111,6 +113,8 @@ from debate_core.domain.argument_taxonomy import ArgumentTaxonomy
 from debate_core.domain.card import DEFAULT_FORMAT_PROFILE
 from debate_core.domain.search import SearchExpansion
 from debate_core.evidence.card_types import CardType
+from debate_core.retrieval.fetch_types import RobotsRefusalReason
+from debate_core.retrieval.robots_words import HOW_TO_ASK_AGAIN, robots_sentence
 
 __all__ = [
     "BUDGET_EXCEEDED_CODE",
@@ -152,6 +156,10 @@ KNOWN_INACCESSIBLE: Final = frozenset(
 
 BUDGET_EXCEEDED_CODE: Final = "BUDGET_EXCEEDED"
 """The code of an entry whose model call the budget guard refused, and of the stop it caused."""
+
+_THE_RUNS_OWN_LIMIT: Final = "per-run"
+""":attr:`~debate_core.application.budget.BudgetExceededError.limit_name` of a refusal by the limit one run
+has. The day's and the month's have other names, and no other article would fit them better."""
 
 
 WALK_SECONDS: Final = 600.0
@@ -197,8 +205,8 @@ class BatchEntryStatus(StrEnum):
     FAILED = "FAILED"
     """The cut could not run (a provider that did not answer, a damaged snapshot): no card was saved."""
     BUDGET_EXCEEDED = "BUDGET_EXCEEDED"
-    """The budget guard refused one of its model calls, over the limit or unpriced, which ended the run:
-    no card was saved."""
+    """The budget guard refused one of its model calls, over the limit or unpriced: no card was saved. It
+    ended the run, unless the entry was :attr:`~BatchEntry.passed_over`."""
 
 
 class BatchStopReason(StrEnum):
@@ -352,6 +360,9 @@ class BatchCutRequest:
     limits: ReadingLimits | None = None
     """`find`'s and `search --auto-cut`'s limits. None, for `daily` and the web's cut, tries `candidates`
     and nothing else ends the walk but N cards and the budget."""
+    passes_over_too_dear: bool = False
+    """Whether an article whose call the run's own limit refuses is passed over for the next one
+    (v1-e42-t34). Only the web's cut from a sentence asks: every command ends at its first refused call."""
 
     def __post_init__(self) -> None:
         if self.wanted < 1:
@@ -396,6 +407,9 @@ class BatchEntry:
     asked: bool = True
     """False when the article was refused before anyone was asked for it: a web cut's limits, its clock and
     the coach's switch still give each result that is left an entry (:class:`NotAskedFor`)."""
+    passed_over: bool = False
+    """True on a BUDGET_EXCEEDED entry that did not end the walk
+    (:attr:`BatchCutRequest.passes_over_too_dear`)."""
 
     @property
     def took_a_place(self) -> bool:
@@ -604,7 +618,11 @@ class BatchCutService:
                     report,
                     reading,
                     reasons=(SOURCE_NOT_ACCESSIBLE_CODE,),
-                    details=(report.reason,),
+                    details=(
+                        (report.reason, HOW_TO_ASK_AGAIN)
+                        if report.robots_refusal is RobotsRefusalReason.ROBOTS_UNREACHABLE
+                        else (report.reason,)
+                    ),
                 )
             with working_on(Work.CHECKING):
                 result = await self._cutting.cut_card(
@@ -621,7 +639,7 @@ class BatchCutService:
             code = (
                 BUDGET_EXCEEDED_CODE if isinstance(refused, BudgetExceededError) else error_code_of(refused)
             )
-            return _entry(
+            entry = _entry(
                 candidate,
                 BatchEntryStatus.BUDGET_EXCEEDED,
                 report,
@@ -630,6 +648,8 @@ class BatchCutService:
                 details=(str(refused),),
                 failure=refused,
             )
+            too_dear = isinstance(refused, BudgetExceededError) and refused.limit_name == _THE_RUNS_OWN_LIMIT
+            return replace(entry, passed_over=request.passes_over_too_dear and too_dear)
         except DomainError as failed:
             entry = _entry(
                 candidate,
@@ -731,7 +751,7 @@ class _Walk:
             self._read += 1
         if entry.is_verified:
             self._verified += 1
-        elif entry.status is BatchEntryStatus.BUDGET_EXCEEDED:
+        elif entry.status is BatchEntryStatus.BUDGET_EXCEEDED and not entry.passed_over:
             self.stopped = True
 
     async def finished(self, entry: BatchEntry | None) -> None:
@@ -771,6 +791,8 @@ class _Walk:
 
 
 def _known_inaccessible(candidate: BatchCandidate) -> BatchEntry:
+    # The article's record has the status alone, so nothing here can say which robots case it was.
+    robots = candidate.known_access is AccessStatus.ROBOTS_DISALLOWED
     return BatchEntry(
         rank=candidate.rank,
         url=candidate.url,
@@ -783,6 +805,7 @@ def _known_inaccessible(candidate: BatchCandidate) -> BatchEntry:
         details=(
             f"an earlier retrieval recorded this source as {candidate.known_access.value}, "
             "so it was not fetched again",
+            *((robots_sentence(None), HOW_TO_ASK_AGAIN) if robots else ()),
         ),
     )
 

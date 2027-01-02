@@ -1,0 +1,113 @@
+# TASK v1-e39-t43-each-argument-has-its-own-landscape-page - A landscape report opens as a short list, and each argument has its own page
+# Epic: E39 — Team Evidence Search (Student Pilot) | Release: v1.7 (Team evidence search pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e39-t43-each-argument-has-its-own-landscape-page
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.7
+    debate/epic: v1-e39-evidence-search-pilot
+  annotations:
+    debate/title: "A landscape report opens as a short list, and each argument has its own page"
+spec:
+  # Filed by the PM, 2027-01-01, from the coach's read of the military AI report on 2026-12-31. The
+  # coach sees pictures before the merge.
+  description: >-
+    A part of the report, such as Affirmative, is one long page: every advantage's impact table,
+    its lead-ins and its chain, one under another. Each part becomes a short list: one row per
+    argument with its name, its one-line description and how many teams read it, grouped as the
+    report groups them and ordered by teams. The row opens the argument's own page: what it
+    argues, its link chain, its most-read impacts, its framework cards, and its quoted texts
+    where it has them. The sample the coach approved is the guide for the layout.
+    The coverage counts that now open each section move under one closed "How this was counted"
+    at the foot of the list, as plain HTML with no script. Nothing in report.md is lost:
+    everything on today's part pages is on the list, on an argument's page or under that
+    heading. Sections that belong to no single argument, such as New this week, stay on the list
+    page.
+    **These pages name no school.** They are the circuit-wide report, and the policy allows no
+    card text beside a school or team code. So they are not the school view's position pages,
+    which stay as they are; each links to the other. New addresses sit under the report's own,
+    such as /landscape/<caselist>/report/<part>/<position id>, for the current and earlier
+    topics. Every rule of v1-e39-t17 holds on them. Old links to a part still work. An earlier
+    report's markdown may not mark each argument's block, so the session checks the last reports
+    stored and says what an old one shows.
+    If the renderer must write a real heading for each argument, that is a small change to
+    report.md, and its contents list and the saved goldens follow. No data-use policy change is
+    needed. This is best built after v1-e32-t75, since both may change the renderer.
+  priority: 3
+  constraints:
+    packages:
+      - debate_api
+      - packages/debate_api/tests
+      - debate_core.arguments
+      - debate_core.domain
+      - debate_core.application
+      - packages/debate_core/tests
+      - docs/guides
+      - docs/runbooks
+    forbidden:
+      - "A school or team code on a report page"
+      - "A script or a style outside the site's own files"
+      - "Something on today's part pages left out without the PM's word"
+      - "A merge before the coach has seen pictures at a phone's and a Chromebook's width"
+  context:
+    - kind: TaskRef
+      name: v1-e39-t17-landscape-pages
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        Each part is a list with one row per argument, and each row opens a page holding
+        everything the old part page held for that argument, by tests on synthetic bundles
+        shown failing first.
+    - id: ac2
+      description: >-
+        Signed-out, expired and tampered sessions are refused on the new routes, each view
+        writes the audit record, and an argument not in the bundle is a 404, by test.
+    - id: ac3
+      description: >-
+        No report page holds a school name or a team code, by test, and the school view's
+        pages are unchanged.
+    - id: ac4
+      description: >-
+        The report gives each page's weight and height before and after for the newest
+        report of each event, and the coach has approved pictures at both widths.
+        (Met 2027-01-01: the coach approved all of the pages and their nine new wordings.)
+status:
+  phase: Succeeded
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e39-t43-each-argument-has-its-own-landscape-page-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.7
+    debate/epic: v1-e39-evidence-search-pilot
+spec:
+  description: >-
+    Each part of the report is a short list, and each argument opens on its own page.
+  goalRef:
+    name: v1-e39-t43-each-argument-has-its-own-landscape-page
+  graph:
+    nodes:
+      - id: each-argument-has-its-own-landscape-pag
+        kind: Task
+        name: Argument pages
+        description: >-
+          Each part of the report is a short list, and each argument opens on its own
+          page.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Argument pages checks pass
+            command: uv
+            args: [run, pytest, packages/debate_api/tests, -k, landscape]
+status:
+  phase: Pending

@@ -65,8 +65,9 @@ def terminated_on_sigterm() -> Iterator[None]:
     Only the main thread may set a handler; anywhere else the block runs as it would without one.
 
     It raises wherever the main thread stands, which can be inside the start of a worker thread. The
-    executor then never records that thread, and `asyncio.run` does not wait for it. A command that deletes
-    private files after its loop uses :func:`stopped_through_the_loop` instead.
+    executor then never records that thread, and `asyncio.run` does not wait for it. A download from the
+    bucket does (`v1-e32-t74`), so one into a folder deleted inside the loop leaves nothing. A command that
+    deletes private files after its loop uses :func:`stopped_through_the_loop` instead.
     """
 
     def terminate(signum: int, frame: FrameType | None) -> None:

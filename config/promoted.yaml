@@ -22,6 +22,11 @@
 # underlined and were asked about again, and all three second answers were kept. It is one sample, and it
 # passed the gate against that report: held-out underline recall fell 1.3 points of the 2 it may.
 #
+# cite.choose 1.1.0 writes an author's credentials in a cut's cite, the coach's and a student's (v1-e42-t10).
+# The PM pinned it on 2026-12-31 although its quals scored 0.538 the web's way, under the 0.65 first asked for:
+# docs/data/cite-accuracy.md says why. No promotion carries this pin to main before the coach has read ten new
+# cards: the first step of docs/runbooks/dev-to-main-promotion.md.
+#
 # evaluation_only names each prompt that is released only so that an evaluation can record it. No production
 # call sends it and no class pins it. card.extend is v1-e09-t46's second look at a cut, and card.trim is
 # v1-e09-t56's trim of a joined one, each listed by the PM's ruling of 2026-12-25.
@@ -29,6 +34,8 @@
 # ruling of 2026-12-27.
 # landscape.position_summary is v1-e32-t70's: the coach's test records it, and no report may ask for it until
 # the coach's reading passes. Only dev routes it.
+# landscape.card_role is v1-e32-t76's, on the same terms: the role test records it, and no report asks for it until
+# the coach's picks pass a model for its event.
 # Promoting one is a pin, and takes its name off this list, as v1-e09-t68 did for card.mark_again, the second
 # question about a card with every word underlined.
 #
@@ -37,7 +44,7 @@
 
 format: 1
 
-evaluation_only: [card.extend, card.trim, card.select_again, landscape.position_summary]
+evaluation_only: [card.extend, card.trim, card.select_again, landscape.card_role, landscape.position_summary]
 
 task_classes:
   complex_reasoning:
@@ -57,6 +64,7 @@ task_classes:
     model_id: anthropic.claude-haiku-4-5-20251001-v1:0
     max_tokens: 2048
     prompts:
+      cite.choose: 1.1.0
       landscape.classify_block: 1.0.0
       landscape.classify_position: 1.3.1
       search.claim: 1.0.0

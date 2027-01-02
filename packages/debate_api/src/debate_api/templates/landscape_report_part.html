@@ -1,13 +1,14 @@
 {% extends "landscape_page.html" %}
 {% block title %}{{ part.heading }} · {{ bundle.caselist }} landscape · Team evidence search{% endblock %}
 {% block landscape_page %}<nav class="back-link" aria-label="Back"><a href="{{ bundle.address }}">{{ report.title or "Argument landscape" }}</a></nav>
-<nav class="landscape-parts" aria-label="Parts of the report">
+{% if part.is_list %}<h1>{{ part.heading }}</h1>
+{% endif %}<nav class="landscape-parts" aria-label="Parts of the report">
 <ul>
 {% for one in report.parts %}<li>{% if one.path == part.path %}<a href="{{ bundle.address }}/report/{{ one.path | urlencode }}" aria-current="page">{{ one.heading }}</a>{% else %}<a href="{{ bundle.address }}/report/{{ one.path | urlencode }}">{{ one.heading }}</a>{% endif %}</li>
 {% endfor %}</ul>
 </nav>
-<h1>{{ part.heading }}</h1>
-{% for entry in report.contents if entry.sections and entry.href == bundle.address ~ "/report/" ~ (part.path | urlencode) %}<nav class="in-part" aria-label="In this part">
+{% if not part.is_list %}<h1>{{ part.heading }}</h1>
+{% endif %}{% for entry in report.contents if not part.is_list and entry.sections and entry.href == bundle.address ~ "/report/" ~ (part.path | urlencode) %}<nav class="in-part" aria-label="In this part">
 <ul>
 {% for section in entry.sections %}<li><a href="#{{ section.href.split("#", 1)[1] }}">{{ section.text }}</a></li>
 {% endfor %}</ul>

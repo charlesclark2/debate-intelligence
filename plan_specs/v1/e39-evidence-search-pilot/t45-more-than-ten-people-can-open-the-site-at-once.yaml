@@ -1,0 +1,124 @@
+# TASK v1-e39-t45-more-than-ten-people-can-open-the-site-at-once - What a full class meets when it opens the site at once, and whether the limit is raised
+# Epic: E39 — Team Evidence Search (Student Pilot) | Release: v1.7 (Team evidence search pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e39-t45-more-than-ten-people-can-open-the-site-at-once
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.7
+    debate/epic: v1-e39-evidence-search-pilot
+  annotations:
+    debate/title: "What a full class meets when it opens the site at once, and whether the limit is raised"
+spec:
+  # Filed by the PM, 2027-01-01, from v1-e39-t44's proposal.
+  description: >-
+    **Stop at a proposal; the PM rules before any code.** The site's function runs at most ten
+    environments (reserved concurrency 10, ADR-0019 (a) 1), and each answers one request at a
+    time. By v1-e39-t44's proposal, an eleventh request during ten cold loads is refused and not
+    queued. Nobody has measured it. The seven debaters should fit. A full class that opens the
+    site at the same moment may not.
+    **The proposal says three things.** (1) How many requests each page opens at once, from the
+    code: signing in, a search, a card, the landscape pages, and the pages that ask again on
+    their own, such as a cut that is running. So how many people ten environments hold, with the
+    index cold and warm. (2) What a student sees when a request is refused, through CloudFront:
+    which page, which words, and whether the browser or the page tries again. (3) What raising
+    the limit would change: the most it could cost a month, the account's own limits, and what
+    it does to dev. (Corrected 2027-01-02: AWS states the network quota for each environment, so
+    environments that load the index together don't share one.) It weighs at least a higher
+    limit, a plain page that says to try again in a moment, and a request that is tried again by
+    itself.
+    **How it would be measured.** A round on dev with no student's account and no model call,
+    which the operator runs, with what it costs. It says which figures rest on v1-e39-t44's
+    change, since that shortens a cold load.
+    **When.** Before more than ten people use the site at once. The seven debaters' accounts
+    don't wait for it. Its proposal may be written at any time; its build comes after
+    v1-e39-t44's, which changes the same function. v1-e42-t20 looks at ten cuts at once in the
+    worker, which is another function with its own limit.
+    (PM rulings on the proposal, 2027-01-01.) **The limit goes from 10 to 30,** the same number
+    on dev and prod. No plain page that says to try again is built, no script that asks again,
+    and CloudFront keeps no files yet: what the round shows decides on the scripts. The most the
+    function could cost rises from $2.41 to $7.23 an hour, and nothing stops that spending by
+    itself. The coach has been told so, and may still refuse it before the build. Four read-only
+    look-ups come before the build, and 30 is ruled out if fewer than 140 of the account's
+    environments are unreserved.
+    **The round never starts right after a deploy.** Dev's first start after the deploy of
+    2027-01-01 took 6.2 seconds, and the later ones 2.9. So one search is made after a deploy,
+    and then an hour passes with nobody on dev. A cold start over 4 seconds counts the middle
+    one of the starts, with the slowest reported beside it. Prod's limit changes with its next
+    promotion.
+  priority: 3
+  constraints:
+    packages:
+      - debate_api
+      - packages/debate_api/tests
+      - debate_core.application
+      - packages/debate_core/tests
+      - infrastructure/modules/evidence_search
+      - scripts
+      - tests/scripts
+      - docs/adr
+      - docs/data
+      - docs/guides
+      - docs/runbooks
+    forbidden:
+      - "Code or a changed limit before the PM's ruling on the proposal"
+      - "A Terraform plan or apply, a deploy or a live request by a session"
+      - "A load test on prod, or one that uses a real student's account"
+      - "Anything that runs all the time proposed without its cost in dollars a month"
+      - "A new sentence on a page before the coach has approved it"
+  context:
+    - kind: TaskRef
+      name: v1-e39-t35-the-first-searchs-wait-stays-under-8-seconds-as-the-index-grows
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The proposal gives the requests each page opens at once, what a refused request shows a
+        student, and what raising the limit changes and costs, and the PM rules before any code.
+    - id: ac2
+      description: >-
+        The ruled change is built by tests shown failing first, and ADR-0019 says what the limit
+        is and why.
+    - id: ac3
+      description: >-
+        A round on dev with more people at once than ten is recorded as counts: answered,
+        refused, and the longest wait (operator, never on a Wednesday).
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e39-t45-more-than-ten-people-can-open-the-site-at-once-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.7
+    debate/epic: v1-e39-evidence-search-pilot
+spec:
+  description: >-
+    More than ten people can open the site at once, or are told plainly to try again, by the
+    PM's ruling.
+  goalRef:
+    name: v1-e39-t45-more-than-ten-people-can-open-the-site-at-once
+  graph:
+    nodes:
+      - id: more-than-ten-at-once
+        kind: Task
+        name: More than ten at once
+        description: >-
+          More than ten people can open the site at once, or are told plainly to try again, by
+          the PM's ruling.
+        estimatedEffort: 8h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Site tests pass
+            command: uv
+            args: [run, pytest, packages/debate_api/tests]
+status:
+  phase: Pending

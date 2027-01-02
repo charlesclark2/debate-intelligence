@@ -56,7 +56,7 @@ PLANK_HEADER: Final = "| Solves | Rank | Teams | Plank |"
 TITLES_NOT_READ: Final = "The caselist's own round titles and cite entries are not read this season."
 TEAMS_BULLET: Final = "* **Teams** are distinct teams, on any side."
 LINK_CHAIN_LEAD: Final = "Link chain:"
-NO_LABELLED_UNIQUENESS: Final = "| Uniqueness |  | no labelled card |  |"
+NO_LABELLED_UNIQUENESS: Final = "No labelled card: uniqueness, link."
 TOP_CARDS_HEADER: Final = (
     "position_id,rank,fingerprint,teams_reading,tag,short_cite,source_object_key,element_index,"
     "source_snapshot,provenance_mode"
@@ -269,7 +269,7 @@ def _golden_report() -> str:
 
 
 def test_the_rendered_report_keeps_only_its_data_lines_as_hits() -> None:
-    """Counted by hand in the golden report.md: `Cite` is in its 3 impact tables' header rows, its 6 link
+    """Counted by hand in the golden report.md: `Cite` is in its 3 impact tables' header rows, its 5 link
     chains' header rows and the line on round titles, all fixed, and in the note on withheld tags, which
     carries counts. `Rank` is in top_cards.csv's and impact_cards.csv's header rows."""
     files = _golden_files()
@@ -280,7 +280,7 @@ def test_the_rendered_report_keeps_only_its_data_lines_as_hits() -> None:
 
     cite_hits = [hit for hit in found.hits if hit.term == "Cite"]
     assert [hit.line.startswith("* **Tags left empty**") for hit in cite_hits] == [True]
-    assert ExemptedLines("report.md", "Cite", 10) in found.exempted
+    assert ExemptedLines("report.md", "Cite", 9) in found.exempted
     assert ExemptedLines("top_cards.csv", "Rank", 1) in found.exempted
     assert ExemptedLines("impact_cards.csv", "Rank", 1) in found.exempted
     assert all(hit.line not in FIXED_LINES.get(hit.file, ()) for hit in found.hits)
@@ -487,6 +487,10 @@ def test_each_circuit_wide_csv_knows_its_first_line_and_its_header_row() -> None
             continue
         first, *rest = files[name].splitlines()
         header = next(line for line in rest if not line.startswith("#"))
-        assert FIXED_LINES[name] == {first, header}, name
+        # With roles sorted by AI on, the impact cards have two columns more (`v1-e32-t76`).
+        known = {first, header}
+        if name == "impact_cards.csv":
+            known.add(f"{header},sorted_by,internal_link_sorted_by")
+        assert FIXED_LINES[name] == known, name
     assert TOP_CARDS_HEADER in FIXED_LINES["top_cards.csv"]
     assert POSITIONS_HEADER in FIXED_LINES["positions.csv"]

@@ -81,6 +81,9 @@ spec:
     *(PM note, 2026-12-31.)* The first part is merged. The second is built only if the coach asks
     for it once requests have come in, because its key has to be renewed each year. Until then
     ac3, ac4, ac7, the first half of ac5 and ac10's post stay open.
+    (PM record, 2027-01-01.) **Dev is done.** The plan, the apply, the tub and the check with a
+    made-up debater's requests went through on 2027-01-01, and removing that account erased its
+    requests. What is left is prod's, and the second part, "Make a GitHub issue".
   priority: 2
   constraints:
     packages:

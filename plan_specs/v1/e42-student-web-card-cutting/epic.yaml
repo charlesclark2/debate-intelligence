@@ -1231,5 +1231,44 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e42-t43-the-spending-page-marks-a-stopped-debater
+    - id: t44
+      kind: Task
+      name: "The log line on the usage counts' connection no longer passes a frozen function's time off as a wait"
+      description: >-
+        The log line on the connection for the usage counts no longer reads as a wait when
+        the function was frozen in between.
+      inputs:
+        specRef: plan_specs/v1/e42-student-web-card-cutting/t44-the-log-says-how-long-a-counts-connection-really-took.yaml
+        goalRef: v1-e42-t44-the-log-says-how-long-a-counts-connection-really-took
+      dependsOn:
+      - t30
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e42-t44-the-log-says-how-long-a-counts-connection-really-took reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e42-t44-the-log-says-how-long-a-counts-connection-really-took
+    - id: t45
+      kind: Task
+      name: 'The form that finishes a cite has its own link to the article'
+      description: >-
+        A debater who is asked to finish a cite can open the article from the form itself.
+      inputs:
+        specRef: plan_specs/v1/e42-student-web-card-cutting/t45-the-form-that-finishes-a-cite-links-to-the-article.yaml
+        goalRef: v1-e42-t45-the-form-that-finishes-a-cite-links-to-the-article
+      dependsOn:
+      - t42
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e42-t45-the-form-that-finishes-a-cite-links-to-the-article reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e42-t45-the-form-that-finishes-a-cite-links-to-the-article
 status:
   phase: Pending

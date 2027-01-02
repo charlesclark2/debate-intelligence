@@ -101,6 +101,7 @@ __all__ = [
     "PositionStats",
     "ReportHeader",
     "RoleGap",
+    "SortedCards",
     "TableTagsWithheld",
     "TopCard",
     "TransitionPlans",
@@ -161,13 +162,13 @@ CHAIN_ROLES: Final = {
 class LeadInSource(StrEnum):
     """What names an impact row under report.md's "What each impact runs through" (`v1-e32-t25`).
 
-    The value is the mark report.md prints after the name, so the coach can judge it.
+    The value is the mark report.md prints after the name, so the coach can judge it. The impact card's own
+    tag is no source: the impact table above already shows it (`v1-e32-t75`).
     """
 
     SCENARIO = "scenario"
     INTERNAL_LINK = "internal link"
     LINK = "link"
-    TAG = "tag"
     CARD_ABOVE = "card above"
 
 
@@ -175,7 +176,6 @@ LEAD_IN_ORDER: Final = (
     LeadInSource.SCENARIO,
     LeadInSource.INTERNAL_LINK,
     LeadInSource.LINK,
-    LeadInSource.TAG,
     LeadInSource.CARD_ABOVE,
 )
 """The order in which an impact row's sources name it, the first it has naming it (`v1-e32-t25`)."""
@@ -278,6 +278,13 @@ class TopCard(DomainModel):
     element_index: int = Field(ge=0, description="The card's first paragraph in that file.")
     source_snapshot: date = Field(description="The snapshot that file was first disclosed in.")
     provenance_mode: Literal[ProvenanceMode.FILE_IMPORT] = ProvenanceMode.FILE_IMPORT
+    sorted_by_ai: bool = Field(
+        default=False,
+        description=(
+            "No team labelled the card: a model chose the role it has in this table from its tag, the one "
+            "shown (`v1-e32-t76`). Always marked where it is printed."
+        ),
+    )
 
 
 class ImpactCard(TopCard):
@@ -307,15 +314,21 @@ class ImpactCard(TopCard):
         default=None,
         description=(
             "With no labelled internal link: the tag of the card directly above it in its block, when that "
-            "card is not an impact card. A fact about the file, never called an internal link; report.md "
-            "only."
+            "card is not an impact card or a framework card. A fact about the file, never called an internal "
+            "link; report.md only."
         ),
+    )
+    internal_link_sorted_by_ai: bool = Field(
+        default=False, description="A model chose that the card of `internal_link_tag` is one (`v1-e32-t76`)."
+    )
+    link_sorted_by_ai: bool = Field(
+        default=False, description="A model chose that the card of `link_tag` is one (`v1-e32-t76`)."
     )
     named_by: LeadInSource | None = Field(
         default=None,
         description=(
             "What names the row under 'What each impact runs through' (`v1-e32-t25`): the first of its "
-            "scenario, internal link, own tag and card above that is there and holds no caselist word. "
+            "scenario, internal link, link and card above that is there and holds no caselist word. "
             "None when none is: the row is left out there, and counted."
         ),
     )
@@ -335,10 +348,16 @@ class ImpactCard(TopCard):
             LeadInSource.SCENARIO: self.scenario,
             LeadInSource.INTERNAL_LINK: self.internal_link_tag,
             LeadInSource.LINK: self.link_tag,
-            LeadInSource.TAG: self.tag,
             LeadInSource.CARD_ABOVE: self.card_above_tag,
         }[self.named_by]
         return text if text is not None and text.strip() else None
+
+    @property
+    def runs_through_sorted_by_ai(self) -> bool:
+        """Whether :attr:`runs_through` is the tag of a card whose role a model chose."""
+        if self.named_by is LeadInSource.INTERNAL_LINK:
+            return self.internal_link_sorted_by_ai
+        return self.named_by is LeadInSource.LINK and self.link_sorted_by_ai
 
 
 class ChainCard(TopCard):
@@ -380,7 +399,7 @@ class ChainCoverage(DomainModel):
         ge=0,
         description=(
             "Rows with no labelled internal link whose card above is there and holds no caselist word. It "
-            "names the row only when no scenario or tag does (`v1-e32-t25`)."
+            "names the row only when no scenario or link does (`v1-e32-t25`)."
         ),
     )
     withheld_names: int = Field(
@@ -405,7 +424,7 @@ class ChainCoverage(DomainModel):
     withheld_tags: int = Field(
         ge=0,
         description=(
-            "Internal-link, impact and card-above tags that would have named a row, withheld for holding a "
+            "Internal-link, link and card-above tags that would have named a row, withheld for holding a "
             "word of a caselist school, team code or tournament; the next source named the row instead."
         ),
     )
@@ -456,7 +475,9 @@ class TableTagsWithheld(DomainModel):
     """
 
     impact_cards: int = Field(
-        default=0, ge=0, description="Impact rows: report.md's impact tables and impact_cards.csv."
+        default=0,
+        ge=0,
+        description="Impact rows (report.md's impact tables and impact_cards.csv) and Framework rows.",
     )
     chain_cards: int = Field(default=0, ge=0, description="Link-chain rows.")
     top_cards: int = Field(default=0, ge=0, description="top_cards.csv's rows.")
@@ -711,6 +732,25 @@ class ReportHeader(DomainModel):
         return self
 
 
+class SortedCards(DomainModel):
+    """The model and the counts behind the rows marked as sorted by AI (`v1-e32-t76`)."""
+
+    prompt_version: NonEmptyText
+    model_id: NonEmptyText
+    asked: int = Field(ge=0, description="Cards with an answer that stands: each position's most-read.")
+    given: int = Field(ge=0, description="Of those, the cards it gave a role or the Framework row.")
+    unlike_tags: int = Field(
+        ge=0,
+        description="Of those asked, the cards where some copy's tag shares under half its words with it.",
+    )
+    labelled_cards: int = Field(
+        ge=0, description="Cards where the role most teams gave is now every team's, a copy's changed."
+    )
+    tied_cards: int = Field(
+        ge=0, description="Cards whose teams gave two roles equally often: left as they are."
+    )
+
+
 class LandscapeReport(DomainModel):
     """One caselist's landscape through one snapshot."""
 
@@ -725,6 +765,11 @@ class LandscapeReport(DomainModel):
     top_cards: tuple[TopCard, ...] = Field(description="Each position's most-read cards, in report order.")
     impact_cards: tuple[ImpactCard, ...] = Field(
         description="Each DA's and advantage's impact cards, in report order."
+    )
+    framework_cards: tuple[TopCard, ...] = Field(
+        default=(),
+        description="Each DA's and advantage's most-read framework card (`v1-e32-t75`), at most one per "
+        "position and rank 1 always, in report order; report.md only.",
     )
     impact_coverage: tuple[ImpactCoverage, ...] = Field(description="One per kind of :data:`IMPACT_KINDS`.")
     chain_cards: tuple[ChainCard, ...] = Field(
@@ -758,4 +803,8 @@ class LandscapeReport(DomainModel):
         default=None,
         description="`v1-e32-t24`'s method-table rows for plan texts under a transition label; None when the "
         "run read none.",
+    )
+    sorted_cards: SortedCards | None = Field(
+        default=None,
+        description="`v1-e32-t76`'s model and counts; None when no model sorted a card for this report.",
     )

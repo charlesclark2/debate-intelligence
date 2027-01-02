@@ -22,7 +22,9 @@ from tests.evals.card_spans.invented_corpus import (
     REPO_ROOT,
     InventedCard,
     InventedWorld,
+    as_priced_when_recorded,
     build_invented_world,
+    dollars_of,
 )
 
 from debate_core.domain.prompt_spec import PromptStatus
@@ -113,6 +115,33 @@ def test_the_cuts_alone_are_recorded_replayed_and_counted_on_both_of_ld_016_s_en
     assert (short["cut"]["words"], short["cut"]["words_outside"]) == (21, 10)
     assert ruled["one_passage"]
     assert short["one_passage"]
+
+
+@pytest.mark.parametrize("saved", ["the committed report", "the recording"])
+def test_a_cuts_replay_keeps_the_dollars_of_the_report_it_reproduces(
+    world: InventedWorld,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    saved: str,
+) -> None:
+    into = tmp_path / "cuts"
+    _record(world, monkeypatch, [RULED_CARD.select_answer(), SHORT_CARD.select_answer()], into)
+    replay = world.cli_arguments("--cassettes", str(into), *CUTS)
+    assert harness.main(replay) == 0
+    stem = STEM.format(only="")
+    committed, recorded = world.reports / f"{stem}.json", world.detail / stem / harness.RECORD_REPORT_NAME
+    priced = committed if saved == "the committed report" else recorded
+    priced.write_text(
+        json.dumps(as_priced_when_recorded(json.loads(priced.read_text(encoding="utf-8")))), encoding="utf-8"
+    )
+    if saved == "the recording":
+        committed.unlink()
+    capsys.readouterr()
+
+    assert harness.main(replay) == 0
+    assert dollars_of(json.loads(committed.read_text(encoding="utf-8"))) == [1.0, 2.0, 3.0]
+    assert "the recorded $3.0000" in capsys.readouterr().out
 
 
 def test_a_cuts_report_of_select_alone_holds_no_page_text_and_no_place(

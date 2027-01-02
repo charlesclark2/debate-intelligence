@@ -49,6 +49,9 @@ CONCRETE_PATHS: Final = {
     "/cart/added": ["/cart/added"],
     "/feature-request": ["/feature-request"],
     "/feature-request/sent": ["/feature-request/sent"],
+    "/review": ["/review"],
+    "/review/not-now": ["/review/not-now"],
+    "/review/sent": ["/review/sent"],
     "/account": ["/account"],
     "/account/email": ["/account/email"],
     "/account/email/verify": ["/account/email/verify"],
@@ -58,6 +61,10 @@ CONCRETE_PATHS: Final = {
     "/landscape/{caselist}/report/{part}": [
         "/landscape/synthpolicy26/report/negative",
         "/landscape/synthpolicy26/report/no-such-part",
+    ],
+    "/landscape/{caselist}/report/{part}/{position_id}": [
+        "/landscape/synthpolicy26/report/negative/invented-da",
+        "/landscape/synthpolicy26/report/negative/no-such-position",
     ],
     "/landscape/{caselist}/schools": ["/landscape/synthpolicy26/schools", "/landscape/synthld26/schools"],
     "/landscape/{caselist}/schools/{school}": [
@@ -82,6 +89,7 @@ CONCRETE_PATHS: Final = {
         "/landscape/nocaselist26/topics/ld-2026-nov-dec-comets",
     ],
     f"{TOPIC_ROUTE}/report/{{part}}": [f"{EARLIER_TOPIC}/report/affirmative"],
+    f"{TOPIC_ROUTE}/report/{{part}}/{{position_id}}": [f"{EARLIER_TOPIC}/report/affirmative/comet-aff"],
     f"{TOPIC_ROUTE}/schools": [f"{EARLIER_TOPIC}/schools"],
     f"{TOPIC_ROUTE}/schools/{{school}}": [f"{EARLIER_TOPIC}/schools/larkspur"],
     f"{TOPIC_ROUTE}/schools/{{school}}/{{team}}": [f"{EARLIER_TOPIC}/schools/larkspur/qx"],
@@ -101,6 +109,9 @@ CONCRETE_PATHS: Final = {
     ],
     "/coach/requests/{key}/delete": [
         "/coach/requests/20261230T180503250000Z-0123456789abcdef0123456789abcdef/delete"
+    ],
+    "/coach/reviews/{key}/delete": [
+        "/coach/reviews/20261230T180503250000Z-0123456789abcdef0123456789abcdef/delete"
     ],
     "/cut": ["/cut"],
     "/cut/{job_id}": ["/cut/0123456789abcdef0123456789abcdef"],

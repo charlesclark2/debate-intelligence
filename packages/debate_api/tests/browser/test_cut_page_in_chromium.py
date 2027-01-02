@@ -88,7 +88,13 @@ def test_a_student_cuts_watches_copies_and_removes_on_the_cut_pages(
         expect(page.get_by_text("Every word of this card is underlined")).to_be_visible()
         pilot.check_page()
 
-        page.get_by_role("button", name="Copy card").click()
+        # By keyboard the warning's link comes first, then the box, which is read out with the card's tag.
+        page.locator(".back-link a").focus()
+        for reached in ("Open the article (opens in a new tab)", "Copy card"):
+            page.keyboard.press("Tab")
+            expect(page.locator(":focus")).to_have_text(reached)
+        expect(page.get_by_role("group", name=card.tag).locator(":focus")).to_have_count(1)
+        page.keyboard.press("Enter")
         expect(page.locator("[data-tub-copy-message]")).to_contain_text("Copied.")
         assert pilot.read_clipboard()["text"].endswith(card.evidence_text)
 

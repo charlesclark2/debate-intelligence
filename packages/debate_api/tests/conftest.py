@@ -482,8 +482,12 @@ TOPIC_NAMES: Final = {
 """Invented topics, named as `landscape_topic_names` names the real ones."""
 
 
-def landscape_report_on(topic: str | None, caselist: str, snapshot: str, words: str = "Invented") -> bytes:
-    """A made-up `report.md` whose table of facts names `topic`, or has no `Topic` row."""
+def landscape_report_on(
+    topic: str | None, caselist: str, snapshot: str, words: str = "Invented", *, teams: bool = True
+) -> bytes:
+    """A made-up `report.md` whose table of facts names `topic`, or has no `Topic` row. Its one argument has a
+    page of its own (`v1-e39-t43`), or, without `teams`, a table that cannot be cut into arguments."""
+    kind, count, line, three = ("### Affs\n\n", " Teams |", "---|", " 3 |") if teams else ("", "", "", "")
     row = "" if topic is None else f"| Topic | {topic} |\n"
     return (
         f"# Argument landscape: {caselist} through {snapshot}\n\n## Contents\n\n"
@@ -491,8 +495,8 @@ def landscape_report_on(topic: str | None, caselist: str, snapshot: str, words: 
         f"## About this report\n\n| | |\n|---|---|\n| Caselist | {caselist} |\n"
         f"{row}| Taxonomy version | 1.0.0 |\n\n"
         f"{words} report of {snapshot}.\n\n"
-        "# Affirmative\n\n## Affirmative positions\n\n| Position | Rounds |\n|---|---|\n"
-        "| Comet aff (`comet-aff`) | 3 |\n\n## Overviews\n\nNone.\n\n"
+        f"# Affirmative\n\n## Affirmative positions\n\n{kind}| Position | Rounds |{count}\n|---|---|{line}\n"
+        f"| Comet aff (`comet-aff`) | 3 |{three}\n\n## Overviews\n\nNone.\n\n"
         "# Neither side\n\n## Unclassified\n\nNothing here.\n"
     ).encode()
 
@@ -522,7 +526,7 @@ def earlier_topic_objects(
     """Made-up bundles of three topics in `ld` and one in `policy` (`v1-e39-t39`).
 
     `ld` is on Lanterns now. Comets has two reports, the last of 2026-12-01 with a school view whose
-    position has `rows` rows, and Tides one.
+    position has `rows` rows, and Tides one, whose report cannot be cut into arguments.
     """
     weeks = (
         (ld, "2026-10-20", "ld-2026-sep-oct-tides", "Tidewell", 1),
@@ -535,7 +539,7 @@ def earlier_topic_objects(
         f"reports/landscape/{caselist}/{snapshot}/{name}": content
         for caselist, snapshot, topic, school, count in weeks
         for name, content in (
-            ("report.md", landscape_report_on(topic, caselist, snapshot)),
+            ("report.md", landscape_report_on(topic, caselist, snapshot, teams="tides" not in topic)),
             ("schools.md", landscape_school_view_on(topic, caselist, snapshot, school=school, rows=count)),
         )
     }

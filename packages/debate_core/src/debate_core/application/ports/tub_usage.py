@@ -1,7 +1,8 @@
-"""Where the site's counts of its use are kept (`v1-e42-t30`): a port for each of the three who use them.
+"""Where the site's counts of its use are kept (`v1-e42-t30`): a port for each of those who use them.
 
-The tub's function counts and reads. `tub users remove` erases, and can neither read a count nor reach the
-team's months.
+The tub's function counts and reads, and a debater's page asks on how many days they used the site, which
+says whether they may be asked to review it (`v1-e42-t32`). `tub users remove` erases, and can neither read a
+count nor reach the team's months.
 """
 
 from __future__ import annotations
@@ -12,7 +13,7 @@ from typing import Protocol
 
 from debate_core.application.tub.usage import DayOfUse, DebaterSeen, MonthOfUse, UsageCount
 
-__all__ = ["UsageCounter", "UsageEraser", "UsageReader"]
+__all__ = ["DaysOfUse", "UsageCounter", "UsageEraser", "UsageReader"]
 
 
 class UsageCounter(Protocol):
@@ -51,6 +52,12 @@ class UsageReader(Protocol):
 
     def months(self) -> Sequence[MonthOfUse]:
         """Every month kept, oldest first."""
+        ...
+
+
+class DaysOfUse(Protocol):
+    def days_used(self, account: str, *, since: date) -> int:
+        """On how many days from `since` on the account did anything that is counted."""
         ...
 
 

@@ -46,6 +46,12 @@ spec:
     again by t32's blocks (operator). A format change is published by the normal path, with the
     function deployed before the run image, as in t33. Before the report and after any sync, run
     the whole affected set to the end (hard_stop.py 600 affected_tests.py --run --slow).
+    **Closed** (PM ruling, 2027-01-01). Prod's round of 2027-01-01 took 7.27 s with the cold start,
+    on a search half of 574,865,408 SQLite bytes. It stands in for dev's, whose own round had no
+    cold start, because prod serves the same index. **The ruled aim is missed:** the wait was to
+    stay under 8 s until 2027-06-20, and the estimate was 5.0 s. By this round it reaches 8 s at
+    about 0.67 GB of the search half, near the end of January at the last two weeks' growth.
+    v1-e39-t44 carries that on.
   priority: 1
   constraints:
     # PM ruling Q8 A, 2026-12-21: debate_core.testing, tests/architecture and tests/scripts added, as for
@@ -90,9 +96,9 @@ spec:
         The ruled change is built by tests shown failing first, with the index's integrity checks and the search's results as ruled, and ADR-0019 (c) 7 says what the holder does.
     - id: ac3
       description: >-
-        The first search's wait with the cold start on dev's function after the deploy is recorded beside t32's and t33's figures, under 8 s, with the SQLite size at which it is estimated to cross 8 s (operator records).
+        The first search's wait with the cold start on dev's function after the deploy is recorded beside t32's and t33's figures, under 8 s, with the SQLite size at which it is estimated to cross 8 s (operator records). (Met by the PM's ruling of 2027-01-01: prod's round, on the same index as dev's, 7.27 s, reaching 8 s at about 0.67 GB of the search half.)
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

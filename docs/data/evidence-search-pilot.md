@@ -53,7 +53,7 @@ ticked yes or no with its date, before the coach's beta (`v1-e39-t10` ac7).
 | 6. A second promotion, carrying `2026.11.03-docx-9` | yes | 2026-12-18 | #1067, `main` at `a42b615` (`v1-e09-t29`) |
 | 7. Prod's parsed store current | yes | 2026-12-22 | `docx-9` for the four stores, by `v1-e40-t16`'s hand publish: 30,311 objects, 0 failed, the weeks to 2026-12-15 |
 | 8. Prod's first index published | yes | 2026-12-22 | `ff205f4a3c8344b2`, format 3, equal to dev's; the function at `docx-9` deployed first |
-| 9. `v1-e39-t07`'s prod removal exercise | yes | 2026-12-28 | [`RM-2026-92`](caselist-removal-requests.md#rm-2026-92-the-2026-12-28-prod-exercise-on-synthetic-data): one synthetic file removed, 6 object versions deleted, 2 aggregates rewritten as the dry run planned, and no row or version of it left. This ticks the item's own check, the bucket and its tables. **A card leaving prod's search is not shown yet**, so the data-use policy's first gate item is still open for prod (`v1-e39-t10`) |
+| 9. `v1-e39-t07`'s prod removal exercise | yes | 2026-12-28 | [`RM-2026-92`](caselist-removal-requests.md#rm-2026-92-the-2026-12-28-prod-exercise-on-synthetic-data): one synthetic file removed, 6 object versions deleted, 2 aggregates rewritten as the dry run planned, and no row or version of it left. This ticks the item's own check, the bucket and its tables. **A card leaving prod's search was shown on 2027-01-01** ([`RM-2026-93`](caselist-removal-requests.md#rm-2026-93-the-2027-01-01-prod-exercise-with-a-card-in-the-search)), so the data-use policy's first gate item is met for prod too (`v1-e39-t10` ac2) |
 | 10. Superseded parsed directories retired in prod | yes | 2026-12-22 | 20 directories (`docx-1`, `-2`, `-3`, `-5` and `-6`, four caselists), 60,415 objects tagged, judged by a `docx-9` build (`v1-e31-t16`) |
 | 11. The request to school IT | yes | 2026-12-26 | No request is owed: the coach says that school IT has already unblocked the tub on Chromebooks, checked during the pilot. The pilot's own check, on 2026-10-22, used dev's addresses. No record says that prod's were opened on one, so the beta's sign-in step checks that, and step 12's request is sent only if they are blocked |
 | 12. The beta's prod accounts created | | | |
@@ -129,6 +129,39 @@ is the length of the Lambda Web Adapter's own notice when a start passes 2 secon
 after 2000ms url=http://127.0.0.1:8080/healthz`, and the count's search for `not read` also matches `not
 ready`. The lines were matched by their length, their number and the adapter's source (release 1.1.0),
 not read out.
+
+**Prod's round, 2027-01-01: within 8 s.** The first round on format 5 that caught a cold start: two first
+searches on 4 environments, on index `4243dbe4c484b089`, which dev serves too. The bytes are the search
+half's. The card half loaded once, and there was no refusal line. The image's digest was not recorded.
+
+| Case | Init Duration (ms) | SQLite bytes, object bytes | Index load | Load parts (ms): manifest, reading, unzstd, object sha256, writes, open | Query, the rest (ms) | First search | With the cold start | 8 s reached at about, of this SQLite file |
+|---|---:|---|---:|---|---|---:|---:|---:|
+| (i) | 2467, on an earlier request | 574865408, 393212847 | 4.72 | 49, 1854, 1660, 293, 861, 2 | 40, 206 | 4.97 | | 0.94 GB |
+| (ii) | 2504 | 574865408, 393212847 | 4.54 | 26, 1776, 1592, 285, 861, 3 | 37, 192 | 4.77 | 7.27 | 0.67 GB |
+
+It stands in for dev's round, which had no cold start (the PM's ruling, 2027-01-01), and closes `v1-e39-t35`.
+**The aim ruled for that task is missed.** The wait was to stay under 8 s until 2027-06-20, and its estimate
+was 5.0 s. The search half grew from 528,052,224 bytes with the week of 2026-12-15 to 574,865,408 with the
+week of 2026-12-29, about 23 MB a week. At that rate 0.67 GB is about four weeks away, near the end of
+January. That rests on one round and two holiday weeks. Past 8 s nothing breaks: a new environment's first
+search is slower. `v1-e39-t44` carries it on.
+
+**Dev's round with `v1-e39-t44`, 2027-01-01: passed** (the PM's ruling that day; no new round is needed). The function has
+4,096 MB and runs commit `4e9d00f`, on the same index. The log of the round held two first searches on 11
+environments, both of case (i), so no search had its cold start inside it. The card half loaded once. The
+image's digest was not recorded.
+
+| Case | Init Duration (ms) | SQLite bytes, object bytes | Index load | The object arrived at (MB/s) | Load parts (ms): manifest, reading, unzstd, object sha256, writes, open | Query, the rest (ms) | First search | 8 s reached at about, of this SQLite file |
+|---|---:|---|---:|---:|---|---|---:|---:|
+| (i) | 6211, on an earlier request | 574865408, 393212847 | 2.30 | 173.6 | 27, 297, 1921, 304, 908, 3 | 37, 174 | 2.51 | 1.95 GB, without a cold start |
+| (i) | 2881, on an earlier request | 574865408, 393212847 | 2.49 | 162.4 | 64, 797, 1606, 301, 734, 2 | 41, 338 | 2.87 | 1.76 GB, without a cold start |
+
+**The load took about half of prod's 4.54 to 4.72 s** on the same bytes at 2,048 MB, and the object came faster than
+the 130 MB/s the PM had ruled as the least. The parts overlap now, so they don't add up to the load.
+**An ordinary wait with its cold start is about 5.8 s, under the 6.0 s ruled for the round:** the slower search's 2.87 s plus
+a start of 2.88 s. That is a sum, because case (ii) itself was not measured. The 6.2 s start isn't counted. It was the
+first after the deploy, 24 seconds after the new version went live, and the three later ones took 2863 to 2899 ms.
+The deploy script's own check is normally that first request. `v1-e39-t44` stays open for its round in prod.
 
 **Round 3 is index format 4's** (`v1-e39-t33`), on the index the weekly run of 2026-12-23 published;
 it was the evening of 2026-12-24 in Chicago. **The 8 s target was missed.** With the cold start the wait is 10.07 s: 3.12 s less than round 2's, on an index 8% larger, and still over 8 s.

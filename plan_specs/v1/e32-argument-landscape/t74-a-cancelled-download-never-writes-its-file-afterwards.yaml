@@ -1,0 +1,99 @@
+# TASK v1-e32-t74-a-cancelled-download-never-writes-its-file-afterwards - A cancelled download never writes its file afterwards
+# Epic: E32 Argument Landscape Reports | Release: v1.2 (Argument landscape & file building) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e32-t74-a-cancelled-download-never-writes-its-file-afterwards
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.2
+    debate/epic: v1-e32-argument-landscape
+  annotations:
+    debate/title: "A cancelled download never writes its file afterwards"
+spec:
+  # Filed by the PM, 2026-12-31, from the review of v1-e32-t73.
+  description: >-
+    **Why.** The review of v1-e32-t73 found this. `S3EvidenceObjectStore.get_file`, and the
+    download of an object's older version, run in a thread that a cancel doesn't stop. If the
+    caller then deletes its scratch folder, the thread makes the folder again and writes the
+    file. A manifest that names schools can stay in the Mac's temporary folder that way.
+    **What is built.** One change in `debate_core.integrations`: a cancelled download waits for
+    its thread, and then passes the cancel on. The callers don't change. The report lists the
+    commands it covers, from the table in v1-e32-t73's report.
+    **One line while it waits.** On a dead network the wait can last minutes with nothing
+    printed. When a stopped command is still waiting for a download after a few seconds, it
+    prints one line on stderr that says so. The line holds no name and no path, and it is
+    printed once.
+    **When.** Any time after v1-e32-t73. No proposal is needed. It never runs beside another
+    task that changes the S3 store or `bucket_lock.py`.
+  priority: 3
+  constraints:
+    packages:
+      - debate_core.integrations
+      - packages/debate_core/tests
+      - debate_cli
+      - packages/debate_cli/tests
+    forbidden:
+      - "A real bucket or a live request in a session or a test"
+      - "A school, a team code or a path in the line, a test or the report"
+      - "A longer sleep in a test in place of a signal"
+      - "A download's checks or its result changed"
+  context:
+    - kind: TaskRef
+      name: v1-e32-t73-a-stopped-landscape-copy-waits-for-its-downloads
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        A download that is cancelled while its thread runs leaves no file and no folder once the
+        caller has cleaned up, for both kinds of download, by tests shown failing first and with
+        no real bucket.
+    - id: ac2
+      description: >-
+        The cancel still reaches the caller after the wait, a second cancel doesn't end the wait
+        early, and a download that isn't cancelled does what it does today, by tests.
+    - id: ac3
+      description: >-
+        A stopped command that waits more than a few seconds prints the one line, once, with no
+        name or path in it, and a short wait prints nothing, by test.
+    - id: ac4
+      description: >-
+        The report lists the commands that the change covers.
+status:
+  phase: Succeeded
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e32-t74-a-cancelled-download-never-writes-its-file-afterwards-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.2
+    debate/epic: v1-e32-argument-landscape
+spec:
+  description: >-
+    When a command is stopped while it downloads a file from S3, the file isn't written after
+    the command has cleaned up.
+  goalRef:
+    name: v1-e32-t74-a-cancelled-download-never-writes-its-file-afterwards
+  graph:
+    nodes:
+      - id: a-cancelled-download-is-waited-for
+        kind: Task
+        name: Cancelled downloads are waited for
+        description: >-
+          When a command is stopped while it downloads a file from S3, the file isn't written
+          after the command has cleaned up.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Cancelled downloads are waited for checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, packages/debate_cli/tests, -k, s3 or landscape_copy]
+status:
+  phase: Pending

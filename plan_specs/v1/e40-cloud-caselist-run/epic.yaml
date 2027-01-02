@@ -1302,5 +1302,34 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e40-t58-one-botocore-loader-for-commands-and-moto-tests
+    - id: ext-v1-e32-t76-an-unlabelled-card-gets-its-role-from-a-model
+      kind: External
+      name: 'Prerequisite from E32: A model sorts the cards no team labelled into uniqueness, link, internal link, impact, inherency, solvency or framework'
+      description: >-
+        Cross-epic prerequisite owned by v1-e32-argument-landscape (release v1.2).
+      inputs:
+        goalRef: v1-e32-t76-an-unlabelled-card-gets-its-role-from-a-model
+        specRef: plan_specs/v1/e32-argument-landscape/t76-an-unlabelled-card-gets-its-role-from-a-model.yaml
+    - id: t59
+      kind: Task
+      name: 'The weekly cloud run sorts the cards no team labelled'
+      description: >-
+        The weekly run fills the link chains under a cost cap, without ever holding back a
+        report.
+      inputs:
+        specRef: plan_specs/v1/e40-cloud-caselist-run/t59-the-weekly-run-sorts-the-unlabelled-cards.yaml
+        goalRef: v1-e40-t59-the-weekly-run-sorts-the-unlabelled-cards
+      dependsOn:
+      - t57
+      - ext-v1-e32-t76-an-unlabelled-card-gets-its-role-from-a-model
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e40-t59-the-weekly-run-sorts-the-unlabelled-cards reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e40-t59-the-weekly-run-sorts-the-unlabelled-cards
 status:
   phase: Pending

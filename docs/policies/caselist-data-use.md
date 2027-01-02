@@ -3,12 +3,12 @@
 
 | | |
 |---|---|
-| Policy version | 1.37 |
-| Status | **Approved**, versions 1.35, 1.36 and 1.37, by Charlie, each on the merge of its pull request; version 1.34, 2026-12-29. What version 1.37 adds holds in an environment from the day the tub with `v1-e42-t31` is deployed there ([from when](#personal-data)). What version 1.35 adds holds in an environment from the day the tub with `v1-e42-t30` is deployed there ([from when](#personal-data)). What version 1.32 added holds in an environment from the day `v1-e42-t27` is live there ([item 7](#e42--students-cut-a-card-on-the-tub-v19)). What version 1.30 added holds in an environment from the day the tub with `v1-e42-t23` is deployed there ([from when](#personal-data)). See [Approval](#approval). |
+| Policy version | 1.41 |
+| Status | **Approved**, version 1.41, by Charlie, 2027-01-01; version 1.40, by Charlie, 2027-01-01; version 1.39, by Charlie, on the merge of its pull request; version 1.38, 2026-12-31; versions 1.35, 1.36 and 1.37, by Charlie, each on the merge of its pull request; version 1.34, 2026-12-29. What version 1.39 adds holds in an environment from the day the tub with `v1-e42-t32` is deployed there ([from when](#personal-data)). What version 1.37 adds holds in an environment from the day the tub with `v1-e42-t31` is deployed there ([from when](#personal-data)). What version 1.35 adds holds in an environment from the day the tub with `v1-e42-t30` is deployed there ([from when](#personal-data)). What version 1.32 added holds in an environment from the day `v1-e42-t27` is live there ([item 7](#e42--students-cut-a-card-on-the-tub-v19)). What version 1.30 added holds in an environment from the day the tub with `v1-e42-t23` is deployed there ([from when](#personal-data)). See [Approval](#approval). |
 | Owner | Charlie Clark (product owner and head coach) |
 | Written by | v1-e30-t01-caselist-data-use-policy implementation session, 2026-09-19 |
 | Applies to | Everything the platform collects from OpenCaselist and OpenEv, and everything derived from it, in every environment |
-| Approved by | Charlie Clark, product owner and head coach, 2026-09-19 (versions 1.0 and 1.1), 2026-10-01 (versions 1.3 and 1.4), 2026-10-10 (versions 1.5 and 1.6), 2026-10-11 (version 1.7), 2026-10-13 (version 1.8), 2026-10-15 (version 1.9), 2026-10-19 (version 1.10), 2026-10-22 (versions 1.11 and 1.12) and 2026-10-24 (versions 1.13, 1.14 and 1.15) and 2026-10-25 (versions 1.16, 1.17 and 1.18) and 2026-10-30 (version 1.19) and 2026-11-01 (versions 1.20 and 1.21) and 2026-11-02 (version 1.22) and 2026-11-05 (version 1.23) and 2026-11-12 (version 1.24) and 2026-12-17 (version 1.25) and 2026-12-25 (version 1.26) and 2026-12-26 (versions 1.27 and 1.28); version 1.29 records an answer and is approved by the merge of its pull request; 2026-12-27 (version 1.30) and 2026-12-28 (versions 1.31, 1.32 and 1.33) and 2026-12-29 (version 1.34); versions 1.35, 1.36 and 1.37 are each approved by the merge of its pull request |
+| Approved by | Charlie Clark, product owner and head coach, 2026-09-19 (versions 1.0 and 1.1), 2026-10-01 (versions 1.3 and 1.4), 2026-10-10 (versions 1.5 and 1.6), 2026-10-11 (version 1.7), 2026-10-13 (version 1.8), 2026-10-15 (version 1.9), 2026-10-19 (version 1.10), 2026-10-22 (versions 1.11 and 1.12) and 2026-10-24 (versions 1.13, 1.14 and 1.15) and 2026-10-25 (versions 1.16, 1.17 and 1.18) and 2026-10-30 (version 1.19) and 2026-11-01 (versions 1.20 and 1.21) and 2026-11-02 (version 1.22) and 2026-11-05 (version 1.23) and 2026-11-12 (version 1.24) and 2026-12-17 (version 1.25) and 2026-12-25 (version 1.26) and 2026-12-26 (versions 1.27 and 1.28); version 1.29 records an answer and is approved by the merge of its pull request; 2026-12-27 (version 1.30) and 2026-12-28 (versions 1.31, 1.32 and 1.33) and 2026-12-29 (version 1.34); versions 1.35, 1.36 and 1.37 are each approved by the merge of its pull request; 2026-12-31 (version 1.38); version 1.39 is approved by the merge of its pull request; 2027-01-01 (version 1.40); 2027-01-01 (version 1.41) |
 | Next review | Start of the 2027-28 season, or sooner if a source's terms change |
 
 This is the policy that governs how the Debate Intelligence Platform collects, stores, uses and
@@ -235,7 +235,10 @@ Conditions, all required:
    (v1-e32-t07, the model stage split from v1-e32-t02).
 4. **No identifiers in the prompt.** School names, team codes, debater names or initials,
    tournament and round labels and file paths are never part of a prompt, a cassette or a cached
-   key that a prompt is built from.
+   key that a prompt is built from. **For the summaries of positions and the roles of cards
+   below (version 1.41):** No list of debaters is kept, so a debater's name that someone typed
+   into a tag can't be recognized. It may then be sent with that tag, to Amazon Bedrock only and
+   under condition 2.
 5. **The model returns metadata only.** Position ids, confidence and a short rationale. Model
    output never contains or replaces tag, cite or evidence text — the evidence-integrity rule
    (ADR-0006) is absolute and is not relaxed for classification.
@@ -252,6 +255,17 @@ and the metadata limit of condition 5 do not: matched items may be sent, and the
 of the items behind it. No evidence body or cite is sent. A summary never replaces a tag, cite or evidence text, names
 no school, team or student, and is labelled as written by AI wherever it is shown. Every saved summary passes the name
 scan before it is published. No summary is shown to a debater until the coach has read a sample and accepted it.
+
+**Roles of cards (version 1.38).** For a card that a landscape report counts under a disadvantage or an advantage and
+that no team labelled, a model may choose its role in the argument, such as uniqueness, link or impact. It may be sent,
+through the ModelRouter to Amazon Bedrock only, the position's name and description, the card's tag and the headings
+over it, and the tags of the cards just before and after it. Conditions 1, 2, 4, 6 and 7 apply. The first sentence of
+condition 3 does not, since the card's position is already known. Under condition 5 the model returns only a role from a
+fixed list and how sure it is. No evidence body or cite is sent. A role a model chose is marked as sorted by AI wherever
+it is shown, and none is shown to a debater until the coach has checked a sample and accepted it. Saved answers are kept
+and deleted as the saved summaries of positions are. To test the model (version 1.40), the same may be sent for at most
+300 cards that teams did label, with the label's words taken out. The model may also be told whether the position is an
+advantage or a disadvantage.
 
 **A student's web cut (version 1.27).** The student's sentence, the topic and the text of the fetched article may be
 sent to a model through the ModelRouter, under condition 5 above. Condition 3 does not apply: the whole article may be
@@ -367,7 +381,7 @@ or until the student deletes it, and only that student can read it.
 copied and downloaded. A coach can see the counts by name. The counts never say which card or what was searched for. The
 purpose is to decide what to improve. A student's counts are kept for 90 days, and team totals without names for 400 days.
 Students are told on the search page. Every time a coach opens the counts, it is recorded. Removing a student's account
-erases their counts and requests. None of them is sent to an AI model or put in a log.
+erases their counts, requests and reviews. None of them is sent to an AI model or put in a log.
 
 **From when (version 1.35).** The rule on usage counts, and their row in [Retention](#retention), hold in an environment from
 the day the tub with `v1-e42-t30` is deployed there. Nothing is counted there before that day.
@@ -378,6 +392,12 @@ without the student's name or anything that shows who asked.
 
 **From when (version 1.37).** The rule on feature requests, and their row in [Retention](#retention), hold in an environment
 from the day the tub with `v1-e42-t31` is deployed there. No request can be sent there before that day.
+
+**Reviews.** A student may be asked to review the site at most once every 30 days, and can always say no. The answers are kept
+with their username for one year, or until a coach deletes them. Only coaches can read them.
+
+**From when (version 1.39).** The rule on reviews, and their row in [Retention](#retention), hold in an environment from the
+day the tub with `v1-e42-t32` is deployed there. No student is asked there before that day.
 
 ## Retention
 
@@ -397,6 +417,7 @@ A **season** runs 1 August to 31 July and is labelled like `2026-27`.
 | The student search pilot's access audit (E39) | 400 days | Log retention, automatically |
 | The student search pilot's usage counts (E39) | A student's counts for a day: 90 days from that day. The student's username, with the day of their last sign-in: 90 days from that sign-in. The team's totals for a month, with no name: 400 days from the first of that month. After that nobody can see them, and they are erased within days. Removing the student's account erases that student's counts and username sooner. | Expiry, automatically; `tub users remove` |
 | A student's feature request (E42) | One year from the day it was sent, or until a coach deletes it. After that nobody can see it, and it is erased within days. Removing the student's account erases it sooner. | Expiry, automatically; a coach; `tub users remove` |
+| A student's review of the site, and the record of when the student was last asked for one (E42) | One year, the review from the day it was sent and the record from the day it was made. A coach can delete a review sooner. After that nobody can see it, and it is erased within days. Removing the student's account erases both sooner. | Expiry, automatically; a coach; `tub users remove` |
 | A student's web cut (E42): the sentence or link, the card, the parts of the cite the student typed in and the card's file | 90 days from the request. The student can open it for 7 days, or until they take it off their list. After 90 days nobody can open it, and it is erased within days. Removing the student's account erases it sooner. | Expiry, automatically; `tub users remove` |
 | The article fetched for a web cut (E42) | While the job runs | The worker, when the job ends |
 | What a web cut sends to Anthropic (version 1.27) | Up to 30 days, or longer if flagged, as [Model provider use](#model-provider-use) says | Anthropic. Deleting the job on the tub does not delete it |
@@ -678,7 +699,8 @@ proven by a named test or operator record (v1-e39-t07, v1-e39-t10).
 
 1. This policy (version 1.10 or later) is approved **and the removal runbook's pilot steps have
    been exercised end to end once** in dev and prod: after a removal, the card is gone from search,
-   card pages and downloads within five minutes, and the rebuilt index no longer holds it.
+   card pages and downloads within five minutes, and the rebuilt index no longer holds it. (Recorded for
+   dev on 2026-11-07, `RM-2026-91`, and for prod on 2027-01-01, `RM-2026-93`.)
 2. **Team-only access is proven**: an authorization matrix over every route for student and coach,
    signed in, expired, tampered and absent sessions. Accounts exist only because the coach created
    them: no self sign-up, and no Google or school account (ADR-0019). Every account has a password
@@ -728,11 +750,11 @@ Every item is proven by a named test or an operator record before a student is g
 4. **A student reads only their own cuts.** A coach can read every student's.
 5. **Links are checked:** public internet addresses only, at every redirect; OpenCaselist, OpenEv, Tabroom and the team's
    own hosts are refused; robots rules and paywalls are respected.
-6. **The page tells the student** that an AI model chooses the passage, that they must check the card and its cite, and
-   not to type anyone's name or paste another team's card. The page also names the company that the sentence and the
-   article are sent to, and says how long it keeps them: Amazon keeps nothing, and Anthropic keeps them for up to 30 days,
-   or longer if its safety checks flag them (version 1.34). The page tells the student, above the form, that the coach can
-   see everything they cut, and for how long.
+6. **The page tells the student** that an AI model chooses the passage and looks in the article for the author's
+   credentials, that they must check the card and its cite, and not to type anyone's name or paste another team's card.
+   The page also names the company that the sentence and the article are sent to, and says how long it keeps them:
+   Amazon keeps nothing, and Anthropic keeps them for up to 30 days, or longer if its safety checks flag them (version
+   1.34). The page tells the student, above the form, that the coach can see everything they cut, and for how long.
 7. **Only a card whose words were checked against the article** can be copied or downloaded. It carries no provenance
    line, and its page shows the article it came from. A card can also be copied or downloaded when its words were checked
    against the article but the site could not confirm its author, title, publication or date. The student must first type
@@ -786,7 +808,7 @@ before the thing it gates.
 | 3 | **OpenEv's distribution terms** and the per-camp licensing notes carried in the files | **Accepted as a known gap**, 2026-09-19 | Charlie, from the files and the camp sites | Nothing today — we redistribute nothing, so the risk is low. Revisit if camp files are ever handled differently from disclosures |
 | 4 | Confirmation that the model provider does not retain or train on our inputs: the **AWS Bedrock data-protection documentation** (Bedrock does not store prompts or completions and does not use them to train models), recorded here by URL and date read, **plus** a check that no model-invocation logging to a third-party destination is enabled in the account | **Resolved** 2026-11-01 (version 1.20), by the coach's decision: zero retention (mode `none`, set 2026-10-30) and no invocation logging (checked 2026-11-01) are recorded; a written no-training term was not found in the docs or the AWS Service Terms read 2026-11-01, and the coach judged it unnecessary while nothing is retained ([Model provider use](#model-provider-use) condition 2) | Operator, from the AWS documentation and the account's Bedrock settings | [E32 gate](#e32--model-classification-of-the-corpus). Not a blocker for this approval; it blocks the first full-corpus classification run |
 | 5 | The removal contact address to publish in [Removal](#removal) | **Resolved** 2026-09-19 — `ctcb57@gmail.com` | Charlie | — |
-| 6 | Whether school or district review is needed before students (who may be minors) get accounts on the V2 tub. This policy does not answer it and is not legal advice | **Resolved for the E39 pilot** 2026-10-19 — Charlie reports that the school's activities director and IT approved the tool for students; IT's one condition is allowing the pilot's hostname through the school web filter, since students' Chromebooks can run little else. No district review is needed for the pilot. Asked again before the V2 tub, if its scope goes beyond the pilot's (uploads, sharing, other organizations). Asked again for web cutting (version 1.25): the 2026-10-19 approval was for searching disclosed cards. The coach tells the activities director and IT before any student is granted cutting in prod, and the answer and its date are recorded here. **Resolved for web cutting** 2026-12-26 (version 1.29) — the coach reports that the activities director approved, by text message, students' cuts using Anthropic, and that IT was told and approved. Neither set a condition. The coach's message to the school said that Anthropic may keep a request for up to 30 days. No formal school or district rule governs AI use now. The coach told the director that all debate students would use it, and confirms that none is under 13. Zero retention at Anthropic is not granted, and no grant waits on it. Asked again if the school or district adopts a rule. **Open again for the coach's view of students' cuts** (version 1.30): on 2026-12-28 the coach wrote to the activities director and IT that the coach can read each student's cuts by name for 90 days, and later will see how often each debater uses the site and what they write in feature requests and reviews. The message also asked whether the school has rules about surveying students, and what it expects if a student writes something worrying. **Answered** 2026-12-29 — the coach reports a text message saying to move forward with the plans for the tool, and that the yes covers IT too. No condition was reported | Charlie, with the school | [E39 gate](#e39--student-evidence-search-pilot-v17) item 10; [v2-e35 gate](#v2-e35--debate-tub-v21) item 9 |
+| 6 | Whether school or district review is needed before students (who may be minors) get accounts on the V2 tub. This policy does not answer it and is not legal advice | **Resolved for the E39 pilot** 2026-10-19 — Charlie reports that the school's activities director and IT approved the tool for students; IT's one condition is allowing the pilot's hostname through the school web filter, since students' Chromebooks can run little else. No district review is needed for the pilot. Asked again before the V2 tub, if its scope goes beyond the pilot's (uploads, sharing, other organizations). Asked again for web cutting (version 1.25): the 2026-10-19 approval was for searching disclosed cards. The coach tells the activities director and IT before any student is granted cutting in prod, and the answer and its date are recorded here. **Resolved for web cutting** 2026-12-26 (version 1.29) — the coach reports that the activities director approved, by text message, students' cuts using Anthropic, and that IT was told and approved. Neither set a condition. The coach's message to the school said that Anthropic may keep a request for up to 30 days. No formal school or district rule governs AI use now. The coach told the director that all debate students would use it, and confirms that none is under 13. Zero retention at Anthropic is not granted, and no grant waits on it. Asked again if the school or district adopts a rule. **Open again for the coach's view of students' cuts** (version 1.30): on 2026-12-28 the coach wrote to the activities director and IT that the coach can read each student's cuts by name for 90 days, and later will see how often each debater uses the site and what they write in feature requests and reviews. The message also asked whether the school has rules about surveying students, and what it expects if a student writes something worrying. **Answered** 2026-12-29 — the coach reports a text message saying to move forward with the plans for the tool, and that the yes covers IT too. No condition was reported. **Answered for reviews of the site** (version 1.39) — the coach asked the school around the start of December 2026 about surveying students for another purpose, such as a review of the season, and the school was fine with it. The coach takes that answer to cover reviews of the site too. The coach notifies the school if a student writes something worrying. The school set no other rule | Charlie, with the school | [E39 gate](#e39--student-evidence-search-pilot-v17) item 10; [v2-e35 gate](#v2-e35--debate-tub-v21) item 9 |
 | 7 | Whether a season's corpus may be kept beyond two seasons for year-over-year trend analysis | **Resolved** 2026-09-19 — no, for trend analysis. **Revised** 2026-10-25 (version 1.17): seasons from 2021-22 on are kept as backfiles for research and team files, never classified or reported, so trend analysis over them is still not a permitted use | Charlie | — |
 | 8 | Whether the `EvidenceOperator` permission set needs scoped delete rights for `caselist remove`, or whether removal runs under a separate elevated role | **Resolved by a spec change to v1-e29-t03 / v1-e30-t07 (PM)** | PM, in a separate specs pull request | Executing a real removal — see the [runbook](../runbooks/caselist-removal.md#manual-procedure-until-v1-e30-t07-ships) |
 
@@ -802,7 +824,7 @@ before the thing it gates.
 
 ## Approval
 
-**Version 1.37 of this policy is approved.** Publishing caselist and OpenEv imports, loading the
+**Version 1.41 of this policy is approved.** Publishing caselist and OpenEv imports, loading the
 real corpus into dev, model classification over real disclosed text, and automated download (E34)
 are unblocked, each still subject to its own conditions in [Gates](#gates). Version 1.1 recorded
 the maintainer's confirmation of scheduled API downloads and the 10-per-minute rate limit.
@@ -1134,16 +1156,46 @@ another version of this policy. It holds in an environment from the day that tas
 the rule on 2026-12-28, and those of its last sentence, on posting by hand, of the sentence that says from when and of the row
 on 2026-12-30. Merging its pull request records the approval below.
 
+Version 1.38 lets a model choose the role of a card that a landscape report counts under a disadvantage or an advantage
+and that no team labelled, through Amazon Bedrock only (`v1-e32-t76`). It adds one paragraph to [Model provider
+use](#model-provider-use) and changes no other rule. A role a model chose is marked as sorted by AI, and none is shown
+to a debater until the coach has checked a sample and accepted it. It loosens a rule, so it needs the coach's approval:
+Charlie approved its words on 2026-12-31, and merging its pull request records the approval below.
+
+Version 1.39 lets the site ask a student to review it, at most once in 30 days, and lets coaches read the answers
+(`v1-e42-t32`). It adds the rule to [personal data](#personal-data) and one row to [retention](#retention), and the rule on
+usage counts now says that removing an account erases the reviews too. Nothing else changes. Charlie approved the words of the
+rule on 2026-12-28. The sentence that says from when, the row and the note in question 6 were written after that, and Charlie
+approves them by the merge of its pull request.
+
+Version 1.40 lets the test of the card roles (`v1-e32-t76`) send a model at most 300 cards that teams did label, with
+the label's words taken out, and lets the model be told whether the position is an advantage or a disadvantage. It adds
+two sentences to the paragraph on roles of cards in [Model provider use](#model-provider-use) and changes no other rule.
+It loosens a rule, so it needs the coach's approval: Charlie approved its words on 2027-01-01, and merging its pull
+request records the approval below.
+
+Version 1.41 changes one sentence in item 6 of the [E42 gate](#e42--students-cut-a-card-on-the-tub-v19) (`v1-e42-t10`).
+The Cut a card page now has to tell the student that an AI model also looks in the article for the author's credentials.
+For that page the model is sent nothing new: the article already goes to it. The page says so in an environment from the
+day the tub with a pinned `cite.choose` is deployed there, and no model is asked for credentials on a student's cut
+before then. It also corrects what [question 6](#open-questions) records of the school's answer on surveys
+(`v1-e42-t32`): the coach had asked about surveys for another purpose. It also adds two sentences to condition 4 of
+[Model provider use](#model-provider-use) for the summaries of positions (`v1-e32-t70`) and the roles of cards
+(`v1-e32-t76`): a debater's name typed in a tag can't be recognized and may be sent with it. That loosens a rule, so it
+needs the coach's approval, and Charlie approved its words on 2027-01-01. It changes no other rule. Charlie approved the
+sentence on the Cut a card page on 2026-12-31 and the correction on 2027-01-01, and merging its pull request records the
+approval below.
+
 The standing rule for every future version: until this table records an approval of that version,
 nothing this policy governs may happen under it.
 
 | Field | Value |
 |---|---|
-| Policy version | 1.37, 1.36 and 1.35 (each on the merge of its pull request); 1.34 (2026-12-29); 1.33, 1.32 and 1.31 (2026-12-28); 1.30 (2026-12-27); 1.29 (on the merge of its pull request); 1.28 and 1.27 (2026-12-26); 1.26 (2026-12-25); 1.25 (2026-12-17); 1.24 (2026-11-12); 1.23 (2026-11-05); 1.22 (2026-11-02); 1.21 and 1.20 (2026-11-01); 1.19 (2026-10-30); 1.18, 1.17 and 1.16 (2026-10-25); 1.15, 1.14 and 1.13 (2026-10-24); 1.12 and 1.11 (2026-10-22); 1.10 (2026-10-19); 1.9 (2026-10-15); 1.8 (2026-10-13); 1.7 (2026-10-11); 1.6 and 1.5 (2026-10-10); 1.4 and 1.3 approved 2026-10-01, 1.3 including version 1.2's correction to rule 3; 1.0 and 1.1 approved 2026-09-19 |
+| Policy version | 1.41 (2027-01-01); 1.40 (2027-01-01); 1.39 (on the merge of its pull request); 1.38 (2026-12-31); 1.37, 1.36 and 1.35 (each on the merge of its pull request); 1.34 (2026-12-29); 1.33, 1.32 and 1.31 (2026-12-28); 1.30 (2026-12-27); 1.29 (on the merge of its pull request); 1.28 and 1.27 (2026-12-26); 1.26 (2026-12-25); 1.25 (2026-12-17); 1.24 (2026-11-12); 1.23 (2026-11-05); 1.22 (2026-11-02); 1.21 and 1.20 (2026-11-01); 1.19 (2026-10-30); 1.18, 1.17 and 1.16 (2026-10-25); 1.15, 1.14 and 1.13 (2026-10-24); 1.12 and 1.11 (2026-10-22); 1.10 (2026-10-19); 1.9 (2026-10-15); 1.8 (2026-10-13); 1.7 (2026-10-11); 1.6 and 1.5 (2026-10-10); 1.4 and 1.3 approved 2026-10-01, 1.3 including version 1.2's correction to rule 3; 1.0 and 1.1 approved 2026-09-19 |
 | Approved by | Charlie Clark |
 | Role | Product owner and head coach |
-| Approval date | on the merge of its pull request (versions 1.37, 1.36 and 1.35); 2026-12-29 (version 1.34); 2026-12-28 (versions 1.33, 1.32 and 1.31); 2026-12-27 (version 1.30); on the merge of its pull request (version 1.29); 2026-12-26 (versions 1.28 and 1.27); 2026-12-25 (version 1.26); 2026-12-17 (version 1.25); 2026-11-12 (version 1.24); 2026-11-05 (version 1.23); 2026-11-02 (version 1.22); 2026-11-01 (versions 1.20 and 1.21); 2026-10-30 (version 1.19); 2026-10-25 (versions 1.18, 1.17 and 1.16; 1.15, 1.14 and 1.13: 2026-10-24; 1.12 and 1.11: 2026-10-22; 1.10: 2026-10-19; 1.9: 2026-10-15; 1.8: 2026-10-13; 1.7: 2026-10-11; 1.5 and 1.6: 2026-10-10; 1.3 and 1.4: 2026-10-01; 1.0 and 1.1: 2026-09-19) |
-| Scope of approval | Sections [Scope](#scope) through [Review and change control](#review-and-change-control) of version 1.37, including the [clause register](#clause-register) read 2026-09-19 and the [community disclosure norms](#community-disclosure-norms), both confirmed by Charlie |
+| Approval date | 2027-01-01 (version 1.41); 2027-01-01 (version 1.40); On the merge of its pull request (version 1.39); 2026-12-31 (version 1.38); on the merge of its pull request (versions 1.37, 1.36 and 1.35); 2026-12-29 (version 1.34); 2026-12-28 (versions 1.33, 1.32 and 1.31); 2026-12-27 (version 1.30); on the merge of its pull request (version 1.29); 2026-12-26 (versions 1.28 and 1.27); 2026-12-25 (version 1.26); 2026-12-17 (version 1.25); 2026-11-12 (version 1.24); 2026-11-05 (version 1.23); 2026-11-02 (version 1.22); 2026-11-01 (versions 1.20 and 1.21); 2026-10-30 (version 1.19); 2026-10-25 (versions 1.18, 1.17 and 1.16; 1.15, 1.14 and 1.13: 2026-10-24; 1.12 and 1.11: 2026-10-22; 1.10: 2026-10-19; 1.9: 2026-10-15; 1.8: 2026-10-13; 1.7: 2026-10-11; 1.5 and 1.6: 2026-10-10; 1.3 and 1.4: 2026-10-01; 1.0 and 1.1: 2026-09-19) |
+| Scope of approval | Sections [Scope](#scope) through [Review and change control](#review-and-change-control) of version 1.41, including the [clause register](#clause-register) read 2026-09-19 and the [community disclosure norms](#community-disclosure-norms), both confirmed by Charlie |
 | Open questions resolved at approval | **5** — removal contact address is `ctcb57@gmail.com`. **7** — two-season retention stands. **8** — resolved by a PM spec change to v1-e29-t03 / v1-e30-t07. **2** (version 1.1) — maintainer confirmed scheduled API downloads at 10 file downloads per minute. **6** (version 1.10) — the school's activities director and IT approved the tool for students; no district review for the E39 pilot. **4** (version 1.20) — zero retention and no invocation logging recorded, by the coach's decision without a written no-training term. **6** (version 1.29) — the activities director and IT approved students' web cuts using Anthropic, with no conditions |
 | Open questions accepted as known gaps | **1** — OpenCaselist privacy page unread. **3** — OpenEv distribution and per-camp terms unread |
 | Open questions left open | **6** — for the V2 tub, if its scope goes beyond the pilot's |

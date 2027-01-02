@@ -579,13 +579,13 @@ requests each (the adapter's own call, then `toolChoice any`, `toolChoice tool`,
 
 **What it costs.** Each request is about 400 input tokens with a 2,048-token output cap. A probe
 answer is a few dozen tokens, plus whatever the model thinks first (Opus 5.5 always thinks), and a
-request Bedrock refuses as invalid is refused before the model runs. At Anthropic's list prices (Opus
-5.5 $4 and $20, Sonnet 5.5 $2 and $10, Haiku 5.5 $0.10 and $0.50 per million input and output tokens),
-with 300 output tokens a request, the three 5.5 models' requests are under ten cents; every request
-at its output cap would be about 45. Dev's Haiku 4.5 and Sonnet 4.6 add fourteen requests at
-Bedrock's $1 and $5, and $3 and $15 (`config/model_pricing.yaml`): about five cents at 300 output
-tokens a request, about 30 at the cap. Bedrock bills by its own price list, which may differ; the
-line under the table counts the tokens actually billed.
+request Bedrock refuses as invalid is refused before the model runs. At AWS's regional prices, which a
+`us.` profile pays (`config/model_pricing.yaml`: Opus 5.5 $4.40 and $22, Sonnet 5.5 $2.20 and $11, Haiku
+5.5 $0.11 and $0.55 per million input and output tokens), with 300 output tokens a request, the three
+5.5 models' requests are under ten cents; every request at its output cap would be about 50. Dev's
+Haiku 4.5 and Sonnet 4.6 add fourteen requests at $1.10 and $5.50, and $3.30 and $16.50: about six
+cents at 300 output tokens a request, about 33 at the cap. The line under the table counts the tokens
+actually billed.
 
 **Operator command** (expected runtime ~2 min)
 Where: `$WT`
@@ -620,8 +620,8 @@ this task, so prod's routes have never answered a call. Run the block in [Prod](
 routing file alone (the block in [Prod](#prod) has it). That checkout is the stable build's code and
 its routing file, and the call is signed with `debate-prod-bedrock`, so it is the credential and the
 routes the stable build will use; nothing here installs a build. It asks the two Claude models seven
-requests each, one embedding and one rerank: 16 requests, about five cents at 300 output tokens a
-request and about 30 at the cap (`config/model_pricing.yaml`'s prices). The run is good when the first
+requests each, one embedding and one rerank: 16 requests, about six cents at 300 output tokens a
+request and about 33 at the cap (`config/model_pricing.yaml`'s prices). The run is good when the first
 line names `debate-prod-bedrock` and `DEBATE_ENV=prod`, both models' adapter calls read `accepted`,
 the embedding and the rerank are accepted, and the block prints `first call exit=0`. A refused probe
 other than the adapter's call is a finding, as in dev; `effort low` was refused in dev on 2026-10-27.

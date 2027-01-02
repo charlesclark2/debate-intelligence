@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grading page</title>
+<style>
+:root { color-scheme: light dark; --ink: #1c2321; --soft: #55605c; --page: #f6f5f1; --card: #ffffff;
+  --line: #cfd4cf; --mark: #1f5f4c; --on-mark: #ffffff; --warn: #8a3b12; }
+@media (prefers-color-scheme: dark) { :root { --ink: #ecefea; --soft: #a9b3ae; --page: #171b1a;
+  --card: #212726; --line: #3d4644; --mark: #7fd0b4; --on-mark: #10211b; --warn: #f0a57c; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 17px/1.5 -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 46rem; margin: 0 auto; padding: 1.25rem 1.25rem 3rem; }
+header, footer { display: flex; flex-wrap: wrap; gap: .25rem 1.5rem; justify-content: space-between;
+  color: var(--soft); font-size: .9rem; }
+footer { border-top: 1px solid var(--line); margin-top: 1.5rem; padding-top: .75rem; }
+h1 { font: 600 1.45rem/1.35 Georgia, serif; margin: 1.25rem 0; text-wrap: balance; }
+h1:focus, h2:focus { outline: none; }
+article { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 1rem 1.25rem; }
+h2 { font-size: 1.12rem; line-height: 1.35; margin: 0 0 .25rem; overflow-wrap: anywhere; }
+.where { color: var(--soft); margin: 0 0 .75rem; font-size: .95rem; }
+.snippet { margin: 0; overflow-wrap: anywhere; }
+.ask { margin: 1.25rem 0 .5rem; font-weight: 600; }
+button { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line);
+  border-radius: 6px; padding: .5rem .75rem; text-align: left; cursor: pointer; }
+.choice { display: flex; gap: .75rem; width: 100%; margin: .4rem 0; }
+.choice[aria-pressed="true"] { border-color: var(--mark); box-shadow: inset 0 0 0 1px var(--mark); }
+button:focus-visible { outline: 3px solid var(--mark); outline-offset: 2px; }
+kbd { font: 600 .95rem ui-monospace, Menlo, monospace; min-width: 1.6rem; text-align: center;
+  border-radius: 4px; background: var(--mark); color: var(--on-mark); padding: 0 .35rem; align-self: flex-start; }
+footer button { border: 0; background: none; padding: .1rem .2rem; }
+.more { border: 0; background: none; color: var(--mark); padding: .4rem 0 0; }
+.warn { color: var(--warn); font-weight: 600; }
+ol { list-style: none; padding: 0; margin: 0; }
+</style>
+</head>
+<body>
+<main>
+<header><span id="done"></span><span id="left"></span></header>
+<p id="warn" class="warn" role="alert" hidden></p>
+<section id="step" aria-live="polite"></section>
+<footer>
+<button id="back" type="button"><kbd>B</kbd> back</button>
+<button id="next" type="button"><kbd>N</kbd> first one not done</button>
+<button id="save" type="button"><kbd>S</kbd> save a file</button>
+<button id="load" type="button"><kbd>L</kbd> load a file</button>
+<span id="said" role="status"></span>
+<input id="file" type="file" accept=".json,application/json" hidden>
+</footer>
+</main>
+<script type="application/json" id="data">@@DATA@@</script>
+<script>
+"use strict";
+const D = JSON.parse(document.getElementById("data").textContent);
+const KEY = "find-grades/" + D.page + "/";
+const $ = (id) => document.getElementById(id);
+let G = {};        // a row's id: [grade, when]
+let T = {};        // a sentence's number: [type, when]
+let seen = {};     // a list or a break already passed
+let at = null;     // the step shown, by its key
+let opened = false, chosen = 0, keeps = true, unsaved = 0;
+
+function put(kind, id, value) {
+  try { localStorage.setItem(KEY + kind + "/" + id, JSON.stringify(value)); } catch { keeps = false; }
+}
+function read() {
+  G = {}; T = {}; seen = {};
+  try {
+    localStorage.setItem(KEY + "test", "1");
+    keeps = localStorage.getItem(KEY + "test") === "1";
+    for (let i = 0; i < localStorage.length; i++) {
+      const name = localStorage.key(i);
+      if (!name.startsWith(KEY)) continue;
+      const [kind, id] = name.slice(KEY.length).split("/");
+      const into = { grade: G, type: T, seen: seen }[kind];
+      if (into) into[id] = JSON.parse(localStorage.getItem(name));
+    }
+  } catch { keeps = false; }
+}
+
+const graded = (row) => row.id in G;
+const addsMore = (s) => s.rest.length > 0 && s.one.some((row) => graded(row) && G[row.id][0] >= 2);
+const rowsNow = () => {
+  const first = D.sentences.flatMap((s) => (addsMore(s) ? [...s.one, ...s.rest] : s.one));
+  const room = D.most - first.length;
+  const second = D.sentences.flatMap((s) => s.two.filter((row) => row.keep < room || graded(row)));
+  return { first, second: new Set(second.map((row) => row.id)) };
+};
+function steps() {
+  const now = rowsNow(), out = [];
+  const round = (s, rows, name) => {
+    if (!rows.length) return;
+    for (const row of rows) out.push({ key: "row:" + row.id, kind: "row", s, row });
+    out.push({ key: "list:" + name + s.n, kind: "list", s, rows });
+  };
+  for (const s of D.sentences) {
+    if (s.type) out.push({ key: "type:" + s.n, kind: "type", s });
+    round(s, addsMore(s) ? [...s.one, ...s.rest] : s.one, "one-");
+  }
+  if (now.second.size) {
+    out.push({ key: "break:", kind: "break", rows: now.second.size });
+    for (const s of D.sentences) round(s, s.two.filter((row) => now.second.has(row.id)), "two-");
+  }
+  out.push({ key: "end:", kind: "end" });
+  return out;
+}
+const finished = (step) => step.kind === "row" ? graded(step.row) : step.kind === "type" ? step.s.n in T
+  : step.kind === "end" ? false : step.key in seen;
+const firstLeft = () => steps().find((step) => !finished(step)).key;
+function move(by) {
+  const all = steps(), here = all.findIndex((step) => step.key === at);
+  at = all[Math.min(Math.max(here + by, 0), all.length - 1)].key;
+  show();
+}
+
+function el(tag, text, attributes) {
+  const made = document.createElement(tag);
+  if (text) made.textContent = text;
+  for (const [name, value] of Object.entries(attributes || {})) made.setAttribute(name, value);
+  return made;
+}
+function choice(key, line, pressed, act) {
+  const button = el("button", "", { type: "button", class: "choice", "aria-pressed": String(pressed) });
+  button.append(el("kbd", String(key)), el("span", line));
+  button.onclick = act;
+  return button;
+}
+const say = (words) => { $("said").textContent = words; };
+
+function minutesLeft(rows) {
+  const times = Object.values(G).map((one) => one[1]).sort((a, b) => a - b);
+  const gaps = times.slice(1).map((time, i) => time - times[i]).filter((gap) => gap > 0 && gap < 120000);
+  if (gaps.length < 10) return "";
+  return ", about " + Math.ceil(gaps.reduce((a, b) => a + b, 0) / gaps.length * rows / 60000) + " min";
+}
+function show() {
+  const all = steps(), step = all.find((one) => one.key === at) || all.find((one) => !finished(one));
+  at = step.key;
+  const rows = all.filter((one) => one.kind === "row"), done = rows.filter(finished).length;
+  $("done").textContent = (D.made_up ? "Made-up rows, to try the page. " : "") + done + " of " + rows.length + " rows graded";
+  $("left").textContent = rows.length - done + " left" + minutesLeft(rows.length - done);
+  $("warn").hidden = keeps;
+  $("warn").textContent = "This browser isn't keeping your place. Press S to save a file before you close this window.";
+  const box = $("step");
+  box.replaceChildren();
+  if (step.s) {
+    const place = D.sentences.indexOf(step.s) + 1;
+    box.append(el("p", "Sentence " + place + " of " + D.sentences.length, { class: "where", style: "margin-top:1.25rem" }));
+    box.append(el("h1", step.s.text, { tabindex: "-1" }));
+  }
+  ({ type: showType, row: showRow, list: showList, break: showBreak, end: showEnd })[step.kind](box, step);
+  window.scrollTo(0, 0);
+}
+function showType(box, step) {
+  box.append(el("p", "Which type of card would this sentence be?", { class: "ask" }));
+  D.types.forEach(([id, name], i) =>
+    box.append(choice(i + 1, name, step.s.n in T && T[step.s.n][0] === id, () => setType(step, i))));
+}
+function showRow(box, step) {
+  const row = step.row, card = el("article"), words = row.snippet.split(/\s+/).filter(Boolean);
+  card.append(el("h2", row.title));
+  card.append(el("p", [row.outlet || "No outlet given", row.date || "no date given"].join(", "), { class: "where" }));
+  const long = words.length > 60;
+  card.append(el("p", !words.length ? "This article came with no text to show." :
+    long && !opened ? words.slice(0, 60).join(" ") + " …" : row.snippet, { class: "snippet", id: "snippet" }));
+  if (long) {
+    const more = el("button", "", { type: "button", class: "more", "aria-expanded": String(opened) });
+    more.append(el("kbd", "O"), " " + (opened ? "show less" : "show the rest"));
+    more.onclick = toggle;
+    card.append(more);
+  }
+  box.append(card, el("p", D.question, { class: "ask" }));
+  for (const [grade, line] of D.grades)
+    box.append(choice(grade, line, graded(row) && G[row.id][0] === grade, () => setGrade(step, grade)));
+}
+function showList(box, step) {
+  box.append(el("p", "Your grades for this sentence. Arrow keys choose one, 0 to 3 change it, Enter goes on.", { class: "ask" }));
+  chosen = Math.min(chosen, step.rows.length - 1);
+  const list = el("ol");
+  step.rows.forEach((row, i) => {
+    const item = el("li"), button = choice(graded(row) ? G[row.id][0] : "–", row.title, i === chosen, () => { chosen = i; show(); });
+    item.append(button); list.append(item);
+  });
+  box.append(list, choice("Enter", "Go on", false, () => pass(step)));
+}
+function showBreak(box, step) {
+  box.append(el("h1", "Round one is done", { tabindex: "-1" }));
+  box.append(el("p", "You can stop here: press S to save a file. Round two has " + step.rows + " more rows."));
+  box.append(choice("Enter", "Go on to round two", false, () => pass(step)));
+}
+function showEnd(box) {
+  box.append(el("h1", "Every row is graded", { tabindex: "-1" }));
+  box.append(el("p", "Press S to save the file. It goes to your Downloads folder."));
+}
+
+function setGrade(step, grade) {
+  G[step.row.id] = [grade, Date.now()];
+  put("grade", step.row.id, G[step.row.id]);
+  unsaved++; opened = false; chosen = 0; say("");
+  move(1);
+}
+function setType(step, i) {
+  T[step.s.n] = [D.types[i][0], Date.now()];
+  put("type", step.s.n, T[step.s.n]);
+  unsaved++; say("");
+  move(1);
+}
+function pass(step) {
+  seen[step.key] = 1; put("seen", step.key, 1); chosen = 0;
+  // A grade changed in the list may have added rows before it.
+  at = steps().some((one) => one.s === step.s && one.kind === "row" && !finished(one)) && step.kind === "list"
+    ? firstLeft() : at;
+  if (at === step.key) move(1); else show();
+}
+function toggle() { opened = !opened; show(); }
+function back() { opened = false; move(-1); }
+function next() { opened = false; at = firstLeft(); show(); }
+
+function save() {
+  const pick = (from) => Object.fromEntries(Object.entries(from).map(([id, one]) => [id, one[0]]));
+  const when = new Date(), two = (n) => String(n).padStart(2, "0");
+  const name = (D.made_up ? "try-out-grades-" : "find-grades-") + when.getFullYear() + two(when.getMonth() + 1) +
+    two(when.getDate()) + "-" + two(when.getHours()) + two(when.getMinutes()) + two(when.getSeconds()) + ".json";
+  const text = JSON.stringify({ format: "find-grades/1", page: D.page, saved_at: when.toISOString(),
+    grades: pick(G), card_types: pick(T), times: { grade: G, type: T, seen } });
+  const link = el("a", "", { download: name });
+  link.href = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+  document.body.append(link); link.click(); link.remove();
+  setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+  unsaved = 0;
+  say("Saved " + Object.keys(G).length + " grades to " + name);
+}
+async function load(file) {
+  let given;
+  try { given = JSON.parse(await file.text()); } catch { return say("That file can't be read."); }
+  if (given.page !== D.page || !given.times) return say("That file is from another page. Nothing was changed.");
+  for (const [kind, into] of [["grade", G], ["type", T]])
+    for (const [id, one] of Object.entries(given.times[kind]))
+      if (!(id in into) || one[1] > into[id][1]) { into[id] = one; put(kind, id, one); }
+  for (const id of Object.keys(given.times.seen)) { seen[id] = 1; put("seen", id, 1); }
+  say("Loaded " + Object.keys(given.times.grade).length + " grades."); next();
+}
+
+document.addEventListener("keydown", (event) => {
+  if (event.metaKey || event.ctrlKey || event.altKey) return;
+  const step = steps().find((one) => one.key === at), key = event.key.toLowerCase();
+  const arrow = { arrowdown: 1, arrowup: -1 }[key];
+  if (arrow && step.kind === "list") {
+    chosen = Math.min(Math.max(chosen + arrow, 0), step.rows.length - 1);
+    event.preventDefault(); show();
+    const button = document.querySelectorAll("li button")[chosen];
+    button.scrollIntoView({ block: "center" });
+    return;
+  }
+  if (event.repeat) return;  // a key held down grades one row, not ten
+  const does = { b: back, backspace: back, n: next, s: save, l: () => $("file").click() }[key];
+  if (does) { event.preventDefault(); return does(); }
+  if (step.kind === "row" && key === "o") return toggle();
+  if (step.kind === "row" && /^[0-3]$/.test(key)) return setGrade(step, Number(key));
+  if (step.kind === "type" && D.types[Number(key) - 1]) return setType(step, Number(key) - 1);
+  if (step.kind === "list" && /^[0-3]$/.test(key)) {
+    const row = step.rows[chosen];
+    G[row.id] = [Number(key), Date.now()]; put("grade", row.id, G[row.id]); unsaved++;
+    return show();
+  }
+  const onButton = document.activeElement instanceof HTMLButtonElement;
+  if (key === "enter" && !onButton && (step.kind === "list" || step.kind === "break")) pass(step);
+});
+$("back").onclick = back; $("next").onclick = next; $("save").onclick = save;
+$("load").onclick = () => $("file").click();
+$("file").onchange = (event) => { if (event.target.files[0]) load(event.target.files[0]); event.target.value = ""; };
+window.addEventListener("storage", () => { read(); show(); });
+window.addEventListener("beforeunload", (event) => { if (!keeps && unsaved) event.preventDefault(); });
+read(); at = firstLeft(); show();
+</script>
+</body>
+</html>

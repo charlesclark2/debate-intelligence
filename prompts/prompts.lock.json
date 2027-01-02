@@ -138,6 +138,20 @@
         "task_class": "complex_reasoning"
       }
     },
+    "cite.choose": {
+      "1.1.0": {
+        "body_sha256": "b55526e6c766348d87ad82a05fe305a9807aeabf81ce21c53c51365913676ab1",
+        "output_schema": "debate_core.application.cite_choice.CiteChoice",
+        "task_class": "high_volume"
+      }
+    },
+    "landscape.card_role": {
+      "1.0.0": {
+        "body_sha256": "b26f3f6b8e10df906a458f6f70e8d8becb0275d05a941b4291ea3b8896ac0903",
+        "output_schema": "debate_core.domain.landscape_card_roles.CardRoleAnswers",
+        "task_class": "high_volume"
+      }
+    },
     "landscape.classify_block": {
       "1.0.0": {
         "body_sha256": "8bbc40ed90db5c176aeda45cd45387b7702d300c586f3fac9ed12dc93fc5fd9c",

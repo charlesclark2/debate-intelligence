@@ -74,6 +74,7 @@ import add_up_finds  # noqa: E402
 
 DOCUMENT, MANIFEST = f"jobs/{JOB_ID}/card.docx", f"jobs/{JOB_ID}/card.json"
 CARD_CALLS = ["card.select", "card.markup"]
+CITE_CALL = "cite.choose"
 
 
 def prompts(world: CutWorkerWorld) -> list[str]:
@@ -110,7 +111,7 @@ def test_a_cut_job_from_a_sentence_keeps_a_verified_card(cut_world: CutWorkerWor
     assert card.verification_status is VerificationStatus.VERIFIED
     assert card.owner_id == WEB_CUT_OWNER_ID
     assert cut_world.stored_files() == [DOCUMENT, MANIFEST]
-    assert prompts(cut_world) == ["search.claim", *CARD_CALLS]
+    assert prompts(cut_world) == ["search.claim", *CARD_CALLS, CITE_CALL]
     assert cut_world.pages.unrecorded == []
 
 
@@ -121,7 +122,7 @@ def test_a_cut_job_from_a_link_cuts_that_page_and_searches_nothing(cut_world: Cu
 
     assert job.state is CutState.DONE
     assert the_card(cut_world).verification_status is VerificationStatus.VERIFIED
-    assert prompts(cut_world) == CARD_CALLS
+    assert prompts(cut_world) == [*CARD_CALLS, CITE_CALL]
     assert cut_world.providers.requests == []
     assert SENTENCE in cut_world.bedrock.calls[0].variables
 
@@ -160,7 +161,7 @@ def test_a_cut_job_of_a_guided_card_type_selects_with_the_promoted_typed_version
     cut_world.queue(link=NEWS_PAGE, card_type=CardType.LINK)
 
     assert cut_world.run().state is CutState.DONE
-    assert [call.prompt for call in cut_world.bedrock.calls] == ["card.select@1.4.0", "card.markup@2.0.0"]
+    assert [call.prompt for call in cut_world.bedrock.calls][:2] == ["card.select@1.4.0", "card.markup@2.0.0"]
 
 
 def test_a_cut_job_asks_again_from_prods_pin_about_a_card_with_every_word_underlined(
@@ -173,7 +174,7 @@ def test_a_cut_job_asks_again_from_prods_pin_about_a_card_with_every_word_underl
     job = cut_world.run()
 
     assert (job.state, job.every_word_underlined) == (CutState.DONE, False)
-    _, first, second = cut_world.bedrock.calls
+    _, first, second, _cite = cut_world.bedrock.calls
     assert (first.prompt, second.prompt) == ("card.markup@2.0.0", "card.mark_again@1.0.0")
     assert second.model == first.model
 
@@ -323,10 +324,10 @@ def test_a_cut_jobs_line_of_counts_has_the_dollars_the_job_cost_and_what_it_ran_
     ((said,),) = [re.findall(r"stages: (.+)", caplog.text)]
     line = FindLine.model_validate_json(said)
     usd = line.model_dump(mode="json")["usd"]
-    assert {part for part, cost in usd["parts"].items() if cost} == {"reading", "choosing", "marking"}
+    assert {part for part, cost in usd["parts"].items() if cost} == {"reading", "choosing", "marking", "cite"}
     assert math.ceil(usd["command"] * 1_000_000 - 1e-6) == cost_of(job)
     assert (line.topic, line.outcome) == (TOPIC, "DONE")
-    assert set(line.model_dump()["prompts"]) == {"search.claim", *CARD_CALLS}
+    assert set(line.model_dump()["prompts"]) == {"search.claim", *CARD_CALLS, CITE_CALL}
 
 
 def cost_when_billed(world: CutWorkerWorld, *, input_tokens: int, output_tokens: int) -> int | None:
@@ -350,15 +351,15 @@ def test_a_cut_job_stops_at_its_spending_limit(cut_world: CutWorkerWorld) -> Non
 
 
 # A call that uses more than its bound (`v1-e42-t25`). The page is short, so each card call may go out while
-# less than about $0.48 is spent. A call of 100 tokens out costs $0.0015 beside its input.
+# less than about $0.45 is spent. A call of 100 tokens out costs $0.00165 beside its input.
 
 
 def test_a_cut_jobs_call_past_its_bound_is_its_last_and_its_whole_cost_is_in_every_tally(
     cut_world: CutWorkerWorld,
 ) -> None:
-    """500,000 tokens in are $1.50, twice the cut's limit. No later cut starts where no $0.75 is left."""
+    """500,000 tokens in are $1.65, over twice the cut's limit. No later cut starts where no $0.75 is left."""
     cut_world.bedrock.input_tokens = 500_000
-    cost = 1_501_500
+    cost = 1_651_650
     cut_world.queue(link=NEWS_PAGE)
 
     job = cut_world.run()
@@ -386,8 +387,8 @@ def test_a_cut_jobs_call_past_its_bound_is_its_last_and_its_whole_cost_is_in_eve
 @pytest.mark.parametrize(
     ("input_tokens", "asked", "failure", "cost"),
     [
-        (150_000, CARD_CALLS, None, 903_000),
-        (170_000, CARD_CALLS[:1], CutFailure.LIMIT_REACHED, 511_500),
+        (130_000, CARD_CALLS, None, 861_300),
+        (170_000, CARD_CALLS[:1], CutFailure.LIMIT_REACHED, 562_650),
     ],
     ids=["the-next-call-fits", "the-next-call-does-not"],
 )
@@ -402,6 +403,24 @@ def test_a_cut_jobs_next_call_is_held_to_what_a_call_past_its_bound_really_spent
     job = cut_world.run()
 
     assert (prompts(cut_world), job.failure, job.cost) == (asked, failure, CutCost(cost))
+
+
+def test_a_cut_job_is_refused_the_readings_repair_that_its_money_covers_only_without_the_wording(
+    cut_world: CutWorkerWorld,
+) -> None:
+    """One query is too few, so the reading is repaired. $0.0241 is left of the $0.75. The repair was held at
+    about $0.021 until `v1-e42-t41`, and is held at $0.0066 more with its wording."""
+    cut_world.bedrock.reading = {"queries": ["autonomous weapons threshold for war"]}
+    cut_world.bedrock.billed = {"search.claim": (659_400, 100)}
+    cut_world.queue()
+
+    job = cut_world.run()
+
+    assert (prompts(cut_world), job.failure, job.cost) == (
+        ["search.claim"],
+        CutFailure.LIMIT_REACHED,
+        CutCost(725_890),
+    )
 
 
 def test_every_card_call_a_cut_job_makes_has_a_measured_bound(cut_world: CutWorkerWorld) -> None:
@@ -425,10 +444,12 @@ def test_every_card_call_a_cut_job_makes_has_a_measured_bound(cut_world: CutWork
 def test_a_cut_jobs_log_says_when_a_call_used_more_than_its_bound(
     cut_world: CutWorkerWorld, own_root_logger: logging.Logger
 ) -> None:
-    """The reading of the sentence is past one token a byte in every cut, and says nothing."""
+    """The reading of the sentence uses more than its variables' bytes here, and says nothing: its bound
+    takes in the wording too (`v1-e42-t41`)."""
     stream = StringIO()
     configure_worker_logging(stream)
     cut_world.bedrock.input_tokens = 20_000
+    cut_world.bedrock.billed = {CITE_CALL: (1_000, 100), "search.claim": (10_000, 100)}
     cut_world.queue()
 
     job = cut_world.run()

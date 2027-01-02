@@ -49,6 +49,7 @@ from debate_core.application.tub.feature_requests import RequestSent
 from debate_core.application.tub.identity import Role, TemporaryPassword
 from debate_core.application.tub.removal import AccountRemoval
 from debate_core.application.tub.request_pages import CoachsRequests, RequestSending
+from debate_core.application.tub.review_pages import CoachsReviews, ReviewAnswering
 from debate_core.application.tub.sessions import Session
 from debate_core.application.tub.usage_page import SiteUsage
 from debate_core.domain import VerificationStatus
@@ -66,6 +67,7 @@ from debate_core.testing.fakes.cut_jobs import (
     RecordingCutWorkerStarter,
 )
 from debate_core.testing.fakes.feature_requests import InMemoryFeatureRequests
+from debate_core.testing.fakes.reviews import InMemoryReviews
 from debate_core.testing.fakes.tub_usage import InMemoryUsageCounts
 
 AUDIT_RECORD_SCHEMA: Final = (
@@ -112,6 +114,8 @@ ACTIONS: Final = (
     "feature-requests-viewed",
     "feature-request-marked-done",
     "feature-request-deleted",
+    "reviews-viewed",
+    "review-deleted",
 )
 FIELDS: Final = {
     "format_version",
@@ -132,6 +136,7 @@ FIELDS: Final = {
     "cut_cost_unknown",
     "cut_past_limit",
     "feature_request",
+    "review",
 }
 
 # What the event around a record held, every one of which a record must never hold.
@@ -165,6 +170,7 @@ FORBIDDEN_FIELDS: Final = (
     "title",
     "tag",
     "words",
+    "helped",
 )
 CARDS: Final = (f"hsld26/{1:064x}", f"openev/{3:064x}")
 
@@ -206,6 +212,7 @@ def test_audit_schema_names_every_landscape_page_kind_the_code_has_and_no_other(
         "caselists",
         "report",
         "report-part",
+        "report-argument",
         "school-view",
         "school",
         "team",
@@ -310,6 +317,7 @@ def every_action() -> dict[str, AuditRecord]:
         results=InMemoryCutResultStore(),
         counts=InMemoryUsageCounts(),
         requests=InMemoryFeatureRequests(),
+        reviews=InMemoryReviews(),
         audit=sink,
         clock=lambda: NOW,
     ).remove(USERNAME)
@@ -343,6 +351,7 @@ def every_action() -> dict[str, AuditRecord]:
         )
     cut_job_records(sink)
     feature_request_records(sink)
+    review_records(sink)
     return {record.action.value: record for record in sink.records}
 
 
@@ -356,6 +365,20 @@ def feature_request_records(sink: Sink) -> None:
     (listed,) = coachs.page(subject=COACH_SUBJECT, role=Role.COACH).requests
     assert (listed.username, listed.words) == (USERNAME, typed)
     assert coachs.mark_done(listed.key, subject=COACH_SUBJECT, role=Role.COACH)
+    assert coachs.delete(listed.key, subject=COACH_SUBJECT, role=Role.COACH)
+
+
+def review_records(sink: Sink) -> None:
+    """A review whose words, answer and username are what a record may not hold, listed and deleted."""
+    store, asking = InMemoryReviews(), "0" * 31 + "7"
+    assert store.ask(SUBJECT, asking, at=NOW)
+    typed = f"{CARD_TEXT} {URL} {QUERY} {EMAIL}"
+    ReviewAnswering(store=store, clock=lambda: NOW).send(
+        session(), asking=asking, helped="not-at-all", typed=typed
+    )
+    coachs = CoachsReviews(store=store, audit=sink, clock=lambda: NOW)
+    (listed,) = coachs.page(subject=COACH_SUBJECT, role=Role.COACH).reviews
+    assert (listed.username, listed.words) == (USERNAME, typed)
     assert coachs.delete(listed.key, subject=COACH_SUBJECT, role=Role.COACH)
 
 
@@ -468,6 +491,11 @@ DELETED: Final[dict[str, Any]] = {
     "actor_role": Role.COACH,
     "feature_request": "0" * 32,
 }
+REVIEW_DELETED: Final[dict[str, Any]] = {
+    "action": AuditAction.REVIEW_DELETED,
+    "actor_role": Role.COACH,
+    "review": "0" * 32,
+}
 LISTED: Final[dict[str, Any]] = {
     "action": AuditAction.ONE_STUDENTS_CUTS_LISTED,
     "actor_role": Role.COACH,
@@ -492,7 +520,7 @@ def test_audit_every_actions_record_meets_the_schema_and_holds_no_forbidden_valu
 
 
 def test_audit_the_access_records_carry_exactly_their_fields() -> None:
-    shapes = {action: set(json.loads(EVERY_ACTION[action].to_json())) for action in ACTIONS[-19:]}
+    shapes = {action: set(json.loads(EVERY_ACTION[action].to_json())) for action in ACTIONS[-21:]}
 
     common = {"format_version", "time", "action", "actor_role", "actor_subject"}
     assert shapes == {
@@ -516,6 +544,8 @@ def test_audit_the_access_records_carry_exactly_their_fields() -> None:
         "feature-requests-viewed": common,
         "feature-request-marked-done": common | {"feature_request"},
         "feature-request-deleted": common | {"feature_request"},
+        "reviews-viewed": common,
+        "review-deleted": common | {"review"},
     }
     assert json.loads(EVERY_ACTION["landscape-viewed"].to_json())["page"] == "school"
     assert json.loads(EVERY_ACTION["cards-downloaded"].to_json())["cards"] == list(CARDS)
@@ -629,6 +659,11 @@ def test_audit_schema_refuses_a_record_with_a_forbidden_field(field: str) -> Non
         pytest.param("feature-request-deleted", {"count": 1}, id="a deletion with a count"),
         pytest.param("feature-request-marked-done", {"feature_request": CARD_TEXT}, id="one by its words"),
         pytest.param("searched", {"feature_request": "0" * 32}, id="a search naming a request"),
+        pytest.param("reviews-viewed", {"actor_role": "student"}, id="a student reading reviews"),
+        pytest.param("reviews-viewed", {"review": "0" * 32}, id="a list naming a review"),
+        pytest.param("review-deleted", {"actor_role": "student"}, id="a student deleting a review"),
+        pytest.param("review-deleted", {"account_subject": SUBJECT}, id="a deleted review's sender"),
+        pytest.param("review-deleted", {"review": CARD_TEXT}, id="a review by its words"),
     ],
 )
 def test_audit_schema_refuses_a_record_out_of_shape(action: str, change: dict[str, Any]) -> None:
@@ -730,6 +765,11 @@ def test_audit_schema_refuses_a_record_out_of_shape(action: str, change: dict[st
         pytest.param(
             {**DELETED, "action": AuditAction.FEATURE_REQUESTS_VIEWED}, id="a list naming a request"
         ),
+        pytest.param({**REVIEW_DELETED, "actor_role": Role.STUDENT}, id="a student deleting a review"),
+        pytest.param({**REVIEW_DELETED, "review": None}, id="a review deleted and not named"),
+        pytest.param({**REVIEW_DELETED, "review": CARD_TEXT}, id="a review named by its words"),
+        pytest.param({**REVIEW_DELETED, "account_subject": SUBJECT}, id="a review deleted and whose it was"),
+        pytest.param({**REVIEW_DELETED, "action": AuditAction.REVIEWS_VIEWED}, id="a list naming a review"),
     ],
 )
 def test_audit_record_refuses_to_be_built_out_of_shape(fields: dict[str, Any]) -> None:

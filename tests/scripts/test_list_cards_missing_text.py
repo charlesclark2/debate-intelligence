@@ -47,9 +47,9 @@ NOTED = (
     f"<p><strong>Who pays first</strong><br>{RUN_IN}</p>"
 )
 
-ITS_NOTE = "The act of 1931 set the second of the two rates."
+ITS_NOTE = "Set by the act of 1931."
 NOTE_INSIDE = (
-    f'<p>The second act<sup class="footnote-ref">3</sup><span class="footnote__note">{ITS_NOTE}</span> '
+    f'<p>The second act<sup class="footnote-ref">[3]</sup><span class="footnote__note">{ITS_NOTE}</span> '
     f"was used for years.</p><p>{RUN_IN}</p><p>{STORY}</p>"
 )
 
@@ -105,7 +105,7 @@ def store(tmp_path: Path) -> Path:
                 "The cost doubles": ["It costs 1.058 times more."],
                 "The act was set aside": [f"{NUMBERED}7 It was never used.", f"Who pays first {RUN_IN}"],
                 "The second act worked": [
-                    f"The second act3{ITS_NOTE} was used for years.",
+                    f"The second act[3]{ITS_NOTE} was used for years.",
                     RUN_IN,
                     STORY,
                 ],

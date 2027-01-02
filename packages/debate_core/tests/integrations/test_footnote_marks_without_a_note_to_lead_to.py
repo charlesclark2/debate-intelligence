@@ -15,6 +15,8 @@ import pytest
 
 from debate_core.integrations.html_extractor import TrafilaturaExtractor
 from debate_core.integrations.page_blocks import PageTextPassageCheck
+from debate_core.integrations.page_markup import parse_page
+from debate_core.integrations.page_notes import whole_notes_in_sentences
 from debate_core.retrieval.extraction import ExtractedContent
 from debate_core.retrieval.fetch_types import FetchResult
 from debate_core.retrieval.passage_check import TextKind
@@ -307,3 +309,32 @@ def test_the_check_of_an_extract_names_neither_kind_of_mark_in_the_text_or_out_o
 def test_the_check_of_an_extract_still_names_a_word_lost_beside_a_mark_with_no_link() -> None:
     lacking = READ.replace("dry ", "")
     assert named(f"<p>{ON_PAGE}</p>", NOTES, lacking) == [(TextKind.WORDS, "dry")]
+
+
+# --------------------------------------------------------------------------------------------
+# A note's whole text in a sentence
+# --------------------------------------------------------------------------------------------
+
+WHOLE: Final = "The act of 1931 set the second of the two rates."
+WHOLE_NOTES: Final = {
+    "straight after its number": (
+        f'It held<sup class="footnote-ref">1</sup><span class="footnote-note">{WHOLE}</span> for years.',
+        [WHOLE],
+    ),
+    "around its number, in two wrappers": (
+        f'It held<span class="ltx_note"><sup>1</sup><span class="ltx_note_outer"><span class="ltx_note">'
+        f"<sup>1</sup>{WHOLE}</span></span></span> for years.",
+        [f"11{WHOLE}"],
+    ),
+    "a hidden label that is long only in the page's source": (
+        'It held<sup class="footnote"><a href="#fn1"><span>Footnote\n                    </span>1</a></sup>.',
+        [],
+    ),
+    "a note at the foot of the page": (f'<span class="footnote"><sup>1</sup>{WHOLE}</span>', []),
+}
+
+
+@pytest.mark.parametrize("place", WHOLE_NOTES)
+def test_a_notes_whole_text_is_found_once_and_only_inside_a_sentence(place: str) -> None:
+    line, notes = WHOLE_NOTES[place]
+    assert whole_notes_in_sentences(parse_page(f"<html><body><p>{line}</p></body></html>")) == notes

@@ -519,7 +519,12 @@ def whole_notes_in_sentences(tree: HtmlElement) -> list[str]:
         if text is None or not _says_a_mark(text):
             continue
         note = _its_note_beside_it(element)
-        if note is not None and _stands_inside_a_sentence(note):
+        if (
+            note is not None
+            and not _says_a_mark(shown_text(note))  # a label, with the spaces of the page's source in it
+            and notes.keys().isdisjoint(_with_ancestors(note))
+            and _stands_inside_a_sentence(note)
+        ):
             notes.setdefault(note)
     return [shown_text(note) for note in notes]
 

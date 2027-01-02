@@ -152,7 +152,7 @@ def _whole_notes_in(card: Card, raw: bytes, content_type: str | None) -> int:
 
 
 def _letters(text: str) -> str:
-    """A text without its numbers: one version of the extractor gives a note's own number, another does not."""
+    """A text without its numbers: not every version of the extractor gives a note's own."""
     return re.sub(r"[\W\d_]+", "", text).casefold()
 
 
@@ -216,7 +216,7 @@ def _listed(
         "# Cards with a footnote's whole text in a sentence",
         "",
         "The page shows the note where its number stands, so the card has it too, and a new cut keeps it.",
-        "Know where the note is before you read one. A card here may be in another part of this list as well.",
+        "Know where the note is before you read one. A card here may be in another part of the list too.",
     ]
     for one in with_notes:
         lines += [

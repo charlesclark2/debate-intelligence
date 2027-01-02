@@ -435,8 +435,8 @@ def test_extract_gives_each_line_of_loose_text_once(lines: str) -> None:
 
 
 def test_extract_keeps_what_the_page_itself_says_twice() -> None:
-    boxed = "Quell wrote both of the reports on the older levee by hand. It paid in full."
-    block = f"<blockquote>{boxed}</blockquote><p>It paid in full.</p>"
+    boxed = "Quell wrote both of the reports on the older levee by hand in May. It paid in full."
+    block = f"<aside><p>{boxed}</p></aside><p>It paid in full.</p>"
     assert extracted(article_with(block)) == (*OPENING, boxed, "It paid in full.", *CLOSING)
 
 

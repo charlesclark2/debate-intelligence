@@ -125,6 +125,11 @@ OUT_OF_ORDER: Final = {
         "by law.<sup>1</sup> It fell<sup>2</sup> again.<sup>1</sup> So",
         "by law.1 It fell2 again.1 So",
     ),
+    # It is a power by all that stands before it, though the count has a place for it.
+    "a power stands where a number is skipped": (
+        "by law.<sup>1</sup> It fell to (9+1)<sup>2</sup> bags.<sup>3</sup> So",
+        "by law.1 It fell to (9+1)2 bags.3 So",
+    ),
     "a link goes past a number": (
         'by law.<sup>1</sup> It fell<sup><a href="#sec3">3</a></sup> again',
         "by law.1 It fell3 again",
@@ -149,6 +154,10 @@ BESIDE_NOTES: Final = {
     "square metres": ("It is 90 m<sup>2</sup> wide.", "It is 90 m2 wide."),
     "square kilometres": ("It is 90 km<sup>2</sup> wide.", "It is 90 km2 wide."),
     "a rate for each square mile": ("It is 9 tons/mi<sup>2</sup> then.", "It is 9 tons/mi2 then."),
+    "a power in a formula of words": (
+        'It is <span role="math">cost<sup>2</sup></span> then.',
+        "It is cost^2 then.",
+    ),
     "an ordinal": ("It is the 2<sup>nd</sup> levee.", "It is the 2nd levee."),
     "a letter": ("It is a levee<sup>a</sup> then.", "It is a leveea then."),
 }
@@ -233,9 +242,14 @@ def test_extract_takes_out_marks_that_count_up_through_the_notes_of_one_other_ad
     """A page that is an article's second home links each of its notes to the first."""
     first = "https://older.example/levees"
     marks = [f'<a href="{first}#_ftn{number}">[{number}]</a>' for number in (1, 2, 3)]
-    on_page = "The levee held.{} It fell{} then.{} Nobody paid."
-    content = content_of(f"<p>{on_page.format(*marks)}</p>")
-    assert content.paragraphs == (*OPENING, "The levee held. It fell then. Nobody paid.", *CLOSING)
+    named = f'<a href="{first}#_ftn9">The note on 1911</a>'
+    on_page = "The levee held.{} It fell{} then.{} {} is long."
+    content = content_of(f"<p>{on_page.format(*marks, named)}</p>")
+    assert content.paragraphs == (
+        *OPENING,
+        "The levee held. It fell then. The note on 1911 is long.",
+        *CLOSING,
+    )
     assert len(content.removed_notes) == 3
 
 
@@ -263,6 +277,10 @@ STAYS: Final = {
     "one the sentence speaks of": (
         'The levee held, as set out in <a href="#ref-88">[88]</a> by Quell.',
         "The levee held, as set out in [88] by Quell.",
+    ),
+    "the first note of another article": (
+        'The levee held.<sup><a href="/flood#fn1">1</a></sup> It fell.',
+        "The levee held.1 It fell.",
     ),
     "a few that do not count up from 1": (
         'It held.<sup><a href="/flood#fn2">2</a></sup> It fell.<sup><a href="/flood#fn3">3</a></sup> '

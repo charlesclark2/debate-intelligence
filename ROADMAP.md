@@ -63,14 +63,14 @@ v2.3's extension work.
 | [v1.0](plan_specs/releases/v1.0.yaml) | Foundation & verified evidence core | 3 | 55 | 55 | 252 |
 | [v1.1](plan_specs/releases/v1.1.yaml) | Caselist evidence store | 4 | 129 | 109 | 560 |
 | [v1.2](plan_specs/releases/v1.2.yaml) | Argument landscape & file building | 3 | 121 | 101 | 464 |
-| [v1.3](plan_specs/releases/v1.3.yaml) | URL → verified card | 2 | 29 | 25 | 134 |
+| [v1.3](plan_specs/releases/v1.3.yaml) | URL → verified card | 2 | 30 | 26 | 139 |
 | [v1.4](plan_specs/releases/v1.4.yaml) | Federated research from the CLI | 2 | 69 | 57 | 203 |
-| [v1.5](plan_specs/releases/v1.5.yaml) | V1 quality gate & team pilot | 1 | 106 | 77 | 535 |
+| [v1.5](plan_specs/releases/v1.5.yaml) | V1 quality gate & team pilot | 1 | 107 | 78 | 541 |
 | [v1.6](plan_specs/releases/v1.6.yaml) | Public team website | 3 | 37 | 31 | 183 |
 | [v1.7](plan_specs/releases/v1.7.yaml) | Team evidence search pilot | 1 | 45 | 36 | 167 |
 | [v1.8](plan_specs/releases/v1.8.yaml) | Weekly caselist run in the cloud | 2 | 107 | 69 | 232 |
-| [v1.9](plan_specs/releases/v1.9.yaml) | Students cut a card on the tub | 1 | 44 | 23 | 252 |
-| [v1.10](plan_specs/releases/v1.10.yaml) | Finds measured from sentence to card | 1 | 16 | 0 | 100 |
+| [v1.9](plan_specs/releases/v1.9.yaml) | Students cut a card on the tub | 1 | 45 | 25 | 254 |
+| [v1.10](plan_specs/releases/v1.10.yaml) | Finds measured from sentence to card | 1 | 17 | 0 | 106 |
 | [v2.0](plan_specs/releases/v2.0.yaml) | Cloud platform foundation | 3 | 17 | 0 | 164 |
 | [v2.1](plan_specs/releases/v2.1.yaml) | Web app, debate tub & async jobs | 3 | 18 | 0 | 198 |
 | [v2.2](plan_specs/releases/v2.2.yaml) | Research workspace | 2 | 12 | 0 | 117 |
@@ -476,7 +476,8 @@ A student can run `debate-research cut <URL>` and receive a verified, tagged, ci
 | [fetch --paste can report the access status of the user's own copy](plan_specs/v1/e04-article-retrieval/t09-reported-status-for-pasted-text.yaml) `v1-e04-t09-reported-status-for-pasted-text` | Succeeded | 1 | 1.0 |
 | [A snapshot's canonical URL drops the tracking parameters its article's does](plan_specs/v1/e04-article-retrieval/t10-snapshot-canonical-url-without-tracking-parameters.yaml) `v1-e04-t10-snapshot-canonical-url-without-tracking-parameters` | Succeeded | 2 | 1.0 |
 | [A user's reported status never sets the Article's access status](plan_specs/v1/e04-article-retrieval/t11-a-reported-status-never-sets-the-articles-status.yaml) `v1-e04-t11-a-reported-status-never-sets-the-articles-status` | Pending | 1 | 1.0 |
-| [A site whose robots.txt cannot be reached says try again later, not that its rules forbid the page](plan_specs/v1/e04-article-retrieval/t12-an-unreachable-robots-file-is-not-a-refusal.yaml) `v1-e04-t12-an-unreachable-robots-file-is-not-a-refusal` | Pending | 1 | 2.0 |
+| [A site whose robots.txt cannot be reached says try again later, not that its rules forbid the page](plan_specs/v1/e04-article-retrieval/t12-an-unreachable-robots-file-is-not-a-refusal.yaml) `v1-e04-t12-an-unreachable-robots-file-is-not-a-refusal` | Succeeded | 1 | 2.0 |
+| [The site says why it could not read a page, and guesses at no paywall](plan_specs/v1/e04-article-retrieval/t13-an-open-article-is-not-refused-as-paywalled.yaml) `v1-e04-t13-an-open-article-is-not-refused-as-paywalled` | Pending | 2 | 5.0 |
 
 #### [E06 — Card Cutting, Citation & Export](plan_specs/v1/e06-card-cutting/epic.yaml)
 
@@ -606,10 +607,11 @@ Golden-card and LLM evaluations gate prompt/model changes; the CLI is packaged a
 | [Six more first halves keep their hyphen in a PDF](plan_specs/v1/e09-v1-quality-pilot/t100-six-more-first-halves-keep-their-hyphen.yaml) `v1-e09-t100-six-more-first-halves-keep-their-hyphen` | Pending | 1 | 6.0 |
 | [A role that isn't the author's is refused](plan_specs/v1/e09-v1-quality-pilot/t101-a-role-that-is-not-the-authors-is-refused.yaml) `v1-e09-t101-a-role-that-is-not-the-authors-is-refused` | Succeeded | 2 | 6.0 |
 | [Credentials printed in papers and PDFs are read](plan_specs/v1/e09-v1-quality-pilot/t102-credentials-printed-in-papers-and-pdfs-are-read.yaml) `v1-e09-t102-credentials-printed-in-papers-and-pdfs-are-read` | Succeeded | 1 | 6.0 |
-| [Credentials on web pages are read](plan_specs/v1/e09-v1-quality-pilot/t103-credentials-on-web-pages-are-read.yaml) `v1-e09-t103-credentials-on-web-pages-are-read` | Pending | 1 | 6.0 |
+| [Credentials on web pages are read](plan_specs/v1/e09-v1-quality-pilot/t103-credentials-on-web-pages-are-read.yaml) `v1-e09-t103-credentials-on-web-pages-are-read` | Succeeded | 1 | 6.0 |
 | [An author's own page on another site is read](plan_specs/v1/e09-v1-quality-pilot/t104-an-authors-own-page-on-another-site-is-read.yaml) `v1-e09-t104-an-authors-own-page-on-another-site-is-read` | Pending | 1 | 6.0 |
 | [A person a PDF mentions is not its author](plan_specs/v1/e09-v1-quality-pilot/t105-a-person-a-pdf-mentions-is-not-its-author.yaml) `v1-e09-t105-a-person-a-pdf-mentions-is-not-its-author` | Succeeded | 1 | 6.0 |
 | [The note on missing credentials knows an author who is cited by an initial](plan_specs/v1/e09-v1-quality-pilot/t106-the-note-knows-an-author-cited-by-an-initial.yaml) `v1-e09-t106-the-note-knows-an-author-cited-by-an-initial` | Pending | 2 | 6.0 |
+| [A headline under an author's name is not read as the author's post](plan_specs/v1/e09-v1-quality-pilot/t107-the-older-reader-of-a-line-under-a-name-refuses-headlines.yaml) `v1-e09-t107-the-older-reader-of-a-line-under-a-name-refuses-headlines` | Pending | 1 | 6.0 |
 | [card.select and card.markup 1.1.0 are the promoted versions, so the coach's auto-cuts use them](plan_specs/v1/e09-v1-quality-pilot/t11-card-prompts-1-1-0-promoted.yaml) `v1-e09-t11-card-prompts-1-1-0-promoted` | Succeeded | 2 | 2.0 |
 | [Sonnet 5.5 is measured on the golden cards, and dev's card cutting moves to it if it clears main's thresholds](plan_specs/v1/e09-v1-quality-pilot/t12-sonnet-5-5-cuts-cards-if-it-passes-the-gate.yaml) `v1-e09-t12-sonnet-5-5-cuts-cards-if-it-passes-the-gate` | Succeeded | 2 | 3.0 |
 | [A card.markup version written for Sonnet 5.5 underlines as a coach would, or markup stays on Sonnet 4.6](plan_specs/v1/e09-v1-quality-pilot/t13-card-markup-for-sonnet-5-5.yaml) `v1-e09-t13-card-markup-for-sonnet-5-5` | Succeeded | 2 | 4.0 |
@@ -952,7 +954,7 @@ Debaters cut their own cards on the tub: a signed-in student pastes an argument 
 | [The article fetcher connects only to public addresses, whatever name a link uses](plan_specs/v1/e42-student-web-card-cutting/t07-links-lead-to-public-addresses-only.yaml) `v1-e42-t07-links-lead-to-public-addresses-only` | Succeeded | 2 | 5.0 |
 | [The cut worker in AWS: its table, bucket, roles, image and deploy, for dev and prod](plan_specs/v1/e42-student-web-card-cutting/t08-the-cut-worker-in-aws.yaml) `v1-e42-t08-the-cut-worker-in-aws` | Succeeded | 1 | 8.0 |
 | [The coach's cutting commands, their permissions, and the budget the web's share comes out of](plan_specs/v1/e42-student-web-card-cutting/t09-the-coachs-cutting-commands.yaml) `v1-e42-t09-the-coachs-cutting-commands` | Succeeded | 2 | 8.0 |
-| [A student's web card carries the author's credentials, as the coach's cuts do](plan_specs/v1/e42-student-web-card-cutting/t10-a-students-card-carries-the-authors-credentials.yaml) `v1-e42-t10-a-students-card-carries-the-authors-credentials` | InProgress | 2 | 6.0 |
+| [A student's web card carries the author's credentials, as the coach's cuts do](plan_specs/v1/e42-student-web-card-cutting/t10-a-students-card-carries-the-authors-credentials.yaml) `v1-e42-t10-a-students-card-carries-the-authors-credentials` | Succeeded | 2 | 6.0 |
 | [The cut worker is deployed in dev and prod with the version the coach chose for LD debaters](plan_specs/v1/e42-student-web-card-cutting/t11-the-cut-worker-selects-with-a-newer-prompt.yaml) `v1-e42-t11-the-cut-worker-selects-with-a-newer-prompt` | InProgress | 4 | 3.0 |
 | [Web cutting has its own routing file and prompt pins, so the coach's command line can move without it](plan_specs/v1/e42-student-web-card-cutting/t12-web-cutting-has-its-own-routing-file-and-pins.yaml) `v1-e42-t12-web-cutting-has-its-own-routing-file-and-pins` | Blocked | 5 | 8.0 |
 | [Prod's command line and cut worker select cards on the candidate that passed](plan_specs/v1/e42-student-web-card-cutting/t13-the-coachs-prod-card-selection-moves-provider.yaml) `v1-e42-t13-the-coachs-prod-card-selection-moves-provider` | Blocked | 9 | 4.0 |
@@ -984,9 +986,10 @@ Debaters cut their own cards on the tub: a signed-in student pastes an argument 
 | [The dev journey says plainly when it meets a page it doesn't expect](plan_specs/v1/e42-student-web-card-cutting/t39-the-dev-journey-knows-the-authenticator-page.yaml) `v1-e42-t39-the-dev-journey-knows-the-authenticator-page` | Pending | 1 | 6.0 |
 | [The cut worker refuses an older card.select version once a newer one is pinned](plan_specs/v1/e42-student-web-card-cutting/t40-the-cut-worker-refuses-an-older-pin.yaml) `v1-e42-t40-the-cut-worker-refuses-an-older-pin` | Pending | 2 | 6.0 |
 | [The spending guard counts the whole call that reads a sentence](plan_specs/v1/e42-student-web-card-cutting/t41-the-guard-counts-a-finds-own-wording.yaml) `v1-e42-t41-the-guard-counts-a-finds-own-wording` | Succeeded | 1 | 6.0 |
-| [The copy and download box stands above the tag, the cite and the card](plan_specs/v1/e42-student-web-card-cutting/t42-the-copy-box-stands-above-the-card.yaml) `v1-e42-t42-the-copy-box-stands-above-the-card` | Pending | 1 | 6.0 |
+| [The copy and download box stands above the tag, the cite and the card](plan_specs/v1/e42-student-web-card-cutting/t42-the-copy-box-stands-above-the-card.yaml) `v1-e42-t42-the-copy-box-stands-above-the-card` | Succeeded | 1 | 6.0 |
 | [The spending page marks a debater whom a coach has stopped](plan_specs/v1/e42-student-web-card-cutting/t43-the-spending-page-marks-a-stopped-debater.yaml) `v1-e42-t43-the-spending-page-marks-a-stopped-debater` | Pending | 2 | 6.0 |
 | [The log line on the usage counts' connection no longer passes a frozen function's time off as a wait](plan_specs/v1/e42-student-web-card-cutting/t44-the-log-says-how-long-a-counts-connection-really-took.yaml) `v1-e42-t44-the-log-says-how-long-a-counts-connection-really-took` | Pending | 1 | 2.0 |
+| [The form that finishes a cite has its own link to the article](plan_specs/v1/e42-student-web-card-cutting/t45-the-form-that-finishes-a-cite-links-to-the-article.yaml) `v1-e42-t45-the-form-that-finishes-a-cite-links-to-the-article` | Pending | 1 | 2.0 |
 
 
 ### v1.10 — Finds measured from sentence to card
@@ -1013,6 +1016,7 @@ The path from a sentence to a card is measured: whether the right article is fou
 | [A pasted link to a draft is cited as a draft](plan_specs/v1/e43-finds-measured-from-sentence-to-card/t14-a-pasted-link-to-a-draft-is-cited-as-a-draft.yaml) `v1-e43-t14-a-pasted-link-to-a-draft-is-cited-as-a-draft` | Pending | 1 | 6.0 |
 | [Two out-of-date sentences and two missing tests of the search's second try are put right](plan_specs/v1/e43-finds-measured-from-sentence-to-card/t15-what-the-second-try-left-is-put-right.yaml) `v1-e43-t15-what-the-second-try-left-is-put-right` | Pending | 1 | 6.0 |
 | [A find for a sentence about now leaves out articles too old to support it](plan_specs/v1/e43-finds-measured-from-sentence-to-card/t16-a-find-about-now-leaves-out-old-articles.yaml) `v1-e43-t16-a-find-about-now-leaves-out-old-articles` | Pending | 1 | 10.0 |
+| [A find asks again for a page whose site could not be reached](plan_specs/v1/e43-finds-measured-from-sentence-to-card/t17-a-site-that-could-not-be-reached-is-asked-again.yaml) `v1-e43-t17-a-site-that-could-not-be-reached-is-asked-again` | Pending | 2 | 6.0 |
 
 
 ## V2

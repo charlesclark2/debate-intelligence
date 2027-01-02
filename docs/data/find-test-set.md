@@ -2,8 +2,8 @@
 # The find test set
 
 This set says how well `debate-research find` turns a sentence into the articles a card could be cut from
-(`v1-e43-t01`). **No baseline yet:** the split is committed, and nothing has been recorded or graded. The scores go in
-[Scores](#scores) once the coach has graded the set.
+(`v1-e43-t01`). **The baseline is in [Scores](#scores):** the coach finished grading on
+2027-01-01, and today's ranking has its first score.
 
 The sentences, the articles and each row's grade are the coach's and are private. This page holds counts,
 digests and scores alone.
@@ -65,6 +65,15 @@ see here, would you open this to cut a card for this sentence?"
 | 1 | Right subject, but I don't expect a card for this sentence from it |
 | 0 | No use for this sentence: another subject, or it argues the other side |
 
+**The coach graded 450 of 526 rows:** 303 zeros, 103 ones, 39 twos and 5 threes. The page has no card type for
+solvency, so the three sentences that are solvency are recorded as "None of these".
+
+**What was made clear on 2027-01-01, after 210 rows were graded.** The words above didn't change:
+- "Argues the other side" means that the article says the sentence is wrong, whichever team would read it.
+- An article too old for the sentence isn't worth opening. The coach had graded such articles 0 from the start.
+
+**A row takes about 23 seconds** to grade: round one's 390 rows took about 151 minutes.
+
 ## How it is scored
 
 - **nDCG@10:** grades 0, 1, 2 and 3 are worth 0, 1, 3 and 7, over the best order of the sentence's graded rows.
@@ -89,4 +98,38 @@ held out, 0.21 and 0.26. One event's own figure can warn, but it can't decide.
 
 ## Scores
 
-None yet.
+Today's ranking, 2027-01-01, on version 1 of the grades. `tests/evals/find_set/baseline.json` holds these figures with
+the digests of the grades, the ranking and the searches.
+
+**Tuning, 14 sentences:**
+
+| Search | Event | Sentences scored | Nothing to find | nDCG@10 | Recall in the top 20 | Ungraded in the top 10, and in the top 20 |
+|---|---|---|---|---|---|---|
+| Completed | LD | 6 | 1 | 0.659 | 0.967 | 0, 15 |
+| Completed | Policy | 4 | 3 | 0.413 | 0.750 | 0, 18 |
+| Completed | **All** | 10 | 4 | 0.561 | 0.880 | 0, 33 |
+| As it ran | LD | 6 | 1 | 0.573 | 0.717 | 2, 29 |
+| As it ran | Policy | 4 | 3 | 0.396 | 0.750 | 0, 20 |
+| As it ran | **All** | 10 | 4 | 0.502 | 0.730 | 2, 49 |
+
+**Held out, 6 sentences.** Read once, for this baseline:
+
+| Search | Event | Sentences scored | Nothing to find | nDCG@10 | Recall in the top 20 | Ungraded in the top 10, and in the top 20 |
+|---|---|---|---|---|---|---|
+| Completed | LD | 2 | 1 | 0.622 | 0.800 | 0, 11 |
+| Completed | Policy | 1 | 2 | 0.589 | 1.000 | 0, 4 |
+| Completed | **All** | 3 | 3 | 0.611 | 0.867 | 0, 15 |
+| As it ran | LD | 2 | 1 | 0.644 | 0.900 | 0, 16 |
+| As it ran | Policy | 1 | 2 | 0.589 | 1.000 | 0, 4 |
+| As it ran | **All** | 3 | 3 | 0.625 | 0.933 | 0, 20 |
+
+- **The figure to beat is 0.561:** nDCG@10 on the tuning sentences' completed search. Every row in it is graded. Ten
+  sentences can show a difference of about 0.12 and no smaller.
+- **Every recall here is uncertain.** Some rows at places 11 to 20 were left ungraded, to keep the grading within 450,
+  and an ungraded row counts as worth nothing.
+- **"Nothing to find" is about the search, not the sentence.** None of the articles graded for it got a 2 or a 3. Good
+  evidence may still exist that the search didn't bring.
+- **The held-out part scored only three sentences,** so it can show a difference of 0.42 and no smaller. It can warn of
+  a collapse, and decide nothing else.
+- **The calls that failed on the day** cost about 0.06 on the tuning part (0.502 against 0.561). That is less than the
+  set can show.

@@ -144,6 +144,15 @@ class SearchRequest(DomainModel):
             "when None, so a request without one serializes as before."
         ),
     )
+    leave_out_older: bool = Field(
+        default=False,
+        exclude_if=lambda leave_out: not leave_out,
+        description=(
+            "Whether an article older than `filters.since` that a source sent anyway is left out of the "
+            "ranking and counted: `find --since` (v1-e43-t16). Left out of the JSON when False, so a request "
+            "without it serializes as before."
+        ),
+    )
     owner_id: Ulid | None = Field(default=None, description=OWNER_ID_FIELD)
     organization_id: Ulid | None = Field(default=None, description=ORGANIZATION_ID_FIELD)
 
@@ -211,6 +220,10 @@ class SearchState:
     """The ranking past the request's `max_results`, numbered on from `ranked_candidates` (v1-e43-t13).
     Nothing matches these to Articles, stores them or shows them."""
 
+    left_out_for_age: int = 0
+    """How many articles the rank stage left out because the request asked it to
+    (:attr:`SearchRequest.leave_out_older`)."""
+
     results: tuple[SearchResult, ...] = ()
     """The ranking as stored with the search: one SearchResult per ranked candidate that has an
     Article. Empty until a stage registers ranked candidates as Articles (v1-e08-t05)."""
@@ -242,6 +255,7 @@ class SearchState:
         merged_candidates: tuple[MergedCandidate, ...] | None = None,
         ranked_candidates: tuple[RankedCandidate, ...] | None = None,
         further_ranked: tuple[RankedCandidate, ...] | None = None,
+        left_out_for_age: int | None = None,
         results: tuple[SearchResult, ...] | None = None,
         articles: tuple[Article, ...] | None = None,
     ) -> SearchState:
@@ -256,6 +270,7 @@ class SearchState:
             merged_candidates=self.merged_candidates if merged_candidates is None else merged_candidates,
             ranked_candidates=self.ranked_candidates if ranked_candidates is None else ranked_candidates,
             further_ranked=self.further_ranked if further_ranked is None else further_ranked,
+            left_out_for_age=self.left_out_for_age if left_out_for_age is None else left_out_for_age,
             results=self.results if results is None else results,
             articles=self.articles if articles is None else articles,
         )
@@ -359,6 +374,9 @@ class SearchOutcome:
     """What the search found and ranked past its `max_results`: neither stored nor shown. Only the walk of
     `find` and `search --auto-cut` reads it, to go on past articles that can't be read
     (:func:`~debate_core.application.batch_cut_service.further_candidates`, v1-e43-t13)."""
+    left_out_for_age: int = 0
+    """How many older articles the sources sent that the ranking left out, when the request asked for that
+    (:attr:`SearchRequest.leave_out_older`). It can't count what a source didn't send (v1-e43-t16)."""
     uncounted: tuple[str, ...] = ()
     """The providers left out of the status, missing only configuration, that no person named: enabled
     but unbuilt, a key or the email missing (v1-e07-t15), or a preset's provider settings do not enable

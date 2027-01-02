@@ -93,6 +93,7 @@ def test_find_is_installed_with_its_options_and_exit_codes(installed_cli: Instal
         "--cards",
         "--output",
         "--card-format",
+        "--since",
         "--max-cost",
     ):
         assert line in run.stdout

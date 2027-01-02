@@ -27,7 +27,7 @@ from collections.abc import Sequence
 from enum import StrEnum
 from typing import Annotated, Final, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, NonNegativeInt, StringConstraints, model_validator
+from pydantic import BaseModel, ConfigDict, Field, NonNegativeInt, StringConstraints, model_validator
 
 from debate_core.application.article_service import InvalidSourceUrl
 from debate_core.application.batch_cut_service import BatchEntry, BatchEntryStatus, is_short_page
@@ -296,6 +296,12 @@ class FindLine(_Record):
     """Why the find ended: the walk's own reason, or one it can't say."""
     outcome: EndCode | None = None
     """A web job's outcome, as its record has it."""
+    left_out_for_age: NonNegativeInt | Literal["not recorded"] = Field(
+        default=NOT_RECORDED, exclude_if=lambda count: count == NOT_RECORDED
+    )
+    """The older articles a `find` left out for the date it was given, 0 with no date. They were never found,
+    so this stands beside the stages and is in none of their sums. A line that can't say has no such key:
+    one from before v1-e43-t16, or a command that leaves none out itself."""
     articles: ArticleCounts | Literal["not recorded"]
     seconds: Parts[float] | Literal["not recorded"]
     usd: Parts[float | None] | Literal["not recorded"]
@@ -367,9 +373,11 @@ def find_line(
     measured: Measured | None,
     command_usd: float | None,
     outcome: str | None = None,
+    left_out_for_age: int | None = None,
 ) -> FindLine | None:
-    """A find's line. `articles` and `measured` are "not recorded" when None, and so is a part that can't be
-    said or does not add up to `command_usd`, the command's own cost. None only when no line can be made."""
+    """A find's line. `articles`, `measured` and `left_out_for_age` are "not recorded" when None, and so is a
+    part that can't be said or does not add up to `command_usd`, the command's own cost. None only when no
+    line can be made."""
     try:
         return FindLine(
             command=command,
@@ -378,6 +386,7 @@ def find_line(
             tool=tool,
             ended=ended,
             outcome=outcome,
+            left_out_for_age=left_out_for_age if left_out_for_age is not None else NOT_RECORDED,
             articles=articles if articles is not None else NOT_RECORDED,
             seconds=_seconds(measured) or NOT_RECORDED,
             usd=_usd(measured, command_usd) or NOT_RECORDED,

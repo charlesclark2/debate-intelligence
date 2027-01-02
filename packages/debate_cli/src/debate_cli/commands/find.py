@@ -46,6 +46,7 @@ from __future__ import annotations
 import asyncio
 import re
 from collections.abc import Coroutine
+from datetime import UTC, date, datetime, time
 from pathlib import Path
 from typing import Annotated, Any, Final
 
@@ -56,6 +57,7 @@ from debate_cli.exit_codes import ExitCode, exit_code_for_search
 from debate_cli.find_count import FindCount, counting
 from debate_cli.options.budget import MaxCost
 from debate_cli.output import JsonValue
+from debate_cli.presenters.find_age_presenter import age_json, age_limit_line, age_result_lines
 from debate_cli.presenters.search_narrowing import SearchCommandLine
 from debate_cli.presenters.search_presenter import footer_lines, outcome_failure, search_payload
 from debate_cli.search_auto_cut import AutoCutOptions, auto_cut, auto_cut_options
@@ -64,6 +66,7 @@ from debate_core.application.batch_cut_service import BatchNeed
 from debate_core.application.claim_reading import ClaimReading
 from debate_core.application.federated_search_types import SearchRequest
 from debate_core.application.find_meter import Work, working_on
+from debate_core.domain import SearchFilters
 
 __all__ = ["DEFAULT_CARDS", "default_output", "find", "reading_json", "reading_lines"]
 
@@ -72,6 +75,8 @@ DEFAULT_CARDS: Final = 3
 
 MAX_CARDS: Final = 50
 """The most `--cards` asks for: `--auto-cut`'s own bound."""
+
+DATE_FORMAT: Final = "%Y-%m-%d"
 
 _NAME_WORDS: Final = 6
 """How many of the sentence's words name the bundle when `--output` is not given."""
@@ -123,6 +128,15 @@ def find(
             help="The bundle's team format profile, team-default, flow or plain.",
         ),
     ] = None,
+    since: Annotated[
+        datetime | None,
+        typer.Option(
+            "--since",
+            formats=[DATE_FORMAT],
+            help="Leave out articles from before this date. Use it when the sentence is about how things "
+            "stand now: give the day something changed, or about a year ago.",
+        ),
+    ] = None,
     max_cost: MaxCost = None,
 ) -> None:
     """Read one sentence saying what a card should prove, search for it, and cut its best cards.
@@ -136,6 +150,10 @@ def find(
     Verified cards go under one block heading, the sentence, in the bundle; UNVERIFIED cards only in its
     separate "UNVERIFIED — not finished cards" section, and never count toward N. A table and the report
     say what became of each result.
+
+    With `--since`, the sources are asked only for articles from that date on, and older ones they send
+    anyway are left out. Articles with no date that come are kept. The date is never moved: with few
+    articles left, the find says so. With no `--since`, articles of any age are searched.
 
     Exit codes:
     0  N cards are VERIFIED
@@ -160,28 +178,48 @@ def find(
     )
     assert options is not None, "a find always cuts"
     cli.services.search_topics().check(topic)
+    oldest = _checked(since, today=cli.services.clock()().date())
     with counting(cli, "find") as count:
         count.topic = topic
-        _find(cli, ctx, sentence, topic, options, count)
+        _find(cli, ctx, sentence, topic, oldest, options, count)
 
 
 def _find(
-    cli: CliContext, ctx: typer.Context, sentence: str, topic: str, options: AutoCutOptions, count: FindCount
+    cli: CliContext,
+    ctx: typer.Context,
+    sentence: str,
+    topic: str,
+    since: date | None,
+    options: AutoCutOptions,
+    count: FindCount,
 ) -> None:
     """Read, search and cut, with `count` counting it."""
     with working_on(Work.READING):
         reading = asyncio.run(cli.services.claim_reader().read(sentence, topic_id=topic))
-    for line in reading_lines(cli, reading):
+    for line in reading_lines(cli, reading, since):
         cli.output.note(line)
     claim = reading_json(reading)
     outcome = run_search(
         cli,
         ctx,
-        SearchRequest(query=reading.sentence, queries=reading.queries, topic_id=topic),
+        SearchRequest(
+            query=reading.sentence,
+            queries=reading.queries,
+            topic_id=topic,
+            filters=SearchFilters(
+                since=datetime.combine(since, time.min, tzinfo=UTC) if since is not None else None
+            ),
+            leave_out_older=since is not None,
+        ),
         model_expansion=False,
         run=_run,
     )
-    payload = search_payload(outcome, command_line=SearchCommandLine(topic=topic))
+    count.left_out_for_age = outcome.left_out_for_age
+    if since is not None:
+        claim["age_limit"] = age_json(since, outcome)
+        for line in age_result_lines(since, outcome):
+            cli.output.note(line)
+    payload = search_payload(outcome, command_line=SearchCommandLine(since=since, topic=topic))
     exit_code = exit_code_for_search(outcome)
     if exit_code in (ExitCode.OK, ExitCode.SEARCH_PARTIAL):
         need = BatchNeed(argument=None, need=reading.sentence, heading=reading.sentence)
@@ -195,14 +233,25 @@ def _find(
     raise typer.Exit(code=failure.exit_code)
 
 
+def _checked(since: datetime | None, *, today: date) -> date | None:
+    """The day `--since` names, or a usage error for one that has not come yet, before anything is asked."""
+    if since is not None and since.date() > today:
+        raise typer.BadParameter(
+            f"{since.date().isoformat()} is in the future; give a day up to today, {today.isoformat()}",
+            param_hint="--since",
+        )
+    return since.date() if since is not None else None
+
+
 def default_output(sentence: str) -> Path:
     """The bundle a find writes without `--output`: its sentence's first six words, in this directory."""
     words = re.findall(r"[a-z0-9]+", sentence.casefold())[:_NAME_WORDS]
     return Path(f"{'-'.join(words) or 'find'}.docx")
 
 
-def reading_lines(cli: CliContext, reading: ClaimReading) -> list[str]:
-    """What a find prints before it searches: the argument and need it read, or none, and the queries."""
+def reading_lines(cli: CliContext, reading: ClaimReading, since: date | None) -> list[str]:
+    """What a find prints before it searches: the argument and need it read, or none, the age limit and the
+    queries."""
     taxonomy = cli.services.argument_taxonomy()
     argument = taxonomy.find_argument(reading.argument) if reading.argument is not None else None
     if argument is None or reading.need is None:
@@ -210,6 +259,7 @@ def reading_lines(cli: CliContext, reading: ClaimReading) -> list[str]:
     else:
         need = taxonomy.family_of(argument).need(reading.need)
         lines = [f"Argument: {argument.id} ({argument.label})", f"Need: {need.id} ({need.label})"]
+    lines.append(age_limit_line(since))
     lines.append("Queries: " + " | ".join(reading.queries))
     if reading.warning is not None:
         lines.append(f"Warning: {reading.warning}")

@@ -684,6 +684,7 @@ class FederatedSearchService:
             ranked_candidates=state.ranked_candidates,
             articles=state.articles,
             further_ranked=state.further_ranked,
+            left_out_for_age=state.left_out_for_age,
             uncounted=uncounted,
             asked_together=state.asked_together,
             not_enabled=self._fan_out.not_enabled(request),

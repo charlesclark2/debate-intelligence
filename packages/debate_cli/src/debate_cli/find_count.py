@@ -55,6 +55,8 @@ class FindCount:
         self._meter = meter
         self.topic: str | None = None
         """The topic's id, once the command knows it is one."""
+        self.left_out_for_age: int | None = None
+        """How many older articles `find` left out for its date, 0 with none; None when it was not said."""
         self.line: FindLine | None = None
 
     def walked(self, report: BatchReport, *, found: int, short_text_characters: int) -> object:
@@ -85,6 +87,7 @@ class FindCount:
                 articles=articles,
                 measured=self._meter.finished(),
                 command_usd=self._cli.services.run_spend().usd(),
+                left_out_for_age=self.left_out_for_age,
             )
         except Exception:
             self.line = None

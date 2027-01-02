@@ -91,6 +91,7 @@ from typing import Annotated, Final, Self
 import yaml
 from pydantic import Field, ValidationError, field_validator, model_validator
 
+from debate_core.application.age_limit import leave_out_older
 from debate_core.application.federated_dedupe import MergedCandidate
 from debate_core.application.federated_ranking_features import (
     FEATURE_NAMES,
@@ -546,7 +547,9 @@ def rank_every_merged_candidate(
 
 class FederatedRankStage:
     """The rank stage: `merged_candidates` ordered into `ranked_candidates` and, past the request's
-    `max_results`, `further_ranked`. Nothing else is changed."""
+    `max_results`, `further_ranked`. A request that asks for it has the articles older than its `since` left
+    out between the two, so they take no place (:mod:`debate_core.application.age_limit`). Nothing else is
+    changed."""
 
     def __init__(self, config: FederatedRankingConfig, *, clock: Clock) -> None:
         self._config = config
@@ -576,5 +579,10 @@ class FederatedRankStage:
                 providers=set(self._config.provider_relevance.providers) & state.asked_together,
             ),
         )
+        since, left_out = state.request.filters.since, 0
+        if state.request.leave_out_older and since is not None:
+            ranked, left_out = leave_out_older(ranked, since.date())
         kept = state.request.filters.max_results
-        return state.evolve(ranked_candidates=ranked[:kept], further_ranked=ranked[kept:])
+        return state.evolve(
+            ranked_candidates=ranked[:kept], further_ranked=ranked[kept:], left_out_for_age=left_out
+        )

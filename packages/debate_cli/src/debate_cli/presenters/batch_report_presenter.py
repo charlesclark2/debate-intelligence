@@ -14,6 +14,9 @@ search is never silent, even when N cards were verified), then where the bundle,
 the report were written, and what the model calls cost: the cuts' and, when it is more, the whole
 command's, which `--max-cost` limits (v1-e08-t22).
 
+The status ROBOTS_DISALLOWED covers three cases, so each result that has it gets a line that says what is
+known (v1-e04-t12), in the words of its `details`.
+
 Under `find`'s and `search --auto-cut`'s table the first line says how many articles were tried, read and
 not read, and why the run stopped (v1-e43-t13). `daily --auto-cut` reads no more than its digest's results,
 and keeps its caption, `Stopped: ...`.
@@ -53,6 +56,7 @@ from debate_core.application.batch_cut_service import (
 )
 from debate_core.application.federated_search import partial_providers
 from debate_core.application.federated_search_types import SearchOutcome
+from debate_core.domain import AccessStatus
 
 __all__ = [
     "AUTO_CUT_SHORT_CODE",
@@ -258,7 +262,12 @@ def batch_report_table(
             for row, entry in zip(rows, report.entries, strict=True)
         ]
     articles = [_articles_line(report)] if report.limits is not None else []
-    below = [*articles, *(line for lines in warned.values() for line in lines), *footer]
+    robots = [
+        f"Result {entry.rank}: {'. '.join(entry.details)}."
+        for entry in report.entries
+        if entry.access_status is AccessStatus.ROBOTS_DISALLOWED
+    ]
+    below = [*articles, *robots, *(line for lines in warned.values() for line in lines), *footer]
     if report.unverified:
         below.append(
             f"{len(report.unverified)} UNVERIFIED card(s) are in the bundle's own section, "

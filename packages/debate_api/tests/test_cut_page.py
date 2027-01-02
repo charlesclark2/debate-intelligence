@@ -21,7 +21,7 @@ from debate_core.application.cut_jobs.finished_card import FinishedCard
 from debate_core.application.cut_jobs.model_company import ModelCompany
 from debate_core.application.cut_jobs.record import CutCost, CutFailure, CutStage, failure_message
 from debate_core.application.cut_jobs.spending import WEB_CUT_CAPS
-from debate_core.domain import Card, CitationField, CitationFieldSource, VerificationStatus
+from debate_core.domain import Card, Citation, CitationField, CitationFieldSource, VerificationStatus
 from debate_core.domain.citation import DatedCredential
 from debate_core.evidence.card_types import CardType
 from debate_core.evidence.manifest import SnapshotReference
@@ -29,6 +29,7 @@ from debate_core.retrieval.passage_check import MissingCount, PassageCounts, Tex
 from debate_core.testing.builders import build_card, build_citation, build_source_snapshot
 from debate_core.testing.fakes.clock_and_ids import FAKE_EPOCH
 
+from .page_parts import card_parts
 from .test_cut_job_routes import SENTENCE, TOPICS, UNTYPED, WORD_FILE, OpenCutting, as_answered
 
 HOSTILE: Final = "<script>alert(1)</script> \"quoted\" & 'more'"
@@ -46,6 +47,12 @@ def cutting(auth_world: Any) -> OpenCutting:
 
 def verified(**changes: Any) -> Card:
     return build_card(verification_status=VerificationStatus.VERIFIED, **changes)
+
+
+def confirmed_cite(**changes: Any) -> Citation:
+    """A cite with every part confirmed but those in `changes`."""
+    read_on = CitationField[datetime](value=FAKE_EPOCH, source=CitationFieldSource.RETRIEVAL, verified=True)
+    return build_citation(verified=True).evolve(accessed_at=read_on, **changes)
 
 
 def long_card() -> Card:
@@ -462,6 +469,73 @@ def test_a_finished_jobs_cut_page_shows_the_card_and_the_article_it_came_from(cu
     assert f'data-tub-copy="{path}/copy"' in page and f'href="{path}/card.docx"' in page
 
 
+CHECKED: Final = "An AI model chose this"
+TAG_AND_CITE: Final = ["card-tag", "card-cite-line"]
+TEXT_AND_ARTICLE: Final = ["card-text", "The article it came from", "article-facts"]
+LACKING: Final = PassageCounts((MissingCount(TextKind.HEADING, 1, 30),), may_be_only_an_abstract=True)
+WRITTEN: Final = CitationField[str](value="Keeper of stone", source=CitationFieldSource.MODEL, raw="its bio")
+
+
+@pytest.mark.parametrize(
+    ("role", "unsure", "end", "above", "about_the_cite"),
+    [
+        ("student", {}, {}, ["card-actions"], []),
+        ("student", {"author_credentials": CitationField[str]()}, {}, ["card-actions"], ["no-credentials"]),
+        (
+            "coach",
+            {"author_credentials": WRITTEN},
+            {"passage": LACKING, "every_word_underlined": True, "joins_distant_parts": True},
+            ["short-text", "missing-text", "joined", "every-word", "long-card", "card-actions"],
+            ["cite-check"],
+        ),
+        ("student", {}, {"joins_distant_parts": True}, ["joined"], []),
+        (
+            "student",
+            {"published_at": CitationField[datetime]()},
+            {"passage": LACKING, "every_word_underlined": True, "cite_gaps": ("published_at",)},
+            ["short-text", "missing-text", "every-word", "long-card", "Finish the cite", "cite-form"],
+            [],
+        ),
+        (
+            "student",
+            {"published_at": CitationField[datetime]()},
+            {"passage": LACKING, "cite_gaps": ("published_at",), "filled_in": {"no_date": "yes"}},
+            ["short-text", "missing-text", "long-card", "card-actions", "cite-change"],
+            [],
+        ),
+    ],
+    ids=["plain", "no-credentials", "every-warning", "joined", "cite-to-finish", "cite-changed"],
+)
+def test_a_cut_page_has_every_warning_then_the_box_then_the_tag_the_cite_and_the_text_together(
+    cutting: OpenCutting,
+    role: str,
+    unsure: dict[str, Any],
+    end: dict[str, Any],
+    above: list[str],
+    about_the_cite: list[str],
+) -> None:
+    """`v1-e42-t42`. Nobody can copy a card before its page has shown every warning. The form that finishes
+    a cite has the box's place."""
+    status = VerificationStatus.UNVERIFIED if "cite_gaps" in end else VerificationStatus.VERIFIED
+    card = card_of(751 if "passage" in end else 750).evolve(
+        citation=confirmed_cite(**unsure), verification_status=status
+    )
+    cutting.world.login.add_account("debater.one", role)
+    filled_in = end.get("filled_in")
+    ended = {"passage": PassageCounts(), **{name: end[name] for name in end if name != "filled_in"}}
+    path = finished(cutting, card, **ended)
+    if filled_in:
+        csrf_token = cutting.world.session_cookie().csrf_token
+        assert cutting.world.post(f"{path}/cite", filled_in, csrf_token=csrf_token).status_code == 200
+
+    page = markup(cutting, path)
+
+    assert card_parts(page) == [CHECKED, *above, *TAG_AND_CITE, *about_the_cite, *TEXT_AND_ARTICLE]
+    named = '<div class="card-actions" role="group" aria-labelledby="card-tag">'
+    assert page.count(named) == page.count("data-tub-copy=") == above.count("card-actions")
+    assert page.count("<h1") == 1
+
+
 @pytest.mark.parametrize(
     ("source", "said"),
     [
@@ -481,8 +555,7 @@ def test_a_cut_page_names_the_parts_of_the_cite_to_check_and_the_copy_does_not(
     cutting: OpenCutting, source: CitationFieldSource, said: str
 ) -> None:
     """The credentials have a year in the cite, as the worker's have (`v1-e42-t10`)."""
-    read_on = CitationField[datetime](value=FAKE_EPOCH, source=CitationFieldSource.RETRIEVAL, verified=True)
-    confirmed = build_citation(verified=True).evolve(accessed_at=read_on)
+    confirmed = confirmed_cite()
     written = CitationField[str](value="Professor of stone", source=source, raw="quals from the page's bio")
     dated = DatedCredential(credentials="Professor of stone", bio_year=2018)
     path = finished(
@@ -494,7 +567,6 @@ def test_a_cut_page_names_the_parts_of_the_cite_to_check_and_the_copy_does_not(
 
     assert said in words(page)
     assert page.count("Check the author") == 1
-    assert page.index("card-cite-line") < page.index("data-tub-cite-check") < page.index("data-tub-copy=")
     copied = cutting.world.browser.get(path + "/copy").text
     assert "Professor of stone (as of 2018)" in copied and "Professor of stone (as of 2018)" in words(page)
     assert not [word for word in ("confirm", "Check the", "AI model", "unverified") if word in copied]
@@ -517,7 +589,6 @@ def test_a_cut_page_says_no_credentials_were_found_and_the_card_is_given_without
         "This site found no credentials for the author. Look for them in the article, or look the author up."
     )
     assert said in words(page)
-    assert page.index("card-cite-line") < page.index("data-tub-no-credentials") < page.index("data-tub-copy=")
     copied, file = (cutting.world.browser.get(path + more) for more in ("/copy", "/card.docx"))
     assert (copied.status_code, file.status_code, file.content) == (200, 200, WORD_FILE)
     assert "Mara Quell" in copied.text and "credentials" not in copied.text
@@ -526,8 +597,6 @@ def test_a_cut_page_says_no_credentials_were_found_and_the_card_is_given_without
 
 
 def test_a_cut_page_says_so_where_the_article_named_no_author_or_date(cutting: OpenCutting) -> None:
-    from debate_core.domain import Citation
-
     bare = verified().evolve(citation=Citation())
     said = words(markup(cutting, finished(cutting, bare)))
 
@@ -639,11 +708,11 @@ def finished_for(cutting: OpenCutting, role: str, joins: bool | None, card: Card
 @pytest.mark.parametrize(
     ("role", "joins", "kept_back", "other_warnings"),
     [
-        ("student", True, True, ["cite-check", "short-text", "missing-text"]),
-        ("student", None, True, ["cite-check", "short-text", "missing-text", "every-word", "long-card"]),
-        ("student", False, False, ["cite-check", "short-text", "missing-text", "every-word", "long-card"]),
-        ("coach", True, False, ["cite-check", "short-text", "missing-text", "every-word", "long-card"]),
-        ("coach", None, False, ["cite-check", "short-text", "missing-text", "every-word", "long-card"]),
+        ("student", True, True, ["short-text", "missing-text", "cite-check"]),
+        ("student", None, True, ["short-text", "missing-text", "every-word", "long-card", "cite-check"]),
+        ("student", False, False, ["short-text", "missing-text", "every-word", "long-card", "cite-check"]),
+        ("coach", True, False, ["short-text", "missing-text", "every-word", "long-card", "cite-check"]),
+        ("coach", None, False, ["short-text", "missing-text", "every-word", "long-card", "cite-check"]),
     ],
     ids=["students", "students-unsaid", "students-other", "coachs", "coachs-unsaid"],
 )

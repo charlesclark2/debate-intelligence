@@ -486,8 +486,8 @@ def _back_link(params: QueryParams, search: ScreenedSearch) -> str | None:
 
 
 def card_page(caselist: str, cluster_id: str, request: Request) -> HTMLResponse:
-    """A card: the way back, its label, tag, cite, provenance and link out, Copy card, its text, and
-    every occurrence's line."""
+    """A card: the way back, the box with Copy card, its label, tag, cite, provenance and link out, its
+    text, and every occurrence's line."""
     back: str | None = None
     download_on = False
     try:

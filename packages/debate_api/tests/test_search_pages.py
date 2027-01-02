@@ -16,15 +16,18 @@ import logging
 import re
 from collections.abc import Iterator
 from contextlib import contextmanager
-from typing import Any
+from typing import Any, Final
 
 import pytest
 
 from debate_api.app import PRIVATE_NO_STORE
 from debate_api.search_pages import CAMP_LABEL
+from debate_core.application.card_download import CardDownloadService
 from debate_core.application.search_index_holder import SearchIndexHolder
 from debate_core.domain.evidence_search import SearchHit, SearchPage, SnippetSegment
 from debate_core.domain.search_index import SEARCH_INDEX_POINTER_KEY
+
+from .page_parts import card_parts
 
 PAGE_BUDGET = 150 * 1024
 """ADR-0019 (b) 1: a page weighs under 150 KB before the card body, its script and stylesheet included."""
@@ -348,19 +351,56 @@ def test_the_card_page_shows_the_label_tag_cite_line_counts_copy_card_and_every_
         'aria-describedby="copy-help">Copy card</button>'
     )
     assert copy in head
-    bar = head.split('<div class="card-actions">')[1]
+    bar = head.split('<div class="card-actions" role="group" aria-labelledby="card-tag">')[1]
     assert bar.startswith("\n" + copy)
     assert '<span id="copy-help" class="copy-help">' in bar
     assert (
         '<span class="copy-status" data-tub-copy-message role="status"></span>\n'
         '<div class="download-actions">' in bar
     )
-    assert bar.rstrip().endswith(
-        '<div class="download-status" data-tub-download-message role="status"></div>\n</div>\n</div>'
+    assert (
+        '<div class="download-status" data-tub-download-message role="status"></div>\n</div>\n</div>\n'
+        '<p class="card-label">' in bar
     ), "Copy card, then v1-e39-t08's Download .docx and Add to cart, in the one bar"
     occurrences = page.split('<ul class="occurrences">')[1].split("</ul>")[0]
     assert re.findall(r'<li class="provenance">(.*?)</li>', occurrences) == [FEATURED_LINE, OTHER_LINE]
     assert "1 more file. The search keeps who disclosed a card for its first five files only." in occurrences
+
+
+TOP: Final = ["card-actions", "card-label", "card-tag", "card-cite-line"]
+SHORT: Final = ["card-counts", "card-text"]
+LONG: Final = ["card-counts", "Read aloud", "help", "card-text card-read-aloud", "card-whole"]
+DISCLOSED: Final = ["Where it was disclosed", "occurrences"]
+
+
+@pytest.mark.parametrize("download_on", [True, False], ids=["download-on", "download-off"])
+@pytest.mark.parametrize(
+    ("path", "about_the_cite_and_text"),
+    [
+        (f"/cards/hsld26/{1:064x}", ["provenance", *SHORT]),
+        (WORLD_LINKED_PATH, ["provenance", "source-link", *SHORT]),
+        (f"/cards/hsld26/{4:064x}", ["provenance", *LONG]),
+        (f"/cards/hsxx25/{9001:064x}", ["card-season", "provenance", *SHORT]),
+    ],
+    ids=["short", "linked", "long", "earlier-season"],
+)
+def test_the_card_page_has_its_box_first_and_then_the_tag_the_cite_and_the_text_together(
+    season_world: Any,
+    monkeypatch: pytest.MonkeyPatch,
+    path: str,
+    about_the_cite_and_text: list[str],
+    download_on: bool,
+) -> None:
+    """`v1-e42-t42`. The box comes before the tag, so a screen reader hears the tag as the box's name."""
+    monkeypatch.setattr(CardDownloadService, "is_on", lambda *_: download_on)
+    season_world.signed_in_student()
+
+    page = season_world.browser.get(path).text
+
+    assert card_parts(page) == [*TOP, *about_the_cite_and_text, *DISCLOSED]
+    assert '<div class="card-actions" role="group" aria-labelledby="card-tag">' in page
+    assert page.count("<h1") == 1
+    assert ("data-tub-download=" in page) is download_on
 
 
 def test_the_card_page_renders_the_card_through_the_escaping_renderer(student: Any) -> None:

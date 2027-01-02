@@ -52,6 +52,14 @@ from debate_core.testing.virtual_time import run_in_virtual_time
 
 from .cards_with_warnings import EVERY_WARNING_FIELDS, assert_every_warning_is_under, warn_about_every_card
 from .ceiling_spending_bedrock import MODEL_CLAIM, usage_records
+from .robots_answers import (
+    NOT_KNOWN_WHICH,
+    REFUSED_PAGE,
+    ROBOTS_ANSWERS,
+    RobotsAnswer,
+    says_only_what_is_known,
+    transport_answering,
+)
 from .test_search_command import (
     EVIDENCE_WORD,
     NEWS_PAGE,
@@ -689,3 +697,31 @@ def test_a_find_whose_markup_answer_was_repaired_says_it_was_repaired_and_not_on
         if record.name == "debate_core.application.structured_output" and record.levelno >= logging.WARNING
     ]
     assert seen == [("structured output failed validation and was repaired", CARD_MARKUP_PROMPT_ID)]
+
+
+@pytest.mark.parametrize("answer", ROBOTS_ANSWERS)
+def test_the_list_of_articles_says_which_robots_case_kept_a_page_and_a_later_search_how_to_ask_again(
+    finding: Seams, tmp_path: Path, answer: RobotsAnswer
+) -> None:
+    """The article's record keeps the status alone, so a later search can't say which case it was."""
+    finding.articles = transport_answering(answer)
+    out, later = tmp_path / "find.docx", tmp_path / "later.docx"
+
+    shown = find_into(out, "--cards", "4")
+    shown_later = auto_cut(later, wanted=4)
+
+    (entry,) = [entry for entry in report_of(out)["entries"] if entry["url"] == REFUSED_PAGE]
+    (known,) = [entry for entry in report_of(later)["entries"] if entry["url"] == REFUSED_PAGE]
+    assert REFUSED_PAGE not in finding.articles.requested
+    for one in (entry, known):
+        assert (one["access_status"], one["reasons"]) == ("ROBOTS_DISALLOWED", ["SOURCE_NOT_ACCESSIBLE"])
+    assert entry["details"][0].startswith(answer.elsewhere)
+    assert says_only_what_is_known(answer, " ".join(entry["details"]))
+    assert known["details"][1] == NOT_KNOWN_WHICH
+    asks_again = "To ask the site again, give the page's link to `debate-research cut`"
+    assert [asks_again in " ".join(one["details"]) for one in (entry, known)] == [
+        answer.reason == "robots_unreachable",
+        True,
+    ]
+    for result, one in ((shown, entry), (shown_later, known)):
+        assert f"Result {one['rank']}: {'. '.join(one['details'])}." in " ".join(result.stdout.split())

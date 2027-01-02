@@ -593,14 +593,17 @@ def test_copy_card_writes_the_clipboard_inside_the_click_before_the_fetch_answer
     button = page.get_by_role("button", name="Copy card").bounding_box()
     status = page.locator("[data-tub-copy-message]").bounding_box()
     bar = page.locator(".card-actions").bounding_box()
-    text = page.locator(".card-text").bounding_box()
-    assert button is not None and status is not None and bar is not None and text is not None
+    tag = page.locator("h1").bounding_box()
+    counts, text = page.locator(".card-counts").bounding_box(), page.locator(".card-text").bounding_box()
+    assert button is not None and status is not None and bar is not None and tag is not None
+    assert counts is not None and text is not None
     assert status["y"] < button["y"] + button["height"] and button["y"] < status["y"] + status["height"]
     assert status["x"] > button["x"] + button["width"]
-    # The bar holds Copy card's row and, since v1-e39-t08, the download's row below it; the card's
-    # text starts directly under the bar.
+    # The bar holds Copy card's row and, since v1-e39-t08, the download's row below it. It is above the tag,
+    # and the card's text is under the lines about its cite without touching them (v1-e42-t42).
     assert bar["y"] < button["y"] and button["y"] + button["height"] < bar["y"] + bar["height"]
-    assert 0 < text["y"] - (bar["y"] + bar["height"]) < 40
+    assert bar["y"] + bar["height"] < tag["y"]
+    assert 8 <= text["y"] - (counts["y"] + counts["height"]) < 40
 
 
 def test_a_card_no_longer_in_the_index_is_not_copied_and_says_so(chromebook: Pilot) -> None:

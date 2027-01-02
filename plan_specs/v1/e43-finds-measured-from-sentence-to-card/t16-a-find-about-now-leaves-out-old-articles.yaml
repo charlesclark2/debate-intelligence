@@ -85,7 +85,7 @@ spec:
         The coach runs one uniqueness sentence on dev, and the articles tried are recent enough
         to speak to it. Counts only in the report (coach).
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

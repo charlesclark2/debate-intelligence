@@ -386,3 +386,21 @@ this report is ACCEPTED. A later review is appended after this one; this one is 
 - **Known, and left:** when a link to a note holds only the end of a number, as in "1,200" with only the "200" linked, that part still comes out. It touches what is before it, as the PM's rule says. No stored page is known to have it.
 - **The question: yes.** The script names the cards with a note's whole text itself, in the rest of this task. It does not hold up this merge.
 - **Order:** this merges before `v1-e09-t53`. The two conflict only in the opening docstring of `extraction.py`, and `v1-e09-t53` settles it.
+
+## PM review: the second part
+
+**Verdict:** ACCEPTED
+
+**Reviewed by / date:** PM (Claude), 2027-01-01
+
+**Notes:** Accepted, partial. The second part may merge, with one commit of mine. The Goal stays `InProgress` for the rest.
+
+- **One fault, fixed by the PM (3a929c9).** On a page that ends in a list of notes, a raised 1 that belongs to what follows it came out: "1/2 of the water" became "/2 of the water", and "1H tests" became "H tests". Dev keeps both. Now a raised number before a slash and a digit stays, and so does one with a space before it inside a sentence and a letter straight after it. Two rules, three test cases, each rule shown to be needed.
+- **The counts in this report are from before that commit.** A page where a mark is written in such a place now keeps all its unlinked marks. The next part counts the stored pages again first.
+- **Checked joined with dev at 1b630e7:** 890 tests over the extractor, its page modules and the list script, and, with my commit, the four extractor files again (305). I ran about 40 made-up pages. 12 rules broken on purpose were all caught.
+- **The added condition is right:** something on the page must call the list notes.
+- **Question 7: yes.** Marks that count up from 1 to one other address are this article's own, and they come out. At least three are needed, as built.
+- **Question 8: yes, in the rest of this task,** under the same conditions: the letters start at a, none is left out, the list has a note for each, and something calls it notes. A raised letter in a formula or after a number stays.
+- **Question 9: yes, in the rest of this task.** A first line that the library drops is the article's own text.
+- **Known, and left:** a list of marks written as words of a sentence and raised, as in "see her notes 1, 2 and 3", can lose its last one when they link to another article. No stored page is known to have it.
+- **The coach's rewritten list** isn't opened before the second marking.

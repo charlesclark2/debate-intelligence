@@ -125,6 +125,7 @@ from debate_core.retrieval.fetch_types import (
     HttpStatusError,
     NonPublicAddress,
     RobotsDisallowed,
+    RobotsRefusalReason,
     Timeout,
     TooLarge,
     TooManyRedirects,
@@ -132,6 +133,7 @@ from debate_core.retrieval.fetch_types import (
     UnsupportedScheme,
 )
 from debate_core.retrieval.json_ld import json_ld_nodes
+from debate_core.retrieval.robots_words import robots_sentence
 
 __all__ = [
     "ARTICLE_IN_PDF_REASON",
@@ -444,6 +446,9 @@ class AccessClassifier:
         )
         if error is not None and not isinstance(error, HttpStatusError):
             status, headline = _FETCH_ERRORS[type(error)]
+            if isinstance(error, RobotsDisallowed) and error.reason is not RobotsRefusalReason.DISALLOWED:
+                # Nobody has read the site's rules, so the reason may not say that they forbid the page.
+                return self._decision(status, f"{robots_sentence(error.reason)}. {error.message}", evidence)
             return self._decision(status, f"{headline}: {error.message}", evidence)
         code = fetched.status_code
         if code is None:

@@ -83,6 +83,13 @@ from debate_core.retrieval.passage_check import MissingText, PassageCheck, TextK
 from debate_core.testing.fakes.model_router import ScriptedModelRouter
 
 from .model_mode_hints import FAKE_HINT, LIVE_MODE_HINT, RECORD_HINT
+from .robots_answers import (
+    REFUSED_PAGE,
+    ROBOTS_ANSWERS,
+    RobotsAnswer,
+    says_only_what_is_known,
+    transport_answering,
+)
 
 runner = CliRunner()
 
@@ -887,6 +894,29 @@ def test_every_other_retrieval_status_exit_code_is_3_and_writes_nothing(
     assert error["details"]["canonical_url"] == url
     assert not out.exists()
     assert stored_cards(data_dir) == []
+
+
+@pytest.mark.parametrize("answer", ROBOTS_ANSWERS)
+def test_cut_and_fetch_say_which_robots_case_kept_the_page_from_being_fetched(
+    seams: Seams, out: Path, answer: RobotsAnswer
+) -> None:
+    for command, sentence in (
+        (["cut", REFUSED_PAGE, "--need", NEWS_NEED, "--output", str(out)], answer.in_cut),
+        (["fetch", REFUSED_PAGE], answer.elsewhere),
+    ):
+        seams.transport = transport_answering(answer)
+
+        result = runner.invoke(create_app(), ["--json", *command])
+
+        error = envelope(result)["error"]
+        assert error["message"].startswith(f"ROBOTS_DISALLOWED: {sentence}"), error["message"]
+        assert error["message"].endswith(f"({answer.reason})")
+        assert says_only_what_is_known(answer, error["message"] + error["hint"])
+        # What is fetched, the status and the exit code are the same in all three.
+        assert set(seams.transport.requested) == {"https://www.closed-stacks.example/robots.txt"}
+        assert (result.exit_code, error["code"]) == (ExitCode.RETRIEVAL_FAILURE, "SOURCE_NOT_ACCESSIBLE")
+        assert error["details"]["access_status"] == "ROBOTS_DISALLOWED"
+    assert not out.exists()
 
 
 JOURNAL_URL: Final = "https://www.meadow-studies.example/article/view/12"

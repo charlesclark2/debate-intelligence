@@ -356,3 +356,16 @@ WHOLE_NOTES: Final[dict[str, tuple[str, list[str]]]] = {
 def test_a_notes_whole_text_is_found_once_and_only_inside_a_sentence(place: str) -> None:
     line, notes = WHOLE_NOTES[place]
     assert whole_notes_in_sentences(parse_page(f"<html><body><p>{line}</p></body></html>")) == notes
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        "The ward used <sup>1</sup>/2 of the water.",
+        "The ward used <sup>1</sup>&frasl;2 of the water and <sup>2</sup>&frasl;3 of the land.",
+        "The ward ran <sup>1</sup>H and <sup>2</sup>H tests on the water.",
+    ],
+)
+def test_a_raised_number_that_belongs_to_what_follows_it_stays(said: str) -> None:
+    read = said.replace("<sup>", "").replace("</sup>", "").replace("&frasl;", "\u2044")
+    assert read in content_of(f"<p>{said}</p>", NOTES).text

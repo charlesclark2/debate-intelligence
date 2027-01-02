@@ -514,7 +514,7 @@ class FindRun:
     def out_of_money(self) -> bool:
         """Whether the limit has ended the run: it refused a call, or has less left than any card needs."""
         begun = self.folder.read_json(RUN_FILE)
-        if begun is not None and begun["refused_at_usd"] is not None:
+        if begun is not None and begun["refused_under_usd"] is not None:
             return True
         least = least_for_a_card(
             *_routes_and_prices(self.settings), cite_version=self.settings.models.cite_choose_version
@@ -528,7 +528,10 @@ class FindRun:
             shutil.rmtree(left_by_a_kill)
         if self.folder.read_json(RUN_FILE) is None:
             about = {"commit": commit, "tasks": dict(tasks), "pins": pins_of(self.settings)}
-            self.folder.write_json(RUN_FILE, {**about, "refused_at_usd": None})
+            self.folder.write_json(RUN_FILE, {**about, "refused_under_usd": None})
+        begun = self.folder.read_json(RUN_FILE)
+        if (begun["refused_under_usd"] or self.max_usd) < self.max_usd:  # a higher limit than refused it
+            self.folder.write_json(RUN_FILE, {**begun, "refused_under_usd": None})
         done = set(load_outcomes(self.folder))
         for find in finds:
             if find.number in done:
@@ -572,7 +575,7 @@ class FindRun:
             if why_not is not None:
                 if services.calls().refused == "per-run":
                     begun = self.folder.read_json(RUN_FILE)
-                    self.folder.write_json(RUN_FILE, {**begun, "refused_at_usd": spending.usd()})
+                    self.folder.write_json(RUN_FILE, {**begun, "refused_under_usd": self.max_usd})
                 return why_not
             line = find_line(
                 command="find",

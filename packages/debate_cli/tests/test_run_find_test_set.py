@@ -334,10 +334,14 @@ def test_a_call_whose_price_never_came_counts_as_the_most_it_can_cost(world: Wor
     assert row["unseen_usd"] > 0.05
     world.answers.before = lambda: None
 
-    code, printed = world.execute("--max-cost", str(row["unseen_usd"]))
+    less_than_two = str(row["unseen_usd"] * 1.9)
+    for _ in range(2):
+        code, printed = world.execute("--max-cost", less_than_two)
 
-    assert (code, world.outcomes()) == (1, [])
-    assert printed[-1].startswith("STOPPED AT THE LIMIT: 0 of 15")
+        assert (code, world.outcomes(), world.answers.needs) == (1, [], [])
+        assert printed[-1].startswith("STOPPED AT THE LIMIT: 0 of 15")
+
+    assert world.execute()[1][-1] == "FINISHED: 15 of 15 finds", "a higher limit goes on"
 
 
 @pytest.mark.parametrize("what", ["a model", "the network"])
@@ -400,7 +404,7 @@ def _a_task_missing(world: World) -> None:
 
 
 def _other_pins(world: World) -> None:
-    about = {"pins": {"card.select": "0.9.0"}, "refused_at_usd": None}
+    about = {"pins": {"card.select": "0.9.0"}, "refused_under_usd": None}
     PrivateFolder(world.folder / "find-run").write_json("run.json", about)
 
 

@@ -2326,5 +2326,25 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e09-t106-the-note-knows-an-author-cited-by-an-initial
+    - id: t107
+      kind: Task
+      name: 'A headline under an author''s name is not read as the author''s post'
+      description: >-
+        The older reader of a line under a name follows the rule of v1-e09-t103, so a headline
+        there gives no credential.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t107-the-older-reader-of-a-line-under-a-name-refuses-headlines.yaml
+        goalRef: v1-e09-t107-the-older-reader-of-a-line-under-a-name-refuses-headlines
+      dependsOn:
+      - t103
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t107-the-older-reader-of-a-line-under-a-name-refuses-headlines reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t107-the-older-reader-of-a-line-under-a-name-refuses-headlines
 status:
   phase: Pending

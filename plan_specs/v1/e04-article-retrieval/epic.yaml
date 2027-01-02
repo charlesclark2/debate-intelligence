@@ -354,10 +354,10 @@ spec:
         - v1-e04-t12-an-unreachable-robots-file-is-not-a-refusal
     - id: t13
       kind: Task
-      name: 'An open article is not refused as paywalled, and the site says why a page was not read'
+      name: 'The site says why it could not read a page, and guesses at no paywall'
       description: >-
-        An open article is not refused as paywalled, and the site tells a debater which of its
-        reasons stopped a page.
+        A debater whose article was not read is told which reason stopped it, and a paywall is
+        named only when one was found.
       inputs:
         specRef: plan_specs/v1/e04-article-retrieval/t13-an-open-article-is-not-refused-as-paywalled.yaml
         goalRef: v1-e04-t13-an-open-article-is-not-refused-as-paywalled

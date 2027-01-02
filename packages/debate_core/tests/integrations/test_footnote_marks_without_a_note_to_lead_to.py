@@ -334,7 +334,7 @@ def test_the_check_of_an_extract_still_names_a_word_lost_beside_a_mark_with_no_l
 # --------------------------------------------------------------------------------------------
 
 WHOLE: Final = "The act of 1931 set the second of the two rates."
-WHOLE_NOTES: Final = {
+WHOLE_NOTES: Final[dict[str, tuple[str, list[str]]]] = {
     "straight after its number": (
         f'It held<sup class="footnote-ref">1</sup><span class="footnote-note">{WHOLE}</span> for years.',
         [WHOLE],

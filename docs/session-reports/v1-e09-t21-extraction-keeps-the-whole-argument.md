@@ -6,9 +6,158 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t21-extraction-keeps-the-whole-argument.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t21-extraction-keeps-the-whole-argument.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t21-extraction-keeps-the-whole-argument` |
-| Session status | PARTIAL: the first part, as the PM ruled on 2026-12-28. `ac2` and the rest of the task are not built |
+| Session status | PARTIAL: the first part merged on 2026-12-29 (#1279), and the second part is built, as the PM asked. `ac2` and the rest of the task are not built |
 
 ## Summary
+
+**The second part is built, under extractor version `html-6`.** Over the 244 different web pages stored on this Mac, 538 more footnote marks come out, on 11 pages. No other character of any stored page changes.
+
+* **Raised numbers with no link** come out where they count up from 1 and the page ends in a list with a note for each: 330 marks on 5 pages.
+* **Links to a note the page does not have** come out when they are raised or in brackets: 208 marks on 6 pages.
+* **The card list names whole notes itself.** It finds both cards that were added by hand.
+* **The repeated sentence is fixed**, but no stored page had it. [My first report was wrong about that](#the-sentence-given-twice).
+* **Nothing to record.** No replayed request to `card.select` or `cite.choose` changes, and no golden file, old snapshot or card's verdict does.
+
+**For the PM to look at first:** 120 of the 538 marks rest on my reading of one word in the ruling, "another article". It is question 7 under [Questions for the PM](#questions-for-the-pm).
+
+## The second part, 2027-01-01
+
+The branch was level with dev at the start, and dev was merged in once more (`4ccd746`) before the final checks.
+
+### Before and after
+
+The stores have grown since December: 300 stored copies of 244 different pages, 30 of them new. On December's pages, today's `html-5` text is the same as December's.
+
+| | Before (`html-5`) | After (`html-6`) |
+|---|---|---|
+| Marks taken out | 3,201 on 56 pages | 3,739 on 63 pages: 3,105 numbers, 633 labels, 1 letter |
+| Marks left | 856 places on 32 pages | 318 places on 25 pages |
+| Any other change of text | | None |
+
+| Page | Why its marks come out | New marks |
+|---|---|---|
+| `a2ff67` | Raised, no link | 282 |
+| `34bfef` | Raised, no link | 38 |
+| `93bfa0` | Raised, no link | 8 |
+| `6645ea`, `e61cf9` | Raised, no link | 1 each |
+| `57c4d8` | Note not on the page | 63 |
+| `957457` (held out) | Note not on the page | 57 |
+| `14f8fb` | Note not on the page | 35 |
+| `6e1e7d` | Note not on the page | 30 |
+| `331d22` | Note not on the page | 22 |
+| `71676e` (held out) | Note not on the page | 1 |
+
+**I read all 480 new marks on the 9 pages behind no held-out card, each with the words around it. All are marks of notes, and none is a number the author wrote.** The 58 on the two held-out pages were counted by a script and not read.
+
+**What stays, by kind:**
+
+| Kind | Before | After | Places in cards after |
+|---|---|---|---|
+| A raised number or letter, no link, and nothing names it | 453 on 14 pages | 123 on 11 | 6 in 2 cards |
+| A link to a note the page does not have | 209 on 6 pages | 1 on 1 | 0 |
+| A plain number with no link | 94 on 3 pages | 94 on 3 | 0 |
+| Its whole note stands beside it in the sentence | 48 on 4 pages | 48 on 4 | 6 in 2 cards |
+| A plain number, a link to a note on the page | 40 on 5 pages | 40 on 5 | 1 in 1 card |
+| Other | 12 on 4 pages | 12 on 4 | 3 in 2 cards |
+
+The one link that stays (`[18]` on `57c4d8`) follows a comma inside its sentence, so by the first part's rule it may be a word of it.
+
+### Raised numbers with no link
+
+**The order.** Each number must be the one after the last. The list must come after the marks, have an entry with words for each, and be called notes by something: a heading such as "Notes" or "References", or the name the page gives it. Without that last condition an article's own numbered list would do.
+
+**A note used twice:** an unlinked number that comes a second time breaks the order, so every unlinked raised number on that page stays. The second one may be a power after a unit or symbol the rules do not know, and nothing on the page tells them apart. A linked mark may repeat, because its own link says what it is. No stored page's marks stay for this reason.
+
+**The 123 that stay:**
+
+| Page | Places | Why |
+|---|---|---|
+| `878c2e` | 46 | No list on the page |
+| `64de0d` | 19 | The numbers skip 102, and the list has 164 notes for marks that go to 165 |
+| `a2ff67` | 16 | Letters a to p, and the ruling speaks of numbers: question 8 |
+| `42f72b` | 4 | The only list is the article's own five recommendations |
+| 7 others | 38 | Powers, fractions, units and words of a sentence |
+
+### Links to a note the page does not have
+
+The address must name a note by the rule the first part already had. A plain number or a label stays, and so does an address that names a figure, a table, a section, a page or another article. Two kinds of address lead off the page and still count as this article's own notes:
+
+* **A page of notes beside it**, called "notes.html": 87 marks on 3 pages.
+* **The same article at its other address**, known by at least three marks that count up from 1 to that one address: 120 marks on 2 pages. That is question 7.
+
+**v1-e09-t75's cases that changed: 4, all in `test_formulas_and_raised_numbers.py`, and all a raised link to a note its page does not have.**
+
+| Test | Case | Before | After |
+|---|---|---|---|
+| `test_extract_writes_a_raised_number_as_a_power_only_when_it_is_one_in_a_formula` | with a note after it | "grew by 1.05^8 5 over that time" | "grew by 1.05^8 over that time" |
+| The same | a mixed fraction with a note after it | "rose 5 1/2 7 feet" | "rose 5 1/2 feet" |
+| `test_a_note_the_page_marks_a_unit_and_a_degree_are_unchanged_and_not_named_beside_a_formula` | a linked note after brackets | "half (45%)7" | "half (45%)" |
+| The same | a linked note after a day | "on September 114" | "on September 11" |
+
+### The sentence given twice
+
+**No stored page has this fault.** My first report said 5 places on `64de0d` and `c95e8a` do. That was wrong: two of the page's own notes say the same words, and one is a pull quote. Over all 244 pages, no sentence stands more often in the text than on its page.
+
+**On made-up pages it is real.** For `<div>one<br>two</div>` the library can drop "one", and the step that puts text back then put in "one two", so "two" came twice. Now only the words before what the library kept go in. Of 1,500 made-up pages, 68 repeated a sentence before and 3 do now: those 3 have another block after the lines. The fix changes no stored page.
+
+**A related loss, which I did not touch.** In the same shape, when the first line is no longer than the rest, it is not put back at all. The missing-text check names it. On the stored pages I could read, no article text is lost this way. What the search found was the entries of one reference list, a pull quote whose words are in the text anyway, and a line about how signatures were checked. Two places are on a held-out page (`f96195`), and I did not read them. It is question 9.
+
+### The card list
+
+`scripts/list_cards_missing_text.py` has a section "Cards with a footnote's whole text in a sentence", and prints how many. Run on the dev store, it finds the same 2 cards I added by hand, and no other: `01MADY22276Z4X48RGVQ8QPXSN` with 1 note and `01MATAETNZAH6RTYSV0TRHJF8A` with 3.
+
+The coach's list is written again at the same place. 50 cards are worth cutting again, against 49 before, and 45 of them lack nothing else. A run takes about 90 seconds.
+
+### The model's requests
+
+All replays ran with the model off, once under dev's extractor and once under this one. Every report and detail is identical.
+
+| Replay | Cards |
+|---|---|
+| `card.select` and `card.markup`, dev golden cards | 27 cards, 54 calls, and the committed report reproduces |
+| `cite.choose` 1.1.0, dev golden cards | 20 |
+| `cite.choose` 1.1.0 as the web cut asks, dev golden cards | 20. One has no recorded answer, under both |
+| `cite.choose` 1.1.0, the second set | 13 |
+
+The held-out cards were not replayed. A golden card's `card.select` request is made from its stored snapshot, which does not change. On the stored pages whose text changed, the extract that `cite.choose` would see is the same, and `card.select` would see the new text in a new cut.
+
+**Stored cards.** All 216 keep their verdict and its reasons. The missing-text check says of the 179 web cards what it said before.
+
+### Found on the way, and fixed
+
+**A bold heading ran into its sentence when the sentence ended in a mark that came out.** This was in the first part's heading rule. It showed on `a2ff67`, where one heading would have run in under the new rules. It changed no stored page under `html-5`.
+
+### Checks for the second part
+
+| Check | Result |
+|---|---|
+| Tests first, at `3ef4f86`, before any code | 33 failed, 151 passed. The cases that must stay passed already, so they were proved by breaking the rules |
+| 20 rules broken on purpose, one at a time | 20 caught. 5 were missed at first, and a case was added for each |
+| The four changed extractor test files | 302 passed |
+| `packages/debate_core/tests/integrations` and `tests/retrieval`, the tests named for pages, lists, extraction, formulas and footnotes | 1,573 passed |
+| ruff, ruff format, lint-imports, thin handlers, links, command blocks, docs descriptions, `validate_specs.py` | All pass |
+| pyright on the whole project | 0 errors |
+| Affected set, `--run --slow` | Finished inside the 600 seconds: 5,638 fast tests and 12 slow ones pass. After it started, one test table got a type annotation, and its file was run again |
+
+Left to the pull request's CI: `tests/smoke` and `packages/debate_cli/tests/bucket_mode` (209 tests), and the slow tests the runner leaves out by name: the planted breaks of `affected_tests`, LibreOffice, and two that need the Lambda image. No file in any of them was changed.
+
+| Tests added | Tests removed | Seconds added |
+|---|---|---|
+| 66: 61 in the new `test_footnote_marks_without_a_note_to_lead_to.py`, 4 in `test_html_extractor_set_off_text.py`, 1 in `test_footnote_marks_and_headings.py`. One card was added to the list script's test | 1: the first part's case that a link to a missing note stays | About 1 |
+
+More than 25, because this is evidence text: 52 are single lines of a table, each a mark that must go or a number that must stay.
+
+### Files changed in the second part
+
+* **`debate_core/integrations`:** new `page_note_lists.py`, which holds the rule for a page's list. `page_notes.py`, `page_formulas.py`, `page_blocks.py`, `page_headings.py` and `html_extractor.py` changed.
+* **`scripts/list_cards_missing_text.py`** and its test.
+
+### Deviations in the second part
+
+* **`ac3` says v1-e09-t75's tests pass unedited.** Four of its cases are edited, as the PM's second ruling allows.
+* **Something must call the list notes.** The ruling asks only for a numbered list at the page's end. I added this because the PM's own case, a numbered list that is part of the article, cannot be told apart without it. `42f72b` is such a page: without the condition its 4 numbers would come out by the article's own list of five recommendations.
+
+## The first part, 2026-12-29
 
 A footnote's mark now comes out of a web article when the page shows it leads to a note, and a bold heading stands on its own line. Both are in extractor version `html-5`.
 A plain number that is a word of its sentence now stays, as the PM's review of 2026-12-29 asks: [The fault the review found](#the-fault-the-review-found).
@@ -192,7 +341,7 @@ More than 25, because this is evidence text: 55 are single lines of a table, eac
 
 ## Questions for the PM
 
-**Answered by the PM on 2026-12-29.** 1 to 3 are in the spec as dated notes.
+**Answered by the PM on 2026-12-29.** 1 to 3 and 6 are in the spec as dated notes.
 
 | Question | Answer |
 |---|---|
@@ -201,10 +350,13 @@ More than 25, because this is evidence text: 55 are single lines of a table, eac
 | 3. A note's whole text in the sentence: 48 places on 4 pages, in 2 cards | No, both stay. No text inside a card is left out, and here the page shows the reader that text. The cards with one stay named on the coach's list |
 | 4. Is "[12]" that links to a reference list a footnote's mark? | Yes, as built |
 | 5. May this merge with `--partial`? | Yes, once this fix is reviewed and CI is green |
+| 6. Should the script name the cards with a note's whole text itself? | Yes, in the rest of this task. Done in the second part |
 
-**One new question.**
+**New questions, from the second part.** None holds up the merge.
 
-6. **Should the script name the cards with a note's whole text itself?** I added the 2 by hand, so writing the list again leaves them out. *Recommendation:* yes, in the rest of this task. It does not hold up this merge.
+7. **May marks that lead to the same article at its other address come out?** On `57c4d8` and `957457` every mark links to one other address, and the marks count up from 1: 120 marks. The ruling says an address that names another article stays, and I read this as the same article. I can see that on `57c4d8`, and `957457` is behind a held-out card, so I did not read it. *Recommendation:* yes, keep it.
+8. **May raised letters with no link come out by the same two conditions?** `a2ff67` has 16, a to p in order, and ends in a list headed "Substantive Notes" with an entry for each. *Recommendation:* yes, in the rest of this task, when the letters start at a, none is left out and the list has a note for each.
+9. **Should a first line the library drops be put back when it is the shorter one?** It is lost on made-up pages, and the missing-text check names it. *Recommendation:* yes, in the rest of this task, beside the work on recall. No stored article I could read needs it today.
 
 ## Operator follow-ups
 
@@ -212,7 +364,7 @@ None.
 
 ## Follow-up work
 
-* **Some text is there twice, and was before this task:** 5 places on 2 pages (`64de0d` 4, `c95e8a` 1). A `<div>` that opens with loose text and a line break gives its last sentence again. For the rest of this task, or one of its own.
+* **Text given twice:** done in the second part. [The pages named here did not have the fault](#the-sentence-given-twice).
 * **The rest of v1-e09-t21:** fast, favor_precision, the 250-character fallback, navigation paragraphs and `ac2`.
 
 ## PM review

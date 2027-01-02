@@ -29,15 +29,18 @@ spec:
     internal link and an answer, with made-up sentences for each pair; what happens to a
     counterplan's solvency and to an answer that says a plan doesn't solve; what the cutter is
     told, and how that is measured when few golden cards may be solvency; and the cost of any
-    recording. It starts from the coach's counts: how many test sentences were solvency, and
-    what the rule of v1-e43-t09 called them.
+    recording. It starts from the counts of 2027-01-02: 3 of the 20 test sentences were
+    solvency, and v1-e43-t09's rule called one a link and one an internal link, and gave one no
+    type. That rule was right on 8 of 20 in all and is not used, so a need the model names is no
+    proof of the kind of card.
     **If too few solvency cards exist to measure a prompt by,** the proposal says so and builds
     the need and the name first, with the cut untyped as today. A type the cutter has no
     guidance for is never passed to it as another type. A student still names the type on the
     page, and none is guessed there.
     **When.** After v1-e43-t09's count and v1-e43-t02's paid run, because a new need changes
     what a find searches for, and that run is the baseline. It never runs beside v1-e43-t06,
-    t07, t09 or t11, or a task that changes the students' form.
+    t07, t11, t16 or t19, or a task that changes the students' form. **Answers are not part of
+    this.** They are on the list the model reads, and v1-e43-t19 lets the coach name the type.
   priority: 3
   constraints:
     packages:

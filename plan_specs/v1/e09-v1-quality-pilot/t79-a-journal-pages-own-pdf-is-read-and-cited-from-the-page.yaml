@@ -67,6 +67,12 @@ spec:
     and only counts are recorded. The graph does not hold this wait, because v1-e43-t02 ships in
     a later release. If it is built, that is after v1-e43-t02's first part and v1-e09-t101.
     **Nothing waits for it while it is held:** v1-e09-t102 goes ahead in its own turn.
+    (PM ruling, 2027-01-02.) **CANCELLED: the count came back under the bar set before the
+    run.** v1-e43-t02's run over the 20 test sentences tried 82 articles, and none ended at "The
+    page only shows the article as a PDF". The bar was 1 in 20. So the free check isn't run and
+    nothing is built. A page like that is still refused with v1-e09-t70's reason, which tells
+    the reader to use the PDF's own link. The run covers 20 sentences, so it shows that such
+    pages are rare in a find and not that they never come.
   priority: 2
   constraints:
     packages:
@@ -131,7 +137,7 @@ spec:
         A page that is cut today, with or without a PDF beside it, is cut the same way, and the
         43 cite cards keep their cites, by tests and a replay with no request.
 status:
-  phase: Blocked
+  phase: Cancelled
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

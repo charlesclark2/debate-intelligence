@@ -502,5 +502,26 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e43-t18-solvency-is-a-kind-of-card
+    - id: t19
+      kind: Task
+      name: 'A find takes the card type the coach gives it'
+      description: >-
+        A find takes an optional card type and passes it to the cutter. With none given, it cuts
+        as it does today.
+      inputs:
+        specRef: plan_specs/v1/e43-finds-measured-from-sentence-to-card/t19-a-find-takes-the-card-type-the-coach-gives.yaml
+        goalRef: v1-e43-t19-a-find-takes-the-card-type-the-coach-gives
+      dependsOn:
+      - t02
+      - t09
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e43-t19-a-find-takes-the-card-type-the-coach-gives reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e43-t19-a-find-takes-the-card-type-the-coach-gives
 status:
   phase: Pending

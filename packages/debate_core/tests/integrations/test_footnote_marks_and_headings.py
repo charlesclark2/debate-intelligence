@@ -415,6 +415,9 @@ HEADED: Final = {
         f'<span style="font-weight: 700">What the</span> <b>data say</b><br><br>{SENTENCE}'
     ),
     "with a note's mark": f'<strong>{HEADING}<sup><a href="#fn3">3</a></sup></strong><br>{SENTENCE}',
+    "before a sentence with a note's mark after it": (
+        f'<strong>{HEADING}</strong><br>{SENTENCE}<sup><a href="#fn3">3</a></sup>'
+    ),
 }
 
 
@@ -424,7 +427,8 @@ def test_extract_puts_a_bold_heading_on_its_own_line(headed: str) -> None:
 
 
 def test_extract_puts_a_heading_between_two_sentences_of_one_paragraph_on_its_own_line() -> None:
-    block = f"<p>{REST}<br><br><strong>{HEADING}</strong><br>{SENTENCE}</p>"
+    mark = '<sup><a href="#fn3">3</a></sup>'
+    block = f"<p>{REST}{mark}<br><br><strong>{HEADING}</strong><br>{SENTENCE}</p>"
     assert extracted(block) == (*OPENING, REST, HEADING, SENTENCE, *CLOSING)
 
 

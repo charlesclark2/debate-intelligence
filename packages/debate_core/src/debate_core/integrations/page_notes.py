@@ -67,6 +67,7 @@ __all__ = [
     "is_hidden",
     "is_marked_as_a_note",
     "kinds_of",
+    "whole_notes_in_sentences",
 ]
 
 # --------------------------------------------------------------------------------------------
@@ -481,15 +482,15 @@ def _is_a_word_of_its_sentence(before: str, after: str, *, raised: bool, plain: 
     return _WORDS_BEFORE_A_NAME.search(before) is not None or _INSIDE_A_SENTENCE.search(before) is not None
 
 
-def _has_its_note_beside_it(mark: HtmlElement) -> bool:
-    """Whether its note's whole text stands in the sentence, around the mark or straight after it."""
+def _its_note_beside_it(mark: HtmlElement) -> HtmlElement | None:
+    """Its note, when the note's whole text stands in the sentence, around the mark or straight after it."""
     element = mark
     while True:
         above = element.getparent()
         if above is None or tag_of(above) in BLOCKS:
             break
         if is_a_note_inside_a_sentence(above):
-            return True
+            return above
         element = above
     element = mark
     while not (element.tail or "").strip():
@@ -497,15 +498,30 @@ def _has_its_note_beside_it(mark: HtmlElement) -> bool:
         if following is None:
             following = element.getparent()
             if following is None or tag_of(following) in BLOCKS:
-                return False
+                return None
         elif tag_of(following) in BLOCKS:
-            return False
+            return None
         elif is_a_note_inside_a_sentence(following):
-            return not is_hidden(following)
+            return None if is_hidden(following) else following
         elif tag_of(following) is not None and shown_text(following):
-            return False
+            return None
         element = following
-    return False
+    return None
+
+
+def whole_notes_in_sentences(tree: HtmlElement) -> list[str]:
+    """What each note says whose whole text a page sets where its number stands, in the page's order."""
+    notes: dict[HtmlElement, None] = {}
+    for element in tree.iter():
+        if tag_of(element) is None or tag_of(element) in BLOCKS | NOT_SHOWN:
+            continue
+        text = _short_text(element)
+        if text is None or not _says_a_mark(text):
+            continue
+        note = _its_note_beside_it(element)
+        if note is not None and _stands_inside_a_sentence(note):
+            notes.setdefault(note)
+    return [shown_text(note) for note in notes]
 
 
 @dataclass(slots=True)
@@ -548,8 +564,8 @@ class _Group:
         if not stands_out and any(piece.must_stand_out for piece in self.line[self.first : self.last + 1]):
             return False
         plain = not raised and not self.in_brackets and any(map(_is_plain, self.marks))
-        return not _is_a_word_of_its_sentence(before, after, raised=raised, plain=plain) and not any(
-            map(_has_its_note_beside_it, self.marks)
+        return not _is_a_word_of_its_sentence(before, after, raised=raised, plain=plain) and all(
+            _its_note_beside_it(mark) is None for mark in self.marks
         )
 
     def set_apart(self) -> HtmlElement:

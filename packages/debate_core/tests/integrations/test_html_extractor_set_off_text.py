@@ -413,14 +413,14 @@ def answers(count: int) -> tuple[str, ...]:
 
 LOOSE_TEXT: Final = {
     "two lines": ("<div>{0} <br>{1}</div>", ("{0}", "{1}")),
-    "three lines": ("<div>{0} <br><br>{1}<br>{2}</div>", ("{0} {1}", "{2}")),
+    "three lines": ("<div>{0} <br><br>{1}<br>{2}</div>", ("{0}", "{1}", "{2}")),
     "a quotation in the last": ("<div>{0} <br>\u201c{1}\u201d</div>", ("{0}", "\u201c{1}\u201d")),
 }
 
 
 @pytest.mark.parametrize("lines", LOOSE_TEXT)
-def test_extract_gives_the_last_line_of_loose_text_once(lines: str) -> None:
-    """The library keeps only what follows the last line break, so what stands before it is put back alone."""
+def test_extract_gives_each_line_of_loose_text_once(lines: str) -> None:
+    """The library keeps what follows the first line break, so what stands before it is put back alone."""
     block, kept = LOOSE_TEXT[lines]
     texts = (
         "Quell wrote both of the reports on the older levee by hand, and sent them to the ward in May.",
@@ -432,6 +432,12 @@ def test_extract_gives_the_last_line_of_loose_text_once(lines: str) -> None:
         *(text.format(*texts) for text in kept),
         *CLOSING,
     )
+
+
+def test_extract_keeps_what_the_page_itself_says_twice() -> None:
+    boxed = "Quell wrote both of the reports on the older levee by hand. It paid in full."
+    block = f"<blockquote>{boxed}</blockquote><p>It paid in full.</p>"
+    assert extracted(article_with(block)) == (*OPENING, boxed, "It paid in full.", *CLOSING)
 
 
 def test_extract_does_not_repeat_a_long_list_whose_items_are_alike() -> None:

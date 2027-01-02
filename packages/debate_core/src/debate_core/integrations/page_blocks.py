@@ -77,6 +77,7 @@ from debate_core.retrieval.passage_check import (
     TextKind,
     Uncheckable,
     align_words,
+    word_places,
     words_of,
 )
 
@@ -1296,6 +1297,9 @@ def put_back(tree: HtmlElement, paragraphs: Sequence[str], places: Places | None
         if before < following and not copies.is_said(index):
             copies.say(index)
             after.setdefault(before, []).append(reading.runs[index])
+    found_at: dict[int, list[int]] = {}
+    for at, kept in reading.matched.items():
+        found_at.setdefault(paragraph_of[kept], []).append(at)
     filled: list[str] = []
     for index, text in enumerate(paragraphs):
         filled.append(text)
@@ -1303,8 +1307,45 @@ def put_back(tree: HtmlElement, paragraphs: Sequence[str], places: Places | None
             put_in = _without_doubles(
                 after[index], before=text, following=paragraphs[index + 1], holds_kept=reading.holds_kept
             )
-            filled.extend(run.written for run in put_in)
+            filled += [run.written for run in put_in]
+            if put_in:
+                kept = _kept_from_it(put_in[-1], paragraphs[index + 1 :], found_at, first=index + 1)
+                filled[-1] = _without_its_kept_end(put_in[-1], kept)
     return tuple(filled)
+
+
+def _kept_from_it(
+    run: Run, following: Sequence[str], found_at: Mapping[int, Sequence[int]], *, first: int
+) -> Iterator[str]:
+    """The next paragraphs, as long as their words are found nowhere on the page but in `run`."""
+    own = _positions(run)
+    for index, paragraph in enumerate(following, start=first):
+        if any(at not in own for at in found_at.get(index, ())):
+            return
+        yield paragraph
+
+
+def _without_its_kept_end(run: Run, following: Iterable[str]) -> str:
+    """What a run says before those last words of it that the library kept as the paragraphs after it.
+
+    Of loose text in a `div`, "one<br>two<br>three", the library drops only what stands before the first
+    line break. Its "two" and "three" are found nowhere else on the page.
+    """
+    kept: list[str] = []
+    opens_with = ""
+    its_end = 0
+    for paragraph in following:
+        if not kept:
+            opens_with = next((paragraph[:start] for start, _ in word_places(paragraph)), "")
+        kept += words_of(paragraph)
+        if len(kept) >= len(run.words):
+            break
+        if run.words[-len(kept) :] == kept:
+            its_end = len(kept)
+    if not its_end:
+        return run.written
+    start = word_places(run.written)[-its_end][0]
+    return run.written[:start].rstrip().removesuffix(opens_with).rstrip()
 
 
 def _without_doubles(

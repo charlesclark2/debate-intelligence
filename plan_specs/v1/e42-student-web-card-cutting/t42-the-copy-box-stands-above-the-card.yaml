@@ -72,7 +72,7 @@ spec:
       description: >-
         The coach has seen pictures of the pages, made with made-up cards, before the merge.
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

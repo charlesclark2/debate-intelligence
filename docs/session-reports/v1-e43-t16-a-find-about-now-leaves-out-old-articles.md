@@ -2,37 +2,106 @@
 
 | | |
 |---|---|
-| Task | `v1-e43-t16-a-find-about-now-leaves-out-old-articles` — A find for a sentence about now leaves out articles too old to support it |
+| Task | `v1-e43-t16-a-find-about-now-leaves-out-old-articles` — A find can be asked to leave out old articles |
 | Spec | [`plan_specs/v1/e43-finds-measured-from-sentence-to-card/t16-a-find-about-now-leaves-out-old-articles.yaml`](../../plan_specs/v1/e43-finds-measured-from-sentence-to-card/t16-a-find-about-now-leaves-out-old-articles.yaml) |
 | Epic / release | `v1-e43-finds-measured-from-sentence-to-card` / `v1.10` |
 | Branch | `task/v1-e43-t16-a-find-about-now-leaves-out-old-articles` |
-| Session status | PARTIAL: the proposal is revised for v1-e43-t09's count and waits for the PM's ruling. Nothing is built or counted <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | PARTIAL: step 1, `find --since`, is built. The web cut's half of ac4 and the coach's ac5 are open <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
-**This is the proposal alone, in its second version.** v1-e43-t09's count of 2027-01-02 broke the first one, which let the
-model's need hide articles by itself. Only this report changed: no code, test, script, prompt or setting. I made no model
-call and no request to a source, and I didn't open the coach's folders. The Goal stays `InProgress`.
+**Step 1 is built: `find --since DATE`.** The debater gives a date. The sources are asked for it, and older articles that
+still come are left out before the list is cut to 20. The find says how many, and never moves the date.
 
-**What I recommend: build the option alone.** The debater gives a date, `find --since 2026-11-04`, and older articles are
-left out. The students' form gets the same date. With no date, a find lists what it lists today. Nothing is guessed.
+**With no date, a find is as it was.** It asks the same and lists the same articles in the same order. I pinned that on the
+code from before the change (`88d84e1`). It prints one new line, which says that a date can be given.
 
-**Why not a rule that guesses:**
-- **The test set can stop such a rule, but it can't clear one.** The model read uniqueness in 4 of the 20 sentences, so the
-  rule can speak on at most 4. Four right out of four would still allow half its calls to be wrong.
-- **It would seldom help.** It needs uniqueness and a word such as "now", and many sentences about now
-  have no such word.
-- **The option also covers answers,** which the model never names.
+**Not changed:** `search`, `search --auto-cut`, `daily` and the web cut. No prompt, pin or ranking weight changed. I made no
+model call and no live request, and I didn't open the coach's folders.
 
-**What the option costs:** the debater has to think of it. So every find without a date says that it can be given one.
+**This merges as partial.** The Goal stays `InProgress`, because two things are open:
+- **ac4's web half** is step 2, a second pull request.
+- **ac5** is [the coach's one find](#the-coachs-check-for-ac5), after this is on dev.
 
-**If you still want a rule,** [part 1](#1-when-a-sentence-is-about-now) says what must agree, and [part 7](#7-the-count) has
-the coach's question and the count. One sentence wrongly called about now ends the rule.
+**For the PM:** there is [one question](#questions-for-the-pm), on how a find ends when a source failed and nothing is
+left. Part of the affected set was [left to CI](#checks).
 
-**The spec would need new wording,** because ac1 to ac3 and one forbidden line assume a rule.
-[The wording I suggest](#what-the-spec-would-say) is ready to copy.
+## The PM's rulings of 2027-01-02
+
+The PM accepted the proposal as it stood at `5a2d32e`, and ruled:
+
+1. **The option alone.** No rule, no count, and no marks by the coach.
+2. **If a rule ever comes back,** it is its own task, and one wrong call ends it.
+3. **The suggested wording goes into the spec:** the title, ac1 to ac5, the forbidden line and the packages. The description
+   and the plan's text change to match. A comment says that the PM ruled it. The task's id and file name stay.
+4. **The sources are asked for the date,** and older articles that still come are left out. Undated articles that come are
+   kept.
+5. **Part 6's words hold for `find`, with one change:** with no date, `Left out for age` is not printed. With a date it
+   always is, also when it is 0. The coach is being asked to approve the words, and the PM sends any change.
+6. **The tool never moves the date.**
+
+**The PM's conditions for step 1:**
+- With no `--since`, the requests, the articles and their order are today's, and only the one line is new.
+- `search`, `search --auto-cut`, `daily` and the web cut don't change, and a test shows that `search --since` gives what it
+  gave.
+- Older articles are left out before the cut to 20.
+- A date is read as the latest day it can mean. Today is allowed. A date in the future, or one that isn't a date, is an error
+  before anything is asked or paid for.
+- With none left, the find ends as one that found nothing, and no model is asked to cut. Its line of counts is still
+  written.
+- The count stands beside the stages. An older line says "not recorded" and never 0. The line has no date, title or word of
+  the sentence. `add_up_finds` shows it, and older lines still add up.
+- The guide says when to give a date and which.
+- v1-e43-t19 adds `--type` after this.
+
+## What was built
+
+| File | Change |
+|---|---|
+| `application/age_limit.py`, new | The latest day a date can mean, and leaving older articles out |
+| `federated_search_types.py`, `federated_ranking.py`, `federated_search.py` | A search request can ask for that. Only `find --since` does |
+| `commands/find.py`, `presenters/find_age_presenter.py` (new) | The option, its errors and its lines |
+| `find_count.py`, `find_stages.py`, `finds_added_up.py`, `scripts/add_up_finds.py` | The count of articles left out |
+| `docs/guides/find-the-card.md` | When to give a date, and which |
+| The task's spec, and its two lines in `epic.yaml` | Ruling 3 |
+
+**How it behaves where the rulings left room:**
+- **`Only 6 articles are from ...`** counts articles with a date, and is printed under 10. Undated ones have their own line.
+- **No article with a date is left, but undated ones are:** the find says that none was found from that date on, and goes on
+  with the undated ones.
+- **No source answered:** the find says how many it left out, and doesn't suggest an earlier date.
+- **The line of counts:** a `find` with no date records 0. `search --auto-cut` and the web record nothing, so they are shown
+  as "not recorded".
+- **The report:** `claim.age_limit` has the date and the counts. It is there only when a date was given.
+- **"Today"** is the day in UTC, as in the rest of the tool. In the United States that is never behind the local day.
+
+## The coach's check for ac5
+
+**After this is merged and the coach's Mac has a dev build with it.** One find about something current, in the coach's own
+words or the made-up sentence below. The block stops on a Wednesday and if the installed build has no `--since`.
+
+```bash
+if [ "$(date +%u)" = 3 ]; then echo "STOP: not on a Wednesday; nothing was asked"
+elif ! debate-research find --help | grep -q -- --since; then echo "STOP: this build has no --since yet; nothing was asked"
+elif ! aws sts get-caller-identity --profile debate-dev-bedrock > /dev/null 2>&1 && ! aws sso login --profile debate-dev-bedrock; then echo "STOP: the AWS sign-in failed; nothing was asked"
+else DEBATE_ENV=dev DEBATE_MODEL_MODE=live debate-research find "The Senate is short of the votes to pass national health insurance" --topic policy-2026-27-nhi --since 2026-11-03 --cards 1 --max-cost 0.50 --output ~/Desktop/find-about-now.docx
+fi
+```
+
+- **Cost:** about $0.15, which was the middle of six real finds (v1-e43-t02). `--max-cost` allows at most $0.50.
+- **Time:** one to three minutes (estimated).
+- **Good looks like:**
+  - `Age limit: 2026-11-03, the date you gave.` is printed before the search, and `Left out for age:` after it, with a number.
+  - No article in the list has a day before 2026-11-03. `2026`, `2026-11` and `undated` are allowed.
+  - The coach says that the articles tried are recent enough to speak to the sentence.
+- **Exit 8, with no card, can still be a pass.** ac5 is about how recent the articles are, and not about the card.
+- **For the report, counts only:** how many were left out, how many were tried, and how many of those were recent enough. No
+  title, link or sentence.
 
 ## The proposal
+
+**This part is kept as the PM accepted it** at `5a2d32e`. Where it differs from
+[the rulings](#the-pms-rulings-of-2027-01-02), such as `Left out for age: none` with no date, the rulings hold.
 
 ### The two fixes side by side
 
@@ -386,84 +455,111 @@ If you choose the option alone, I suggest this wording. I haven't edited the spe
 
 ## Questions for the PM
 
-1. **Which fix?** The option alone, the rule alone, or both? *I recommend the option alone.*
-2. **The count and the coach's marks.** Skip them if you choose the option alone? *I recommend yes.* They can't clear a rule
-   with at most 4 sentences. If you want them, please approve the coach's question and the reading table now.
-3. **How many wrong calls end the rule?** *I recommend one,* and that a clean result doesn't build it either.
-4. **The spec's wording.** Will you change it [as above](#what-the-spec-would-say)? *I recommend yes.* Today it forbids
-   leaving an article out for age when the sentence isn't about now, even if the debater asks.
-5. **Where the date acts.** Asking the sources for it, although some undated articles are lost? *I recommend yes.* It brings
-   new recent articles, and `search --since` already works so.
-6. **The students' form.** The same date there, in this task, as a second pull request? *I recommend yes.* If not, please
-   file it as its own task and take the web cut out of ac4.
-7. **The words** in [part 6](#6-what-is-printed-for-the-coach-to-approve). Will you put them to the coach?
-   *I recommend asking now,* so that the build doesn't wait.
+The seven questions of the proposal are answered by [the rulings](#the-pms-rulings-of-2027-01-02). One is new:
+
+1. **A source failed, and nothing is left after the date. How should the find end?** Today a find whose search was partial and
+   found nothing ends with exit 8 and writes a report. One whose sources all answered ends with exit 7 and writes none. I
+   kept both, so `--since` ends as each does today. In both, no model is asked to cut and the line of counts is written.
+   *I recommend keeping it:* exit 7 says that every source answered, and that would not be true.
 
 ## Plan nodes
 
 | Node | Status | Notes |
 |---|---|---|
-| `old-articles-left-out`: Old articles are left out | Not started | It waits for the PM's ruling |
+| `old-articles-left-out`: Old articles are left out | Partly done | The command line is done. The web cut and its form are step 2 |
 
 ## Acceptance criteria
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| ac1: the proposal gives the rule, the windows and the free count by event, and the PM rules before any code | NOT RUN | The rule, the windows and the count's design are here. It stays open until the count is made, or until the PM rewords it |
-| ac2: a find about now lists nothing older than its window, says how many it left out, and widens | NOT RUN | The build |
-| ac3: any other find lists the same articles in the same order | NOT RUN | The build. Nothing in this branch can change a find |
-| ac4: the command line and the web cut follow the same rule | NOT RUN | The build |
-| ac5: the coach runs one uniqueness sentence on dev | NOT RUN | The coach's, after the build |
-| Node: `uv run pytest packages/debate_core/tests -k "find or claim_reading or ranking"` | NOT RUN | There is no code to test |
+| ac1: the proposal compares a rule with a date the debater gives, and the PM rules before any code | PASS | The proposal at `5a2d32e`, ruled on 2027-01-02. The first code is `88d84e1`, after it |
+| ac2: a find given a date lists no older article, says how many it left out, and never moves the date | PASS | `test_find_since.py` and `test_age_limit.py`, [failing first](#shown-failing-first) and then passing |
+| ac3: a find given no date lists the same articles in the same order | PASS | `test_a_find_with_no_date_asks_and_lists_what_it_did_before_there_was_one`: pinned and passing at `88d84e1`, before the change, and since |
+| ac4: the command line and the web cut take a date and follow it the same way | NOT RUN | The command line takes one. The web cut is step 2 |
+| ac5: the coach runs one sentence about now on dev with a date | NOT RUN | [The coach's](#the-coachs-check-for-ac5), after the merge |
+| Node: `uv run pytest packages/debate_core/tests -k "find or claim_reading or ranking"` | PASS | 551 passed in 40 s |
 
-Checks on this report:
+## Shown failing first
+
+**ac3's test was written first** and passes on the code before the change, in its own commit (`88d84e1`). It covers a
+sentence read as uniqueness, one read as an answer, and one that couldn't be read. Its lists were read off that code.
+
+**The other tests were run on a skeleton** that takes `--since` and leaves nothing out, says nothing, counts nothing and
+refuses nothing. 10 failed for that reason. The rest are the rounding of dates, older tests, and a word that isn't a date,
+which the option itself refuses.
+
+**Then one fault at a time,** each in its own copy of the repository. With no fault, all 25 pass.
+
+| Planted fault | Caught by |
+|---|---|
+| **Uniqueness gets a year's limit with no date given** (the one the PM asked for) | ac3's test, for uniqueness alone |
+| The sources are not asked for the date | `test_a_find_with_a_date_asks_for_it_...` |
+| Dates are not rounded | the same: the article from "2026" is lost |
+| Undated articles are left out | three tests |
+| Older ones are left out after the cut to 20 | `test_only_a_request_that_asks_for_it_...` |
+| Every search leaves them out, `search --since` too | the same |
+| An older line counts as 0 | `test_many_finds_are_added_up_...` |
+| `Left out for age: 0` is not printed | `test_a_date_of_today_...`, where nothing came |
+| A date in the future is taken | `test_a_wrong_command_line_exits_2_...` |
+
+## Checks
+
+**The affected set is 488 files, and the run was stopped at its 600-second limit.** 14,653 of its 15,231 tests had passed and
+none had failed. The ranking and the search's types are read by most of the tests, and the machine was busy. So I then ran
+the files closest to the change by name, and they all pass.
 
 | Check | Result |
 |---|---|
-| `scripts/validate_specs.py` | OK: 943 files |
-| `scripts/docs_index.py --check-descriptions` | every document has its description |
-| `scripts/check_links.py` | OK |
-| `scripts/check_command_blocks.py --base origin/dev` | OK |
+| `scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` | Stopped at 600 s: 14,653 passed, 0 failed, 578 not run, and no slow test started |
+| The node's command, `packages/debate_core/tests -k "find or claim_reading or ranking"` | 551 passed |
+| `test_find*.py`, `test_search*.py`, `test_daily_command.py`, the find test set's commands, and the smoke checks of find and search | 386 passed |
+| `test_age_limit.py`, `test_federated*.py`, the cut job's runner and its parity with `find`, `test_add_up_finds.py`, `tests/evals/find_set` | 611 passed |
+| `ruff check .`, `ruff format --check .`, `pyright` (the whole project) | clean |
+| `lint-imports`, `check_thin_handlers.py` | 24 contracts kept; OK |
+| `validate_specs.py`, `docs_index.py --check-descriptions`, `check_links.py`, `check_command_blocks.py --base origin/dev` | OK |
 
-No test suite was run, as the PM asked. Only this report changed.
+**Left to the pull request's CI:** the 578 tests the run didn't reach, the tests marked slow (they start after the others, so
+none ran), the rest of `tests/smoke`, and the CLI's `bucket_mode`
+tests. CI must be green before the merge.
 
 ## Files changed
 
-This report alone. The commit that started the task set the Goal to `InProgress`.
+[What was built](#what-was-built) has the code. The tests are `test_find_since.py` and `test_age_limit.py` (new),
+`test_find_command.py`, `test_add_up_finds.py` and the smoke check `test_find_smoke.py`.
 
 ## Tests added and removed
 
 | Tests added | Tests removed | Seconds added |
 |---|---|---|
-| 0 | 0 | 0 |
+| 5 tests (15 cases), and 2 cases in an older test | 0 | 2.5 |
+
+Older tests changed only where the one new line is printed, and in the lists of options.
 
 ## Deviations from the spec
 
-- **The proposal has no figures from the saved searches.** The spec asks for the count in the proposal. The PM ruled that
-  it comes after the ruling on the design, and I now recommend not making it.
-- **The recommended fix isn't the one the spec describes.** The spec has the find decide which sentences are about now.
-  [The wording](#what-the-spec-would-say) would bring the two together.
-- **The spec's packages are too few for the students' form.**
-- **The node's command covers `debate_core` alone.** The tests in the other packages would be run by name.
+- **Two lines of `epic.yaml` changed.** The epic's own plan said that this task's find decides what is about now. Ruling 3
+  asks that no line still says so.
+- **The node's command covers `debate_core` alone.** The tests in `debate_cli` and `scripts` were run by name.
 
 ## Decisions and assumptions
 
-- **What changed from the first version** (`74761ea`): the need no longer decides, the option is the recommendation and not
-  an extra, and the coach's card type no longer stands in for "about now". That version's own reading table would have ended
-  its rule already, because the coach called no sentence uniqueness.
-- **Where v1-e43-t09's figures come from:** its report on its own branch (`cdb3174`), which isn't on dev yet.
-- **"At most 4"** is its count over all 20 sentences. I don't know how many of the 4 are tuning sentences.
-- **PF is left out,** as the PM said.
+- **Older articles are taken out after scoring.** So every score is what `search --since` gives, and only the places change.
+- **Three sources drop older and undated articles in our own code.** Those are not in the count, as part 4 of the proposal
+  says. The printed line and the guide say what the count covers.
+- **Lines of counts stay version 1.** Older lines are read as before. A build from before this can't read a new `find` line.
+- **Room for `--type`** (v1-e43-t19): the date is its own option and its own argument to the search. Nothing here reads the
+  card's type.
 
 ## Operator follow-ups
 
-None.
+- [The coach's check for ac5](#the-coachs-check-for-ac5), after the merge and a dev build.
 
 ## Follow-up work
 
-- **A rule for sentences about now,** once there are enough of them, with a better reading from v1-e43-t11.
-- **`search --since` asks the sources for the date and doesn't check what comes back.** I have no sign that a source ignores
-  it. If the PM wants it checked, the same function could do it.
+- **Step 2: the web cut and its form,** in this task.
+- **A rule for sentences about now** would be its own task, by ruling 2.
+- **`search --since` asks for the date and doesn't check what comes back.** It didn't change here. I have no sign that a
+  source ignores the date.
 
 ## PM review
 

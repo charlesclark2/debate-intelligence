@@ -32,8 +32,9 @@ cut's call is then put to the guard in its turn, so a run with no room ends with
 --auto-cut`'s are. Without `--output`, the bundle is named after the sentence's first six words, in the
 working directory (`autonomous-weapons-lower-the-threshold-for.docx`). The report carries everything
 `search --auto-cut`'s does, and `claim`: the sentence, the queries asked, the argument and need, and
-the warning when the reading fell open, and with `--since`, the date and what it left out. Every find also adds one line of counts, with none of its words, to a
-file in the data directory (:mod:`debate_cli.find_count`).
+the warning when the reading fell open, and with `--since`, the date and what it left out. Every find also
+adds one line of counts, with none of its words, to a file in the data directory
+(:mod:`debate_cli.find_count`).
 
 ## Exit codes
 

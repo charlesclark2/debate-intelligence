@@ -662,9 +662,17 @@ None new. The two failing sources have their own task on dev now, v1-e43-t12, an
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2027-01-01
 
-**Notes:**
+**Notes:** Accepted, complete. The set is recorded, graded and scored, and the next ranking task has a figure to beat.
+
+- **What I checked:** the code against the rulings of 2026-12-29, the two scorings of each part, which agree, and the private-words check with the baseline in place, which ended CLEAN. `baseline.json` holds counts, scores and digests and nothing else. Dev's ranking changed in code since the branch began (v1-e43-t13), and I read that change: the order of the first twenty is the same, so the baseline is dev's too.
+- **My own commit** brings the report, the set's page and the Goal up to the finished state. No code changed.
+- **The figure to beat** is nDCG@10 of 0.561 on the tuning sentences' completed search, where every row is graded. Ten scored sentences can show a difference of about 0.12.
+- **Recall is not for comparing** until a later ranking's new rows are graded, as the score itself says.
+- **Seven of the 20 sentences** have no graded article worth a 2 or a 3. That says what the search brought, not whether evidence exists.
+- **The time was misjudged:** 23 seconds a row, against the 12 planned. Later gradings are to be planned on 23.
+- **Three rules have no test that fails when they break:** recall reads the first twenty, a baseline made from other searches is refused, and writing one part keeps the other. The code is right today. v1-e43-t06, which changes this score, adds the three tests first.

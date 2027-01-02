@@ -20,7 +20,12 @@ from typing import Final
 import pytest
 
 from debate_core.application.batch_cut_service import batch_need, typed_batch_need
-from debate_core.application.card_type_choice import CardTypeContradiction, cut_card_type, search_card_type
+from debate_core.application.card_type_choice import (
+    CardTypeContradiction,
+    cut_card_type,
+    find_card_type,
+    search_card_type,
+)
 from debate_core.application.query_expansion import ARGUMENT_TAXONOMY_PATH, load_argument_taxonomy
 from debate_core.domain.argument_taxonomy import ArgumentTaxonomy
 from debate_core.domain.search import ExpandedQuery, QueryOrigin, SearchExpansion, WindowSource
@@ -130,6 +135,20 @@ def test_the_need_daily_shares_with_search_carries_no_card_type(taxonomy: Argume
     assert (
         batch_need(taxonomy, expansion(taxonomy, "politics-da", "link"), "health insurance").card_type is None
     )
+
+
+def test_a_find_s_reading_gives_the_card_type_a_search_gives_and_none_when_it_names_nothing(
+    taxonomy: ArgumentTaxonomy,
+) -> None:
+    """One rule for both (v1-e43-t09, the PM's ruling 1 of 2026-12-31), over every pair a reading may name."""
+    pairs = [(one.id, need.id) for one in taxonomy.arguments for need in taxonomy.family_of(one).needs]
+
+    found = {pair: find_card_type(taxonomy, *pair) for pair in pairs}
+
+    assert found == {pair: search_card_type(taxonomy, expansion(taxonomy, *pair)) for pair in pairs}
+    assert set(found.values()) == {None, *CardType}
+    for missing in ((None, None), ("cap-k", None), (None, "link")):
+        assert find_card_type(taxonomy, *missing) is None
 
 
 # --------------------------------------------------------------------------------------------

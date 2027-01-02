@@ -69,6 +69,15 @@ spec:
     the policy's clock, a removal and the yearly purge, as the saved summaries do, and its store
     and scan code is the model to follow. The name scan runs over every prompt and cassette, and
     a hit stops the stage.
+    (PM note, 2027-01-01, from the review of the build.) **How the two pages are read, as
+    built.** All 120 cards are drawn and asked about at once, before the coach picks anything.
+    Page one decides alone at 93% or more, or under 78%, and needs 45 answers by itself;
+    otherwise page two is opened and the 120 are read at 85%. A framework card called an impact
+    too often fails a model at once. **Both events stay off until the coach's sample passes.**
+    Before a report with sorted roles is published, the site must run this code, because an
+    older one reads the new lines wrongly. A debater's name typed in a tag can't be recognized,
+    since no list of debaters is kept, so neither this test nor v1-e32-t70's runs before the
+    data-use policy says so in condition 4.
   priority: 2
   constraints:
     packages:
@@ -132,7 +141,7 @@ spec:
         If one passed, a report made by hand on dev shows filled chains, with the share of
         roles filled before and after (operator).
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

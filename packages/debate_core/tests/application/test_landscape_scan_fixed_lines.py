@@ -487,6 +487,10 @@ def test_each_circuit_wide_csv_knows_its_first_line_and_its_header_row() -> None
             continue
         first, *rest = files[name].splitlines()
         header = next(line for line in rest if not line.startswith("#"))
-        assert FIXED_LINES[name] == {first, header}, name
+        # With roles sorted by AI on, the impact cards have two columns more (`v1-e32-t76`).
+        known = {first, header}
+        if name == "impact_cards.csv":
+            known.add(f"{header},sorted_by,internal_link_sorted_by")
+        assert FIXED_LINES[name] == known, name
     assert TOP_CARDS_HEADER in FIXED_LINES["top_cards.csv"]
     assert POSITIONS_HEADER in FIXED_LINES["positions.csv"]

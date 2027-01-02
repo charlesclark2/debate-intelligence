@@ -1,0 +1,14 @@
+# The roles a model gives the cards no team labelled, printed as "Sorted by AI" (v1-e32-t76).
+# Every landscape run reads this file. It is not a taxonomy: a change here needs no version bump, and sends
+# no card to a model again. docs/guides/landscape-taxonomy.md says how to turn an event on or off.
+schema_version: 1
+
+# For each event, the prompt version and the model whose sample the coach's picks passed. Null until then:
+# no report of that event changes, and `landscape report --card-roles live` is refused for it. An event where
+# under 75% of the answered cards were right stays null even when the whole sample passed. After a pass:
+#   policy:
+#     prompt_version: 1.0.0
+#     model_id: anthropic.claude-haiku-4-5-20251001-v1:0
+accepted:
+  policy: null
+  ld: null

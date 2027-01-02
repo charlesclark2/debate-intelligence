@@ -20,7 +20,11 @@ holder's `search index <id> loaded in <s> s ...` line), and reports:
   named as that, a first page rather than a first search, and counted apart;
 * **the cold start**: `Init Duration`, on this request or an earlier one, or before the window;
 * **the load**, its SQLite and compressed object's bytes, and its parts (`v1-e39-t32`'s `load parts` line;
-  an image before that task logs none, and one before `v1-e39-t33` also times a hash of the file);
+  an image before that task logs none, and one before `v1-e39-t33` also times a hash of the file). Until
+  `v1-e39-t44` the parts were one after another and added up to the load; since then the hash and the
+  writes run beside the rest;
+* **the speed the object arrived at**, which the line ends with since `v1-e39-t44`, against what the PM ruled
+  for the function's memory on 2027-01-01 (:data:`RULED_MB_A_SECOND`): under it, the round goes to the PM;
 * **the query** (`search answered in <n> ms`) and the rest of the request: its `Duration` less the
   load and the query, which is the suppression list and pointer reads, the render and the adapter;
 * **the first search**: the request's `Duration`, with the cold start added in case (ii), against
@@ -54,7 +58,7 @@ import json
 import re
 import sys
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Final
 
@@ -66,6 +70,9 @@ WEEKLY_WARNING_SQLITE_BYTES: Final = 1_700_000_000
 `v1-e39-t35` moved it: the projection's fixed point still, so that every round's line compares."""
 
 BYTES_PER_GB: Final = 1_000_000_000
+
+RULED_MB_A_SECOND: Final = {4096: 130.0, 5120: 160.0}
+"""The least the object may arrive at, in millions of bytes a second, by the function's memory in MB."""
 
 SEARCH: Final = "search"
 """An environment whose first load was a search's: its request logged the query."""
@@ -82,6 +89,7 @@ _PART: Final = r"[a-z][a-z0-9 ]* \d+ ms"
 sha256` before `v1-e39-t33`, `unzstd` or `gunzip` and no hash of the file since."""
 
 _REPORT: Final = re.compile(r"^REPORT RequestId: \S+\s+Duration: (?P<duration>\d+(?:\.\d+)?) ms")
+_MEMORY: Final = re.compile(r"\tMemory Size: (?P<memory>\d+) MB")
 _INIT: Final = re.compile(r"\tInit Duration: (?P<init>\d+(?:\.\d+)?) ms")
 _LOADED: Final = re.compile(
     r"search index (?P<index>[0-9a-f]+) loaded in (?P<seconds>\d+(?:\.\d+)?) s: (?P<sqlite>\d+) bytes "
@@ -89,7 +97,7 @@ _LOADED: Final = re.compile(
 )
 _PARTS: Final = re.compile(
     r"search index (?P<index>[0-9a-f]+) load parts: "
-    rf"(?P<parts>{_PART}(?:, {_PART})*)$"
+    rf"(?P<parts>{_PART}(?:, {_PART})*)(?:; the object arrived at (?P<rate>\d+\.\d) MB/s)?$"
 )
 _ANSWERED: Final = re.compile(r"search answered in (?P<ms>\d+) ms$")
 
@@ -118,6 +126,8 @@ class IndexLoad:
     object_bytes: int
     directory_bytes: int
     parts: str | None = None
+    mb_a_second: float | None = None
+    """What the object arrived at, or None on a line from before `v1-e39-t44`."""
 
     @property
     def replacement(self) -> bool:
@@ -133,6 +143,7 @@ class Request:
     init_ms: float | None
     load: IndexLoad | None
     query_ms: int | None
+    memory_mb: int | None = None
 
 
 def read_events(document: Any) -> list[LogEvent]:
@@ -163,8 +174,10 @@ def environments(events: Iterable[LogEvent]) -> list[list[Request]]:
             lines.append(event.message)
             continue
         init = _INIT.search(event.message)
+        memory = _MEMORY.search(event.message)
+        closed = _request(lines, float(report["duration"]), float(init["init"]) if init else None)
         streams[event.stream].append(
-            _request(lines, float(report["duration"]), float(init["init"]) if init else None)
+            replace(closed, memory_mb=int(memory["memory"])) if memory is not None else closed
         )
         open_lines[event.stream] = []
     for stream, lines in open_lines.items():
@@ -175,7 +188,6 @@ def environments(events: Iterable[LogEvent]) -> list[list[Request]]:
 
 def _request(lines: list[str], duration_ms: float | None, init_ms: float | None) -> Request:
     load: IndexLoad | None = None
-    parts: str | None = None
     query: int | None = None
     for line in lines:
         if (loaded := _LOADED.search(line)) and load is None:
@@ -187,13 +199,10 @@ def _request(lines: list[str], duration_ms: float | None, init_ms: float | None)
                 directory_bytes=int(loaded["directory"]),
             )
         elif (parted := _PARTS.search(line)) and load is not None and parted["index"] == load.index_id:
-            parts = parted["parts"]
+            rate = parted["rate"]
+            load = replace(load, parts=parted["parts"], mb_a_second=float(rate) if rate else None)
         elif (answered := _ANSWERED.search(line)) and query is None:
             query = int(answered["ms"])
-    if load is not None and parts is not None:
-        load = IndexLoad(
-            load.index_id, load.seconds, load.sqlite_bytes, load.object_bytes, load.directory_bytes, parts
-        )
     return Request(duration_ms=duration_ms, init_ms=init_ms, load=load, query_ms=query)
 
 
@@ -267,6 +276,7 @@ def _environment_lines(number: int, requests: list[Request]) -> tuple[list[str],
         f"  index {load.index_id}: {load.sqlite_bytes} SQLite bytes from a {load.object_bytes}-byte object",
         f"  index load: {load.seconds:.2f} s",
         f"  load parts: {parts}",
+        *_arrived(load.mb_a_second, request.memory_mb),
         f"  query: {query}; the rest of the request: {rest_ms:.0f} ms",
         f"  {verdict}",
         f"  load per GB of SQLite: {per_gb:.2f} s; at {WEEKLY_WARNING_SQLITE_BYTES} bytes: "
@@ -274,6 +284,19 @@ def _environment_lines(number: int, requests: list[Request]) -> tuple[list[str],
         + _against(projected_wait, f" {ADR_FIRST_SEARCH_SECONDS:.0f} s"),
         _reached(waited - load.seconds, load),
     ], SEARCH if searched else OTHER_PAGE
+
+
+def _arrived(mb_a_second: float | None, memory_mb: int | None) -> list[str]:
+    """The object's speed and whether it is under the ruled one, or nothing for an older line."""
+    if mb_a_second is None:
+        return []
+    line, ruled = f"  the object arrived at {mb_a_second:.1f} MB/s", RULED_MB_A_SECOND.get(memory_mb or 0)
+    memory = f"{memory_mb} MB of memory" if memory_mb is not None else "this memory"
+    if ruled is None:
+        return [f"{line}; none is ruled for {memory}"]
+    if mb_a_second < ruled:
+        return [f"{line}, UNDER the {ruled:.0f} MB/s ruled for {memory}: take it to the PM"]
+    return [f"{line}, not under the {ruled:.0f} MB/s ruled for {memory}"]
 
 
 def _reached(rest: float, load: IndexLoad) -> str:

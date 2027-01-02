@@ -97,8 +97,10 @@ spec:
       description: >-
         In dev, a signed-in coach opens an earlier topic's last report after the operator's
         deploy (operator).
+        (Met 2027-01-01: the coach opened the de-extinction report on dev under Earlier topics
+        and followed its links, and the pages looked right.)
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

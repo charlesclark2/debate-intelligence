@@ -38,6 +38,7 @@ from debate_core.application.errors import (
 )
 from debate_core.application.ports.tub import AuditSink
 from debate_core.application.tub.audit import AuditRecord
+from debate_core.integrations.aws_session import AwsSession
 
 if TYPE_CHECKING:
     from mypy_boto3_logs import CloudWatchLogsClient
@@ -50,13 +51,18 @@ ACCOUNT_CHANGES_STREAM: Final = "tub-users"
 _THE_AUDIT_LOG: Final = "the pilot's audit log"
 
 
-def build_logs_client(*, profile: str | None, region: str) -> CloudWatchLogsClient:
-    """A CloudWatch Logs client signed with `profile`, or with the function's role when `None`."""
+def build_logs_client(
+    *, profile: str | None, region: str, session: AwsSession | None = None
+) -> CloudWatchLogsClient:
+    """A CloudWatch Logs client signed with `profile`, or with the function's role when `None`; made from
+    `session` when one is shared, in place of both."""
+    if session is not None:
+        return session.client("logs")
     try:
-        session = boto3.session.Session(profile_name=profile, region_name=region)
+        own = boto3.session.Session(profile_name=profile, region_name=region)
     except ProfileNotFound as error:
         raise StoreProfileNotConfigured(profile, setting="--profile") from error
-    return session.client("logs")  # pyright: ignore[reportUnknownMemberType]
+    return own.client("logs")  # pyright: ignore[reportUnknownMemberType]
 
 
 class CloudWatchAuditSink(AuditSink):

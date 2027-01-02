@@ -50,7 +50,10 @@ _QUOTED: Final = ("Counterplan texts, alternatives and roles of the ballot", "Co
 _OVERVIEWS: Final = "Overviews"
 _UNCLASSIFIED: Final = "Unclassified"
 _ARGUES: Final = "What it argues: "
-_NO_CARD: Final = "No labelled card: "
+_NO_CARD: Final = ("No labelled card: ", "No card found: ")
+"""The roles a link chain lacks; the second once a model has sorted the unlabelled cards (`v1-e32-t76`)."""
+_FRAMEWORK_ROW: Final = ["Framework"]
+_SORTED_FRAMEWORK_ROW: Final = ["Framework (Sorted by AI)"]
 _COUNT: Final = re.compile(r"^[0-9][0-9,]*$")
 _SHARE: Final = re.compile(r"^(?:100(?:\.0+)?|[0-9]{1,2}(?:\.[0-9]+)?)%$")
 _DISCLOSED: Final = re.compile(
@@ -372,16 +375,18 @@ def _without_argues(argument: Argument, under: Sequence[list[Token]]) -> list[li
 def _impact_table(argument: Argument, block: Sequence[Token]) -> None:
     """The ranked impacts, and apart from them the rows that hold a framework card in the rank's place."""
     head, rows, foot = _table(block)
-    framework = [row for row in rows if _cells(row)[:1] == ["Framework"]]
+    framework = [row for row in rows if _cells(row)[:1] in (_FRAMEWORK_ROW, _SORTED_FRAMEWORK_ROW)]
     ranked = [token for row in rows if row not in framework for token in row]
     if ranked or not framework:
         argument.piece(IMPACTS).tokens += [*head, *ranked, *foot]
     if framework:
         empty = _cells(head)[-1:] == ["Scenario"] and not any(_cells(row)[-1] for row in framework)
         last = -1 if empty else None
+        # The first cell only repeats the heading, unless it says a model chose the role (`v1-e32-t76`).
+        first = 0 if any(_cells(row)[:1] == _SORTED_FRAMEWORK_ROW for row in framework) else 1
         argument.piece(FRAMEWORK).tokens += [
-            *_columns(head, last),
-            *(token for row in framework for token in _columns(row, last)),
+            *_columns(head, first, last),
+            *(token for row in framework for token in _columns(row, first, last)),
             *foot,
         ]
 
@@ -458,10 +463,10 @@ def _first_inline(row: Sequence[Token]) -> Token:
     return next(token for token in row if token.type == "inline")
 
 
-def _columns(row: Sequence[Token], last: int | None) -> list[Token]:
-    """`row`, or a table's header, less its first cell, and less its last one when `last` is -1."""
+def _columns(row: Sequence[Token], first: int, last: int | None) -> list[Token]:
+    """`row`, or a table's header, from its cell `first`, and less its last one when `last` is -1."""
     opens = [index for index, token in enumerate(row) if token.type in ("th_open", "td_open")]
-    kept = opens[1:last]
+    kept = opens[first:last]
     dropped = {index + step for index in opens if index not in kept for step in range(3)}
     return [token for index, token in enumerate(row) if index not in dropped]
 

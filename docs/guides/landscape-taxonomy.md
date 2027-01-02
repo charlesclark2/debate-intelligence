@@ -18,6 +18,7 @@ Where things are:
 | When a plan text that names no aff names the resolutional aff | `config/landscape/plan_texts/<topic id>.yaml`, e.g. [`policy-2026-27-nhi.yaml`](../../config/landscape/plan_texts/policy-2026-27-nhi.yaml) ([below](#the-resolutional-plan)) |
 | Words for a plan's mechanisms, which mark a block of a CP file `files suggest` drafts | `config/landscape/plan_mechanisms/<topic id>.yaml`, e.g. [`policy-2026-27-nhi.yaml`](../../config/landscape/plan_mechanisms/policy-2026-27-nhi.yaml); yours to edit, as [the file-recipes guide](file-recipes.md#drafting-a-counterplan-file) says. No report reads it |
 | Which positions get no AI summary, and which prompt and model your reading accepted | [`config/landscape/position_summaries.yaml`](../../config/landscape/position_summaries.yaml), yours to edit ([below](#a-positions-ai-summary-and-how-to-take-one-down)) |
+| Which model may sort the cards no team labelled, for each event | [`config/landscape/card_roles.yaml`](../../config/landscape/card_roles.yaml), written for you once your picks pass a model ([below](#cards-sorted-by-ai)) |
 | The ids published reports have released, which no edit may delete or change | [`config/landscape/released.yaml`](../../config/landscape/released.yaml), written for you ([below](#released-ids-and-the-lock-file)) |
 | The checks every edit must pass | [`tests/config/test_landscape_taxonomies.py`](../../tests/config/test_landscape_taxonomies.py) and [`tests/config/test_landscape_released_ids.py`](../../tests/config/test_landscape_released_ids.py) |
 | The models, the source of truth if this page and they disagree | `debate_core.domain.landscape` and `debate_core.integrations.landscape.yaml_taxonomy_repository` |
@@ -817,6 +818,37 @@ if it can't wait for the next one, tell the PM. To allow a summary again, delete
 **What the checks can't catch** is a sentence made of the right words that says the reverse of what teams
 argue. Only a person who reads the tags finds that, so tell the team the label means what it says.
 
+### Cards sorted by AI
+
+Most cards carry no label: on hspolicy26 a team labelled 17% of the cards under DAs and advantages, and on
+hsld26 4%. For a card no team labelled, a model can choose the part it plays from its tag (`v1-e32-t76`).
+Wherever the report shows such a card in a role, it says so:
+
+```text
+| Uniqueness (Sorted by AI) | 6 | Bike lanes are spreading now | Vale 24 |
+* Rank 2: Fewer parking spots empty the shops (internal link, Sorted by AI)
+```
+
+`impact_cards.csv` then has two more columns, `sorted_by` and `internal_link_sorted_by`, which hold `ai` beside
+such a card. The line under a link chain reads "No card found" in place of "No labelled card".
+
+* **A team's label always wins.** When any team labelled a card, no model is asked. The role most teams gave
+  it counts for every team that read it, with no mark. If two roles tie, the card stays as each team filed it.
+* **The model is asked about the 40 most-read such cards of each position**, and sees the tag, the headings
+  between it and the position's, and the tags just before and after it. It never sees the evidence or the cite.
+* **It may also say** that a card answers the argument, replies to an answer, or is unclear, or that it is
+  guessing. Such a card fills no place.
+* **The tag shown is the one the model was asked about.**
+
+**It is off for both events until your picks pass a model.** You sort 60 cards on a page before seeing what the
+model said, and 60 more if the first score is close. An event where under 75% of the model's answers are right stays
+off by itself. [`config/landscape/card_roles.yaml`](../../config/landscape/card_roles.yaml) holds the switch for each
+event; to turn one off, set it back to `null`, and the next report of that event is as it was. This file is not a
+taxonomy: **don't bump `taxonomy_version`**.
+
+**To correct one card**, ask the team to label it: a heading such as `Link` over it is enough, and the next
+report follows it.
+
 ## Who reads each position: the school view
 
 Beside the report, each run writes the school view, `schools.md` and `schools.csv`, which name schools
@@ -889,6 +921,8 @@ team wrote down, under the heading that places the card (`Midterms DA`), so noth
 
   A tag that weighs the position's own impact, such as `Warming outweighs`, stays an impact card. So does
   any card under a team's own Impact heading, whatever its tag says.
+* **A card sorted by AI** is one no team labelled, whose role a model chose ([below](#cards-sorted-by-ai)).
+  None is shown until you have accepted the model for that event.
 * **Harms is an advantage's impact.** Policy debate no longer says "Harms": debaters call that part of an
   advantage its impact (the coach's word, 2026-10-27). So the report has no Harms row. A harms heading
   under an advantage labels its cards as the advantage's impact, and they are counted in its impact

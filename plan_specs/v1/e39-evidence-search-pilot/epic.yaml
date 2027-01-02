@@ -1019,5 +1019,25 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e39-t44-the-first-search-stays-under-8-seconds-through-the-season
+    - id: t45
+      kind: Task
+      name: 'What a full class meets when it opens the site at once, and whether the limit is raised'
+      description: >-
+        More than ten people can open the site at once, or are told plainly to try again, by
+        the PM's ruling.
+      inputs:
+        specRef: plan_specs/v1/e39-evidence-search-pilot/t45-more-than-ten-people-can-open-the-site-at-once.yaml
+        goalRef: v1-e39-t45-more-than-ten-people-can-open-the-site-at-once
+      dependsOn:
+      - t35
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e39-t45-more-than-ten-people-can-open-the-site-at-once reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e39-t45-more-than-ten-people-can-open-the-site-at-once
 status:
   phase: Pending

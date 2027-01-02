@@ -83,6 +83,7 @@ from debate_core.application.errors import (
 from debate_core.application.ports.cut_jobs import CardsCounted, CutCreation, CutWorkerNotStarted
 from debate_core.application.tub.identity import Role
 from debate_core.evidence.card_types import CardType
+from debate_core.integrations.aws_session import AwsSession
 from debate_core.integrations.secrets_manager import quiet_wire_log
 from debate_core.retrieval.passage_check import MissingCount, PassageCounts, TextKind, Uncheckable
 
@@ -179,43 +180,64 @@ class LambdaClient(Protocol):
     def invoke(self, **arguments: Any) -> Mapping[str, Any]: ...
 
 
-def build_dynamodb_client(*, region: str, profile: str | None = None) -> DynamoDbClient:
-    """A DynamoDB client signed with the function's role, or on the coach's Mac with `profile`."""
-    return cast(DynamoDbClient, _client("dynamodb", region, profile=profile))
+def build_dynamodb_client(
+    *, region: str, profile: str | None = None, session: AwsSession | None = None
+) -> DynamoDbClient:
+    """A DynamoDB client signed with the function's role, or on the coach's Mac with `profile`. Each client
+    here is made from `session` when its caller shares one (`v1-e39-t44`), in place of both."""
+    return cast(DynamoDbClient, _client("dynamodb", region, profile=profile, session=session))
 
 
-def build_team_months_client(*, region: str) -> DynamoDbClient:
+def build_team_months_client(*, region: str, session: AwsSession | None = None) -> DynamoDbClient:
     """A client for one read of another environment's table, which a page is waiting for: one second to
     connect, one to answer, and no second try (`v1-e42-t29`)."""
     return cast(
         DynamoDbClient,
-        _client("dynamodb", region, connect_timeout=1, read_timeout=1, retries={"total_max_attempts": 1}),
+        _client(
+            "dynamodb",
+            region,
+            session=session,
+            connect_timeout=1,
+            read_timeout=1,
+            retries={"total_max_attempts": 1},
+        ),
     )
 
 
-def build_result_bucket_client(*, region: str, profile: str | None = None) -> ResultBucketClient:
+def build_result_bucket_client(
+    *, region: str, profile: str | None = None, session: AwsSession | None = None
+) -> ResultBucketClient:
     """An S3 client signed with the function's role, or on the coach's Mac with `profile`."""
-    return cast(ResultBucketClient, _client("s3", region, profile=profile))
+    return cast(ResultBucketClient, _client("s3", region, profile=profile, session=session))
 
 
-def build_lambda_client(*, region: str) -> LambdaClient:
+def build_lambda_client(*, region: str, session: AwsSession | None = None) -> LambdaClient:
     """A Lambda client signed with the function's role.
 
     It tries once. A second try that is refused would hide a first one that Lambda may have accepted,
     and whether a student's cut is given back rests on knowing which.
     """
-    return cast(LambdaClient, _client("lambda", region, retries={"total_max_attempts": 1}))
+    return cast(LambdaClient, _client("lambda", region, session=session, retries={"total_max_attempts": 1}))
 
 
-def _client(service: str, region: str, *, profile: str | None = None, **changes: Any) -> object:
+def _client(
+    service: str,
+    region: str,
+    *,
+    profile: str | None = None,
+    session: AwsSession | None = None,
+    **changes: Any,
+) -> object:
     # The botocore-stubs installed here do not list ignore_configured_endpoint_urls (as in
     # debate_core.integrations.sns), and no boto3-stubs package covers these services.
     config = Config(ignore_configured_endpoint_urls=True, **{**_CONFIG, **changes})  # pyright: ignore[reportCallIssue, reportArgumentType]
+    if session is not None:
+        return session.client(service, config=config)
     try:
-        session: Any = boto3.session.Session(profile_name=profile, region_name=region)
+        own: Any = boto3.session.Session(profile_name=profile, region_name=region)
     except ProfileNotFound:
         raise StoreProfileNotConfigured(profile, setting="--profile") from None
-    return session.client(service, config=config)
+    return own.client(service, config=config)
 
 
 # ------------------------------------------------------------------------------------------------

@@ -613,6 +613,9 @@ saved plan is deleted.
 [reviews](#reviews-of-the-site-v1-e42-t32) add no line, so the last line names each task whose permissions the plan holds. It refuses anything else. It refuses a `main`
 that does not hold `v1-e42-t23`, which would give prod's tub a permission to delete, and one that does not hold `v1-e42-t30`.
 
+**The function's memory, since `v1-e39-t44`.** That task takes the tub's function from 2,048 to 4,096 MB. It adds no line: the line
+of `aws_lambda_function.pilot` ends `environment, memory_size`, and the last line says that the plan holds it. Any other size is refused.
+
 **Operator command** (expected runtime seconds)
 Where: your Mac, the terminal the blocks below use
 ```bash
@@ -664,13 +667,20 @@ update module.tub_cut.aws_s3_bucket_lifecycle_configuration.results: rule'
      "v1-e42-t31": ["KeepListMarkAndDeleteFeatureRequests", "KeepWhatFindsAnAccountsFeatureRequests", "CountADebatersFeatureRequestsOfADay",
        "FindARemovedAccountsFeatureRequests", "EraseARemovedAccountsFeatureRequests", "RefuseARemovedAccountsFeatureRequests", "TUB_FEATURE_REQUESTS"],
      "v1-e42-t32": ["KeepListAndDeleteReviews", "KeepWhatFindsAnAccountsReviews", "AskADebaterForAReviewOnlyOnceInThirtyDays",
-       "FindARemovedAccountsReviews", "EraseARemovedAccountsReviews", "RefuseARemovedAccountsReviews", "TUB_REVIEWS"]} as $tasks
+       "FindARemovedAccountsReviews", "EraseARemovedAccountsReviews", "RefuseARemovedAccountsReviews", "TUB_REVIEWS"],
+     "v1-e39-t44": ["memory_size 4096"]} as $tasks
     | [.resource_changes[] | .address as $address | .change as $c
         | if $address == "module.evidence_search.aws_iam_role_policy.function" then ($c.after | names("policy")) - ($c.before | names("policy"))
           elif $address == "module.evidence_search.aws_ssoadmin_permission_set_inline_policy.accounts[0]" then ($c.after | names("inline_policy")) - ($c.before | names("inline_policy"))
-          elif $address == "module.evidence_search.aws_lambda_function.pilot" then ($c.after | settings) - ($c.before | settings)
+          elif $address == "module.evidence_search.aws_lambda_function.pilot" then (($c.after | settings) - ($c.before | settings)) + (if $c.after.memory_size == $c.before.memory_size then [] else ["memory_size \($c.after.memory_size)"] end)
           else [] end | .[]] as $gained
     | ($tasks | to_entries[] | (.value - $gained) as $missing | if $missing == [] then .key elif $missing == .value then empty else "part of \(.key)" end)') || { echo "STOP: what the saved plan gives could not be read"; exit 1; }
+  faster=""
+  case "$gives" in *v1-e39-t44)
+    faster=" It holds v1-e39-t44's memory too."
+    gives=$(printf '%s\n' "$gives" | grep -vx 'v1-e39-t44')
+    all_of_prods=$(printf '%s\n' "$all_of_prods" | sed 's/function\.pilot: environment$/&, memory_size/') ;;
+  esac
   both='v1-e42-t29
 v1-e42-t30'
   if [ "$1" = dev ] && [ "$held" = "$the_key" ]; then how_many=three; whose=""
@@ -682,7 +692,7 @@ v1-e42-t31
 v1-e42-t32" ]; then how_many=ten; whose=" It holds v1-e42-t29, v1-e42-t30, v1-e42-t31 and v1-e42-t32."
   else [ -z "$gives" ] || echo "This plan gives: ${gives}"; echo "STOP: this is not the plan expected, and it is not kept. Send the PM these lines and ${text}"; exit 1; fi
   keep_it=yes
-  echo "OK: the ${how_many} changes expected and no other.${whose} Send the PM these lines and ${text}"
+  echo "OK: the ${how_many} changes expected and no other.${whose}${faster} Send the PM these lines and ${text}"
 )
 ```
 
@@ -1070,6 +1080,10 @@ After the apply, a tub that is older than this task goes on as it was. It doesn'
 [What was recorded](#what-to-record) says which of the two prod is. If you take the wrong one, the block says `STOP`, shows the lines
 and keeps no plan. Take the other. Each names, in its last line, every task whose permissions the plan holds.
 
+**`v1-e39-t44`'s memory goes along** with whichever plan is made first after its merge. It adds no line to the counts above: the line of
+`aws_lambda_function.pilot` ends `environment, memory_size`, and the last line names the task. If nothing else is left to apply, the plan
+is that one line alone, `memory_size`, and it says `v1-e39-t44 alone`.
+
 ### The two functions of this apply
 
 Paste each once in a new terminal. They print nothing and do nothing. They work as [the coach's two](#the-two-functions) do:
@@ -1111,11 +1125,12 @@ site_use_plan() (
      "v1-e42-t31": ["KeepListMarkAndDeleteFeatureRequests", "KeepWhatFindsAnAccountsFeatureRequests", "CountADebatersFeatureRequestsOfADay",
        "FindARemovedAccountsFeatureRequests", "EraseARemovedAccountsFeatureRequests", "RefuseARemovedAccountsFeatureRequests", "TUB_FEATURE_REQUESTS"],
      "v1-e42-t32": ["KeepListAndDeleteReviews", "KeepWhatFindsAnAccountsReviews", "AskADebaterForAReviewOnlyOnceInThirtyDays",
-       "FindARemovedAccountsReviews", "EraseARemovedAccountsReviews", "RefuseARemovedAccountsReviews", "TUB_REVIEWS"]} as $tasks
+       "FindARemovedAccountsReviews", "EraseARemovedAccountsReviews", "RefuseARemovedAccountsReviews", "TUB_REVIEWS"],
+     "v1-e39-t44": ["memory_size 4096"]} as $tasks
     | [.resource_changes[] | .address as $address | .change as $c
         | if $address == "module.evidence_search.aws_iam_role_policy.function" then ($c.after | names("policy")) - ($c.before | names("policy"))
           elif $address == "module.evidence_search.aws_ssoadmin_permission_set_inline_policy.accounts[0]" then ($c.after | names("inline_policy")) - ($c.before | names("inline_policy"))
-          elif $address == "module.evidence_search.aws_lambda_function.pilot" then ($c.after | settings) - ($c.before | settings)
+          elif $address == "module.evidence_search.aws_lambda_function.pilot" then (($c.after | settings) - ($c.before | settings)) + (if $c.after.memory_size == $c.before.memory_size then [] else ["memory_size \($c.after.memory_size)"] end)
           else [] end | .[]] as $gained
     | ($tasks | to_entries[] | (.value - $gained) as $missing | if $missing == [] then .key elif $missing == .value then empty else "part of \(.key)" end)
     , (($gained - ($tasks | [.[][]]))[] | "something else, \(.)")
@@ -1128,10 +1143,13 @@ site_use_plan() (
 update module.evidence_search.aws_lambda_function.pilot: environment
 update module.evidence_search.aws_ssoadmin_permission_set.accounts[0]: description
 update module.evidence_search.aws_ssoadmin_permission_set_inline_policy.accounts[0]: inline_policy'
+  whose=$(printf '%s' "$gives" | tr '\n' ',')
+  faster=no
+  case "$whose" in *,v1-e39-t44) faster=yes; whose="${whose%,v1-e39-t44}"; updates=$(printf '%s\n' "$updates" | sed 's/function\.pilot: environment$/&, memory_size/') ;; esac
   with_the_table="create module.evidence_search.aws_dynamodb_table.activity
 ${updates}"
-  whose=$(printf '%s' "$gives" | tr '\n' ',')
   case "$1 ${whose}" in
+    "dev v1-e39-t44" | "prod v1-e39-t44") how_many=one; expected="update module.evidence_search.aws_lambda_function.pilot: memory_size"; says="v1-e39-t44 alone" ;;
     "dev v1-e42-t30" | "prod v1-e42-t30") how_many=five; expected="$with_the_table"; says="v1-e42-t30 alone" ;;
     "dev v1-e42-t31" | "prod v1-e42-t31") how_many=four; expected="$updates"; says="v1-e42-t31 alone" ;;
     "dev v1-e42-t30,v1-e42-t31" | "prod v1-e42-t30,v1-e42-t31") how_many=five; expected="$with_the_table"; says="v1-e42-t30 and v1-e42-t31 together" ;;
@@ -1143,7 +1161,8 @@ ${updates}"
     "prod v1-e42-t29,v1-e42-t30,v1-e42-t31,v1-e42-t32") how_many=five; expected="$with_the_table"; says="v1-e42-t29, v1-e42-t30, v1-e42-t31 and v1-e42-t32 together" ;;
     *) how_many=no; expected=none; says=none ;;
   esac
-  if [ "$held" != "$expected" ]; then echo "This plan gives: ${gives:-nothing of v1-e42-t29, t30, t31 or t32}"; echo "STOP: this is not the plan expected, and it is not kept. Send the PM these lines and ${text}"; exit 1; fi
+  if [ "$faster" = yes ]; then case "$says" in *v1-e39-t44*) ;; *) says="${says% alone}"; says="${says% together} and v1-e39-t44" ;; esac; fi
+  if [ "$held" != "$expected" ]; then echo "This plan gives: ${gives:-nothing of v1-e42-t29, t30, t31 or t32, or of v1-e39-t44}"; echo "STOP: this is not the plan expected, and it is not kept. Send the PM these lines and ${text}"; exit 1; fi
   keep_it=yes
   echo "OK: the ${how_many} changes expected and no other. This plan is for ${says}. Send the PM these lines and ${text}"
 )
@@ -1980,13 +1999,13 @@ create module.evidence_search.aws_cognito_user_group.card_cutting
 create module.evidence_search.aws_dynamodb_table.activity
 create module.tub_cut.aws_ssm_parameter.provider_key["anthropic-key"]
 update module.evidence_search.aws_iam_role_policy.function: policy
-update module.evidence_search.aws_lambda_function.pilot: environment
+update module.evidence_search.aws_lambda_function.pilot: environment, memory_size
 update module.evidence_search.aws_ssoadmin_permission_set.accounts[0]: description
 update module.evidence_search.aws_ssoadmin_permission_set_inline_policy.accounts[0]: inline_policy
 update module.tub_cut.aws_iam_role_policy.worker: policy
 update module.tub_cut.aws_lambda_function.worker[0]: environment
 update module.tub_cut.aws_s3_bucket_lifecycle_configuration.results: rule
-OK: the ten changes expected and no other. It holds v1-e42-t29, v1-e42-t30, v1-e42-t31 and v1-e42-t32. Send the PM these lines and /tmp/cutting-access-prod-plan.txt
+OK: the ten changes expected and no other. It holds v1-e42-t29, v1-e42-t30, v1-e42-t31 and v1-e42-t32. It holds v1-e39-t44's memory too. Send the PM these lines and /tmp/cutting-access-prod-plan.txt
 ```
 
 **Read the last line.** From a `main` that does not hold `v1-e42-t31` or `v1-e42-t32` yet, it says `and not` with their names instead. The

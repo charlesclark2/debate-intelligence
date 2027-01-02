@@ -66,8 +66,11 @@ spec:
         match on the test sentences, and the PM rules before any code.
     - id: ac2
       description: >-
-        `find` cuts with the type when one is read and untyped when it is not, and its report
-        says which, by tests shown failing first.
+        If one of ac3's ways passes, `find` cuts with the type when one is read and untyped when
+        it is not, and its report says which, by tests shown failing first. If neither passes,
+        `find` stays untyped.
+    # Amended by the PM, 2027-01-02, after the count: 8 of 20 right, and 10 of the 17 types told were
+    # wrong. Neither way passed, so the task is closed as a recorded miss and `find` is unchanged.
     # PM rulings 2 to 5, 2026-12-31, made before any count. They add a second way to pass to the one the
     # description gives, and the session report's part 5 says what is right, wrong and missing.
     - id: ac3
@@ -82,7 +85,7 @@ spec:
       description: >-
         Prod's cuts and every web cut are unchanged, by tests.
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

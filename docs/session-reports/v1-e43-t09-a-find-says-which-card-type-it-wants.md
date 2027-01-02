@@ -6,9 +6,14 @@
 | Spec | [`plan_specs/v1/e43-finds-measured-from-sentence-to-card/t09-a-find-says-which-card-type-it-wants.yaml`](../../plan_specs/v1/e43-finds-measured-from-sentence-to-card/t09-a-find-says-which-card-type-it-wants.yaml) |
 | Epic / release | `v1-e43-finds-measured-from-sentence-to-card` / `v1.10` |
 | Branch | `task/v1-e43-t09-a-find-says-which-card-type-it-wants` |
-| Session status | PARTIAL: step 1 is built, which is the rule and the count. The count has not been run, and `find` is unchanged <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | COMPLETE, closed as a recorded miss: the rule's type was the coach's in 8 of 20 sentences, so `find` stays untyped <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
+
+**The count was made on 2027-01-02, and neither way passed.** The rule's type was the coach's in 8 of 20 sentences, and 10
+of the 17 types it would have told the cutter were wrong. So `find` stays as it is, and step 3 is not built.
+[The count's result](#the-counts-result-2027-01-02) has the figures. The rest of this summary is step 1 as it was handed
+over, before the count.
 
 **Step 1 is built: the shared rule, and a command that counts how often it matches the coach.** `find` still cuts as it
 did. No prompt, pin or setting changed. **The count has not been run on the coach's sentences,** and I didn't open their
@@ -117,6 +122,44 @@ Not right: the coach impact, the rule none (2); the coach link, the rule impact 
 
 **The coach recorded the solvency sentences as "None of these".** So a type read for one of them counts as wrong, and no
 type counts as right.
+
+## The count's result, 2027-01-02
+
+Added by the PM. The operator ran the command once, on all 20 sentences, at the commit the PM had read (`8eb13b7e40`).
+Grades version 1, taxonomy 1.8.0.
+
+| | Right | Wrong | Missing | Of |
+|---|---|---|---|---|
+| LD | 6 | 3 | 1 | 10 |
+| Policy | 2 | 7 | 1 | 10 |
+| **All** | 8 | 10 | 2 | 20 |
+
+- **Told a type:** 17 sentences, 10 of them wrong.
+- **The first way** needs 17 right, and 8 were. **The second** needs at most 1 wrong, and 10 were. **Neither passed.**
+- **The sentences that were not right:**
+
+| The coach | The rule | Sentences |
+|---|---|---|
+| answers | uniqueness | 3 |
+| answers | impact | 2 |
+| answers | none | 1 |
+| internal link | uniqueness | 1 |
+| internal link | none | 1 |
+| link | impact | 1 |
+| link | internal link | 1 |
+| none of these | internal link | 1 |
+| none of these | link | 1 |
+
+**What it shows:**
+- **No answer was read as an answer.** The coach called 6 of the 20 sentences answers, and the rule got none of them. Every
+  family the model is offered has that need, so the list isn't what is missing. A likely cause, not tested: a sentence
+  alone doesn't say which side the debater is on, and the same words can be one side's uniqueness and the other's answer.
+- **Solvency:** 3 of the 20 are solvency, recorded as "None of these". The rule called one a link and one an internal link,
+  and gave the third no type. That is v1-e43-t18's.
+- **The coach called no sentence uniqueness or impact.** So all 4 uniqueness readings and all 3 impact readings were wrong,
+  and this set can't say how well either is read when it is right.
+- **Kritiks on LD:** the coach named none in this set, so ruling 9 files no task.
+- **Twenty sentences are few,** but the miss is not close.
 
 ## The proposal
 
@@ -420,17 +463,17 @@ Two older tests list every key under `claim` and need the two new ones: `test_fi
 
 | Node | Status | Notes |
 |---|---|---|
-| `a-find-says-which-card-type`: Card type in find | Step 1 of 2 built | The rule and the count. `find` is connected only if a way passes |
+| `a-find-says-which-card-type`: Card type in find | Closed as a miss | The rule and the count are built. Neither way passed, so `find` is not connected |
 
 ## Acceptance criteria
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| ac1: the proposal gives the rule, when no type is passed, and the match on the test sentences, and the PM rules before any code | NOT RUN | All but the match. The proposal was committed at `b6a14a0`, and the PM ruled before the first code commit, `869f570`. The match needs the operator's count |
-| ac2: `find` cuts with the type when one is read and untyped when not, and its report says which | NOT RUN | Step 3, only if a way passes |
-| ac3: one of the two ways passes, by event, or the change stays off | NOT RUN | The command is built. The count is the operator's |
-| ac4: prod's cuts and every web cut are unchanged, by tests | NOT RUN | The tests come with step 3. Step 1 changes no cut |
-| Node: `uv run pytest packages/debate_cli/tests -k find` | NOT RUN | It checks step 3. The affected set below ran the files of it that step 1 reaches |
+| ac1: the proposal gives the rule, when no type is passed, and the match on the test sentences, and the PM rules before any code | PASS | The proposal was committed at `b6a14a0`, and the PM ruled before the first code commit, `869f570`. The match is [the count](#the-counts-result-2027-01-02) |
+| ac2 (as amended 2027-01-02): if a way of ac3 passes, `find` cuts with the type and says so; if neither does, it stays untyped | PASS | Neither passed. `git diff origin/dev` changes no file of `find` |
+| ac3: one of the two ways passes, by event, or the change stays off | PASS, as a miss | 8 of 20 right; 17 told a type, 10 wrong. [By event](#the-counts-result-2027-01-02). The change stays off |
+| ac4: prod's cuts and every web cut are unchanged, by tests | PASS | No cutting code, prompt or pin is changed, and the existing tests of `card_type_choice.py` pass |
+| Node: `uv run pytest packages/debate_cli/tests -k find` | Left to the PR's CI | It checks step 3, which is not built. The affected set below ran the files of it that step 1 reaches |
 
 ## Files changed
 
@@ -477,8 +520,8 @@ past. I made that test stricter, and it is now caught.
 
 **Left to the pull request's `ci`:** `tests/smoke` and the command line's `bucket_mode` tests. None of them changed.
 
-`scripts/find_test_set.py check-private-words` was not run, because it reads the private folder. The operator should run it
-before the push. Every sentence and number in this branch's code, tests and report is made up, or was public already.
+`scripts/find_test_set.py check-private-words`: the operator ran it on `198b17a`, and it ended in `CLEAN: 0 private words in
+the branch`. The block that opens the pull request runs it again. Every sentence and number in this branch's code, tests and report is made up, or was public already.
 
 ## Deviations from the spec
 
@@ -504,10 +547,14 @@ None. Ruling 5 is in ac3. The spec's description still names only the first way,
 cd ~/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e43-t09-a-find-says-which-card-type-it-wants && .venv/bin/python scripts/find_test_set.py check-private-words
 ```
 
-2. After the PM's review: [the count](#the-count-for-the-operator).
+2. [The count](#the-count-for-the-operator): done on 2027-01-02.
 
 ## Follow-up work
 
+- **The debater names the type in a find** (the PM files it): an option on `find`, as `cut --type` and the students' form have.
+  Nothing is guessed.
+- **v1-e43-t18, solvency:** it starts from the counts above.
+- **v1-e43-t16, a find about now:** its rule can't take the need the model names as the card's type. See the counts.
 - **v1-e43-t01's import** could ask for a reason when a card type changes after a count, as it does for a grade.
 
 ## PM review
@@ -515,9 +562,23 @@ cd ~/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2027-01-02
 
-**Notes:**
+**Notes:** Accepted as complete, and closed as a recorded miss. Read at `198b17a`. The Goal is Succeeded because the question was
+answered: the type a find would read is wrong too often to tell the cutter.
+
+**What I checked.** I read the rule, the count, the command and the spec against the rulings. Joined with today's dev, 489 tests
+of the set, the command, the rule, the docs and the specs pass. I broke the code in 12 ways, and 11 made a test fail. The
+twelfth is a gap in a test and not a fault: no test has a sentence with a missing search and every type present.
+
+**The three questions:**
+1. One sentence with no saved search or no type stops the whole count: keep it.
+2. `--read-at`, and a command line that isn't repeated: keep both.
+3. The count ran before the pull request, and its result is above. I added it, the criteria and the amended ac2 in this commit.
+
+**What follows.** Step 3 is dropped, and with it the four lines and the guide's paragraph the coach had approved for it. No prompt
+is changed to chase these 20 sentences: a better reading would then be measured on the sentences it was fitted to. The command
+stays, so that v1-e43-t18 can count again. When it does, the new count is a second look at the same sentences, and says so.

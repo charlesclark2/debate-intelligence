@@ -1,8 +1,9 @@
-"""The runbooks' blocks that delete the summaries of positions, run on made-up ones (`v1-e32-t70`).
+"""The runbooks' blocks that delete what a model said of positions and cards, run on made-up answers
+(`v1-e32-t70`, `v1-e32-t76`).
 
-After a removal, and when a season leaves the window, no summary may be left in the saved file, in a cassette
-or in a coach's page. Each block is taken out of its runbook as written and run in the shell. The cassette
-blocks run the real command: `uv run` is stood in for by this checkout's own `debate-research`.
+After a removal, and when a season leaves the window, no summary or card's role may be left in a saved file,
+in a cassette or in a coach's page. Each block is taken out of its runbook as written and run in the shell.
+The cassette blocks run the real command: `uv run` is stood in for by this checkout's own `debate-research`.
 """
 
 from __future__ import annotations
@@ -68,14 +69,15 @@ def stubs(tmp_path: Path) -> Path:
 
 
 def plant(landscape: Path, *caselists: str) -> None:
-    """Each caselist's saved file, a leftover beside it, and the cassettes of an answer and its retry."""
-    saved = landscape / "position_summaries"
-    saved.mkdir(parents=True)
+    """Each caselist's two saved files, a leftover beside each, the cassettes of an answer and its retry, and
+    both tests' pages."""
     directory = CassetteDirectory(landscape / "model-cassettes")
     answer = {"output": {"sentences": [{"text": SUMMARY, "supports": ["i2"]}]}, "model_id": "recorded"}
     for caselist in caselists:
-        (saved / f"{caselist}.jsonl").write_text(SUMMARY, "utf-8")
-        (saved / f"{caselist}.jsonl.incoming").write_text(SUMMARY, "utf-8")
+        for saved in (landscape / "position_summaries", landscape / "card_roles"):
+            saved.mkdir(parents=True, exist_ok=True)
+            (saved / f"{caselist}.jsonl").write_text(SUMMARY, "utf-8")
+            (saved / f"{caselist}.jsonl.incoming").write_text(SUMMARY, "utf-8")
         asked = ModelPrompt(
             prompt_id="landscape.position_summary", prompt_version="1.0.0", variables={"inputs": caselist}
         )
@@ -91,9 +93,9 @@ def plant(landscape: Path, *caselists: str) -> None:
                 directory.write_structured(request, answer)
             request = ModelRequest.build(TaskClass.HIGH_VOLUME, classified, PositionSummaryAnswer)
             directory.write_structured(request, {"output": {"position": "x"}, "model_id": "recorded"})
-    test = landscape / "position_summary_test"
-    test.mkdir()
-    (test / "page.html").write_text(SUMMARY, "utf-8")
+    for test in (landscape / "position_summary_test", landscape / "card_role_test"):
+        test.mkdir()
+        (test / "page.html").write_text(SUMMARY, "utf-8")
 
 
 def holding_a_summary(landscape: Path) -> Mapping[str, int]:
@@ -110,7 +112,7 @@ def holding_a_summary(landscape: Path) -> Mapping[str, int]:
 def test_after_a_removals_blocks_no_summary_of_the_caselist_is_left(tmp_path: Path, stubs: Path) -> None:
     landscape = tmp_path / ".debate-research" / "dev" / "landscape"
     plant(landscape, REMOVED, KEPT)
-    everything = {REMOVED: 4, KEPT: 4, "page": 1}
+    everything = {REMOVED: 6, KEPT: 6, "page": 2}
     assert holding_a_summary(landscape) == everything
 
     runbook = "caselist-removal.md"
@@ -124,13 +126,13 @@ def test_after_a_removals_blocks_no_summary_of_the_caselist_is_left(tmp_path: Pa
     saved = block(runbook, "position_summaries/").replace("hspolicy26", REMOVED)
     # In the operator's own shell, where there is one.
     shell = "zsh" if shutil.which("zsh") else "bash"
-    assert run(shell, saved, tmp_path, stubs).count("\ndeleted: ") == 2
+    assert run(shell, saved, tmp_path, stubs).count("\ndeleted: ") == 5
 
-    assert holding_a_summary(landscape) == {KEPT: 4}
-    assert run(shell, saved, tmp_path, stubs).count("nothing to delete: ") == 3
+    assert holding_a_summary(landscape) == {KEPT: 6}
+    assert run(shell, saved, tmp_path, stubs).count("nothing to delete: ") == 6
     # With no caselist named, nothing of another is reached.
     assert "STOP" in run(shell, saved.replace(REMOVED, ""), tmp_path, stubs)
-    assert holding_a_summary(landscape) == {KEPT: 4}
+    assert holding_a_summary(landscape) == {KEPT: 6}
 
 
 @BOTH_SHELLS
@@ -156,12 +158,12 @@ def test_the_purge_deletes_the_summaries_of_every_season_out_of_the_window_and_o
 
     counted = run(shell, window, tmp_path, stubs)
     # Every leftover goes, the kept caselist's too.
-    assert "would delete 5 saved file(s), and kept 1" in counted
+    assert "would delete 10 saved file(s), and kept 2" in counted
     assert "would delete 4 cassette(s), and kept 2" in counted
     assert holding_a_summary(landscape) == before
 
     run(shell, window.replace("MODE=count", "MODE=delete"), tmp_path, stubs)
-    assert holding_a_summary(landscape) == {KEPT: 3}
+    assert holding_a_summary(landscape) == {KEPT: 4}
     # The other stages' cassettes stay for a purged season.
     assert len(list((landscape / "model-cassettes" / "landscape.classify_position").glob("*.json"))) == 3
-    assert "the coach's test: none" in run(shell, window, tmp_path, stubs)
+    assert "the coach's tests: none" in run(shell, window, tmp_path, stubs)

@@ -77,6 +77,7 @@ from debate_cli.commands import (
     landscape,
     landscape_cassettes,
     landscape_copy,
+    landscape_role_trial,
     landscape_state,
     landscape_summary_trial,
     search,
@@ -159,6 +160,12 @@ def register_commands(app: typer.Typer) -> None:
     summary_test_group.command("record")(landscape_summary_trial.record)
     summary_test_group.command("result")(landscape_summary_trial.result)
     argument_landscape.add_typer(summary_test_group)
+    # The coach's cards and the free test, before any report shows a role a model chose (v1-e32-t76).
+    role_test_group = command_group("role-test", "The tests of a model that sorts unlabelled cards.")
+    role_test_group.command("draw")(landscape_role_trial.draw)
+    role_test_group.command("record")(landscape_role_trial.record)
+    role_test_group.command("score")(landscape_role_trial.score)
+    argument_landscape.add_typer(role_test_group)
     # The landscape's state in the run's bucket (v1-e40-t19): the seed, and the coach's review files.
     landscape_state_group = command_group("state", "The landscape's state in the run's bucket.")
     landscape_state_group.command("seed")(landscape_state.seed)

@@ -346,7 +346,7 @@ def test_a_prompt_both_pinned_and_listed_for_evaluation_only_is_refused() -> Non
         parse(INVENTED + "evaluation_only: [search.expand]\n")
 
 
-def test_the_committed_list_is_the_steps_an_evaluation_records_and_the_position_summaries(
+def test_the_committed_list_is_the_steps_an_evaluation_records_and_the_landscapes_ai_lines(
     committed: PromotionManifest,
 ) -> None:
     """Each name here is a prompt no production call may send, so adding one is a ruling."""
@@ -354,6 +354,7 @@ def test_the_committed_list_is_the_steps_an_evaluation_records_and_the_position_
         "card.extend",
         "card.trim",
         "card.select_again",
+        "landscape.card_role",
         "landscape.position_summary",
     }
 

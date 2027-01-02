@@ -126,10 +126,11 @@ report: a round is a count, a team is a count. :func:`round_id` names a round by
 from __future__ import annotations
 
 from collections import Counter, defaultdict
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
+from types import MappingProxyType
 from typing import Final
 
 from debate_core.application.caselist.publish_plan import source_key
@@ -162,6 +163,7 @@ from debate_core.arguments.landscape.analytic_texts import (
     names_a_school,
     top_texts,
 )
+from debate_core.arguments.landscape.card_role_inputs import CardCopy, GivenRole, SortedRoles
 from debate_core.arguments.landscape.headings import NormalizedHeading
 from debate_core.arguments.landscape.impacts import is_framework_tag
 from debate_core.arguments.landscape.kritikal_aff import KritikalAffInputs
@@ -386,6 +388,9 @@ class LandscapeReportInputs:
     other_topic_files: OtherTopicFiles | None = None
     """The files set apart as the earlier topic's (`v1-e32-t67`), for the "Other topic" line: none of their
     disclosures, cards or classifications is in these inputs; None when no entry sets files apart."""
+    sorted_roles: SortedRoles | None = field(default=None, repr=False)
+    """`v1-e32-t76`'s roles for the cards no team labelled; None, and the report is as it was without them,
+    unless the coach accepted the model for this event and it has answered."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -397,6 +402,11 @@ class LandscapeReportBundle:
     """:data:`CIRCUIT_WIDE_FILES` and :data:`SCHOOL_VIEW_FILES`, by name."""
     trends: LandscapeTrends = field(repr=False)
     schools: SchoolView = field(repr=False)
+    card_copies: Callable[[], dict[str, tuple[CardCopy, ...]]] = field(
+        default=lambda: dict[str, tuple[CardCopy, ...]](), repr=False
+    )
+    """Each listed DA's and advantage's counted copies as their teams filed them, in report order: what
+    `v1-e32-t76` asks from."""
 
 
 @dataclass(slots=True)
@@ -455,7 +465,7 @@ class LandscapeReportService:
 
     def bundle(self, inputs: LandscapeReportInputs, staleness: LandscapeStaleness) -> LandscapeReportBundle:
         """The report, its trends and its school view, with the hook's banner and `stale` flag in them."""
-        report, counted = self.count(inputs, staleness)
+        report, counted, chains = self._count(inputs, staleness)
         snapshot = report.header.snapshot
         trends = landscape_trends(
             caselist=inputs.caselist,
@@ -486,6 +496,11 @@ class LandscapeReportService:
             },
             trends=trends,
             schools=schools,
+            card_copies=lambda: {
+                stats.position_id: chains.copies(stats)
+                for stats in report.positions
+                if stats.kind in IMPACT_KINDS
+            },
         )
 
     def build(self, inputs: LandscapeReportInputs, staleness: LandscapeStaleness) -> LandscapeReport:
@@ -496,6 +511,11 @@ class LandscapeReportService:
         self, inputs: LandscapeReportInputs, staleness: LandscapeStaleness
     ) -> tuple[LandscapeReport, CountedReads]:
         """The report, and the rounds and reads it was counted from, for the views beside it."""
+        return self._count(inputs, staleness)[:2]
+
+    def _count(
+        self, inputs: LandscapeReportInputs, staleness: LandscapeStaleness
+    ) -> tuple[LandscapeReport, CountedReads, _LinkChains]:
         if staleness.newest_snapshot is None or staleness.age_days is None:
             raise ReportCannotShip(
                 f"the staleness check found no snapshot of {inputs.caselist}, so the report cannot say "
@@ -603,11 +623,12 @@ class LandscapeReportService:
             for card in _ranked(
                 ImpactCard,
                 stats.position_id,
-                labelled[stats.position_id],
+                chains.impacts[stats.position_id],
                 cards_by_key,
                 in_range,
                 inputs.caselist,
                 self._impact,
+                chains.given,
             )
         ]
 
@@ -737,8 +758,9 @@ class LandscapeReportService:
                 set(aff_rounds),
                 {one: found.method for one, found in assigned.items()},
             ),
+            sorted_cards=None if inputs.sorted_roles is None else inputs.sorted_roles.counts,
         )
-        return report, counted
+        return report, counted, chains
 
 
 def _transition_plans(
@@ -980,8 +1002,13 @@ def _ranked[RowT: TopCard](
     in_range: _Range,
     caselist: str,
     limit: int,
+    given: Mapping[tuple[str, int], GivenRole] = MappingProxyType({}),
 ) -> list[RowT]:
-    """Up to `limit` clusters of the cards in `reads`, by distinct teams then cluster id, as `row`s."""
+    """Up to `limit` clusters of the cards in `reads`, by distinct teams then cluster id, as `row`s.
+
+    With `given` (`v1-e32-t76`), a row shows only a copy it says may be shown, and is marked when the
+    model sorted the card: for such a card, a copy with the tag the model was asked about.
+    """
     members: defaultdict[str, list[LandscapeCard]] = defaultdict(list)
     teams: defaultdict[str, set[tuple[str, str]]] = defaultdict(set)
     for key, read in reads.items():
@@ -993,7 +1020,13 @@ def _ranked[RowT: TopCard](
     ranked = sorted(members, key=lambda cluster: (-len(teams[cluster]), cluster))[:limit]
     rows: list[RowT] = []
     for rank, cluster in enumerate(ranked, start=1):
-        shown = _shown_card(members[cluster])
+        may_show = [
+            card
+            for card in members[cluster]
+            if (one := given.get((card.source_sha256, card.element_index))) is None or one.shown
+        ]
+        shown = _shown_card(may_show or members[cluster])
+        role = given.get((shown.source_sha256, shown.element_index))
         first_seen = in_range.source_first_seen[shown.source_sha256]
         rows.append(
             row(
@@ -1006,6 +1039,7 @@ def _ranked[RowT: TopCard](
                 source_object_key=source_key(caselist, first_seen.isoformat(), shown.source_sha256),
                 element_index=shown.element_index,
                 source_snapshot=first_seen,
+                sorted_by_ai=role is not None and role.sorted_by_ai,
             )
         )
     return rows
@@ -1048,17 +1082,31 @@ class _LinkChains:
         self._withheld: dict[str, int] = {}
         self._unlisted: dict[str, tuple[int, int]] = {}
         self._withheld_tags: Counter[str] = Counter()
+        self.given: Mapping[tuple[str, int], GivenRole] = (
+            inputs.sorted_roles.given if inputs.sorted_roles is not None else {}
+        )
+        """Each copy whose role `v1-e32-t76` settled: its card's most given label, or a model's answer."""
         self._labelled: dict[str, dict[tuple[str, int], set[str]]] = {}
+        self.impacts: dict[str, dict[tuple[str, int], set[str]]] = {}
+        """Each DA's and advantage's counted impact cards, `given`'s among them."""
         for position_id, reads in card_reads.items():
             kind = self._taxonomy.position(position_id).kind
             if kind in IMPACT_KINDS:
                 self._labelled[position_id] = {
-                    key: read for key, read in reads.items() if self._is_impact(cards.get(key), kind)
+                    key: read
+                    for key, read in reads.items()
+                    if (card := cards.get(key)) is not None
+                    and ChainRole.IMPACT in self._labelled_roles(card, kind)
                 }
+                self.impacts[position_id] = (
+                    {key: read for key, read in reads.items() if self._is_impact(cards.get(key), kind)}
+                    if self.given
+                    else self._labelled[position_id]
+                )
 
     @property
     def labelled(self) -> Mapping[str, dict[tuple[str, int], set[str]]]:
-        """Each DA's and advantage's counted impact cards: those whose roles hold its impact."""
+        """Each DA's and advantage's counted cards that a team labelled as its impact."""
         return self._labelled
 
     # Per card -----------------------------------------------------------------------------------
@@ -1086,8 +1134,13 @@ class _LinkChains:
             return None
         return tuple((card.headings[number], card.answers(number)) for number in range(index + 1))
 
-    def _roles(self, card: LandscapeCard, kind: PositionKind) -> frozenset[ChainRole]:
+    def _labelled_roles(self, card: LandscapeCard, kind: PositionKind) -> frozenset[ChainRole]:
+        """What its own team's headings and tag say."""
         return card_roles(self._sub_headings(card), card.headings, card.tag, kind)
+
+    def _roles(self, card: LandscapeCard, kind: PositionKind) -> frozenset[ChainRole]:
+        given = self.given.get((card.source_sha256, card.element_index))
+        return self._labelled_roles(card, kind) if given is None else given.roles
 
     def _is_impact(self, card: LandscapeCard | None, kind: PositionKind) -> bool:
         """`v1-e32-t10`'s impact card, or under an advantage a card a harms heading labels (`v1-e32-t29`)."""
@@ -1095,7 +1148,12 @@ class _LinkChains:
 
     def _is_framework(self, card: LandscapeCard | None, kind: PositionKind) -> bool:
         """A card whose tag says how to compare impacts, under no heading labelling one (`v1-e32-t75`)."""
-        return card is not None and is_framework_tag(card.tag) and not self._is_impact(card, kind)
+        if card is None:
+            return False
+        given = self.given.get((card.source_sha256, card.element_index))
+        if given is not None:
+            return given.framework
+        return is_framework_tag(card.tag) and not self._is_impact(card, kind)
 
     def _words(self, card: LandscapeCard, position: Position) -> CardScenario:
         """The card's scenario under `position`, named by `v1-e32-t14`'s words, its dropped forms skipped."""
@@ -1147,15 +1205,17 @@ class _LinkChains:
             for key, rounds in self._reads.get(stats.position_id, {}).items()
             if self._is_framework(self._cards.get(key), stats.kind)
         }
-        return _ranked(TopCard, stats.position_id, reads, self._cards, self._range, self._caselist, 1)
+        return _ranked(
+            TopCard, stats.position_id, reads, self._cards, self._range, self._caselist, 1, self.given
+        )
 
     def chain(self, stats: PositionStats) -> list[ChainCard]:
-        """The position's most-read card for each role a team labelled, in role order."""
+        """The position's most-read card for each role a card has, in role order."""
         found: list[ChainCard] = []
         counted = self._reads.get(stats.position_id, {})
         for role in CHAIN_ROLES[stats.kind]:
             if role is ChainRole.IMPACT:
-                reads = self._labelled.get(stats.position_id, {})
+                reads = self.impacts.get(stats.position_id, {})
             else:
                 reads = {
                     key: rounds
@@ -1163,10 +1223,44 @@ class _LinkChains:
                     if (card := self._cards.get(key)) is not None and role in self._roles(card, stats.kind)
                 }
             for top in _ranked(
-                TopCard, stats.position_id, reads, self._cards, self._range, self._caselist, 1
+                TopCard, stats.position_id, reads, self._cards, self._range, self._caselist, 1, self.given
             ):
                 found.append(ChainCard(**top.model_dump(), role=role))
         return found
+
+    def copies(self, stats: PositionStats) -> tuple[CardCopy, ...]:
+        """The position's counted cards as their own teams filed them (`v1-e32-t76`), in file order."""
+        found: list[CardCopy] = []
+        for key, rounds in sorted(self._reads.get(stats.position_id, {}).items()):
+            card = self._cards.get(key)
+            if card is None:
+                continue
+            roles = self._labelled_roles(card, stats.kind)
+            found.append(
+                CardCopy(
+                    key=key,
+                    cluster_id=card.cluster_id,
+                    teams=frozenset(self._teams(rounds)),
+                    kind=stats.kind,
+                    roles=roles,
+                    framework=not roles and is_framework_tag(card.tag),
+                    tag=card.tag,
+                    headings=card.headings,
+                    sub_headings=self._sub_headings(card),
+                    before=self._tag_beside(card, -1),
+                    after=self._tag_beside(card, 1),
+                )
+            )
+        return tuple(found)
+
+    def _tag_beside(self, card: LandscapeCard, step: int) -> str | None:
+        """The tag of the card just before or after it in its file, under the same position heading."""
+        section = self._section(card)
+        file = self._files[card.source_sha256]
+        number = self._place[(card.source_sha256, card.element_index)] + step
+        if section is None or not 0 <= number < len(file) or self._section(file[number]) != section:
+            return None
+        return file[number].tag
 
     # Per impact row -----------------------------------------------------------------------------
 
@@ -1181,10 +1275,10 @@ class _LinkChains:
         kind = position.kind
         names = self._names(row.position_id)
         scenario: defaultdict[str, set[tuple[str, str]]] = defaultdict(set)
-        internal: defaultdict[str, set[tuple[str, str]]] = defaultdict(set)
-        link: defaultdict[str, set[tuple[str, str]]] = defaultdict(set)
+        internal: defaultdict[tuple[str, bool], set[tuple[str, str]]] = defaultdict(set)
+        link: defaultdict[tuple[str, bool], set[tuple[str, str]]] = defaultdict(set)
         above: defaultdict[str, set[tuple[str, str]]] = defaultdict(set)
-        for key, rounds in self._labelled.get(row.position_id, {}).items():
+        for key, rounds in self.impacts.get(row.position_id, {}).items():
             card = self._cards.get(key)
             if card is None or card.cluster_id != row.fingerprint:
                 continue
@@ -1192,45 +1286,49 @@ class _LinkChains:
             name = self._scenario(card, position).name
             if name is not None and name in names:
                 scenario[name] |= teams
-            tag = self._labelled_above(card, row.position_id, kind, ChainRole.INTERNAL_LINK)
-            if tag is not None:
-                internal[tag] |= teams
-            tag = self._labelled_above(card, row.position_id, kind, ChainRole.LINK)
-            if tag is not None:
-                link[tag] |= teams
+            found = self._above(card, row.position_id, kind, ChainRole.INTERNAL_LINK)
+            if found is not None:
+                internal[found] |= teams
+            found = self._above(card, row.position_id, kind, ChainRole.LINK)
+            if found is not None:
+                link[found] |= teams
             tag = self._card_above_tag(card, kind)
             if tag is not None:
                 above[tag] |= teams
         words = self._words_of_caselist
         shown = _most_teams(scenario)
-        labelled_internal = _most_teams(internal)
-        labelled_link = _most_teams(link)
+        internal_tag, internal_sorted = _most_teams(internal) or (None, False)
+        link_tag, link_sorted = _most_teams(link) or (None, False)
         card_above = _most_teams(above)
         named = rank_name(
             {
                 LeadInSource.SCENARIO: shown,
-                LeadInSource.INTERNAL_LINK: labelled_internal,
-                LeadInSource.LINK: labelled_link,
+                LeadInSource.INTERNAL_LINK: internal_tag,
+                LeadInSource.LINK: link_tag,
                 LeadInSource.CARD_ABOVE: card_above,
             },
             words,
         )
         self._withheld_tags[row.position_id] += named.withheld
-        internal_link = _not_withheld(labelled_internal, words)
+        internal_link = _not_withheld(internal_tag, words)
+        link_shown = _not_withheld(link_tag, words)
         return row.model_copy(
             update={
                 "scenario": shown,
                 "internal_link_tag": internal_link,
-                "link_tag": _not_withheld(labelled_link, words),
+                "internal_link_sorted_by_ai": internal_sorted and internal_link is not None,
+                "link_tag": link_shown,
+                "link_sorted_by_ai": link_sorted and link_shown is not None,
                 "card_above_tag": None if internal_link is not None else _not_withheld(card_above, words),
                 "named_by": named.source,
             }
         )
 
-    def _labelled_above(
+    def _above(
         self, card: LandscapeCard, position_id: str, kind: PositionKind, role: ChainRole
-    ) -> str | None:
-        """The tag of the nearest card above `card` under its position heading, counted and labelled `role`.
+    ) -> tuple[str, bool] | None:
+        """The tag of the nearest card above `card` under its position heading, counted, with `role`; and
+        whether a model chose that role, when the tag is the one it was asked about (`v1-e32-t76`).
 
         `v1-e32-t25` reads the internal link this way, and `v1-e32-t27` the link.
         """
@@ -1245,7 +1343,10 @@ class _LinkChains:
             if (prior.source_sha256, prior.element_index) not in counted:
                 continue
             if role in self._roles(prior, kind):
-                return prior.tag
+                given = self.given.get((prior.source_sha256, prior.element_index))
+                if given is not None and given.sorted_by_ai:
+                    return None if given.tag is None else (given.tag, True)
+                return None if prior.tag is None else (prior.tag, False)
         return None
 
     def _card_above_tag(self, card: LandscapeCard, kind: PositionKind) -> str | None:
@@ -1284,7 +1385,7 @@ class _LinkChains:
                 card = self._cards.get(key)
                 if card is None or key[0] in structured:
                     continue
-                if self._scenario(card, position).heading or self._roles(card, kind):
+                if self._scenario(card, position).heading or self._labelled_roles(card, kind):
                     structured.add(key[0])
         rows = [row for row in impact_cards if row.position_id in listed]
         for position_id in listed:
@@ -1315,7 +1416,9 @@ class _LinkChains:
         )
 
 
-def _most_teams(found: Mapping[str, set[tuple[str, str]]]) -> str | None:
+def _most_teams[KeyT: (str, tuple[str, bool])](
+    found: Mapping[KeyT, set[tuple[str, str]]],
+) -> KeyT | None:
     """The key the most teams carry, ties to the first in text order; None when there is none."""
     if not found:
         return None

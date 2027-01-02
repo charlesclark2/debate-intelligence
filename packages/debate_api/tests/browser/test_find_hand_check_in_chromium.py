@@ -15,7 +15,7 @@ from typing import Any
 
 import pytest
 from axe_playwright_python.sync_playwright import Axe
-from playwright.sync_api import Browser, Page, sync_playwright
+from playwright.sync_api import Browser, Page, Route, sync_playwright
 from tests.evals.find_set.find_run import Outcome
 from tests.evals.find_set.hand_check import QUESTION, HandCheck, serve
 from tests.evals.find_set.private_folder import PrivateFolder
@@ -91,11 +91,17 @@ def test_closing_the_window_loses_no_answer_and_finish_ends_the_command(tmp_path
     def second(page: Page) -> None:
         assert status(page) == "2 of 3 answered", "the window was closed, and a new one has the answers"
         assert page.locator("li").first.get_by_label("Yes", exact=True).is_checked()
-        page.route("**/answer", lambda route: route.abort())
-        page.locator("li").nth(2).get_by_label("No", exact=True).click()
-        page.get_by_text("That answer was not kept.").wait_for()
-        assert status(page) == "2 of 3 answered"
-        page.unroute("**/answer")
+        fails: list[Callable[[Route], None]] = [
+            lambda route: route.abort(),
+            lambda route: route.fulfill(status=400),
+        ]
+        for words, failure in zip(("No", "Yes"), fails, strict=True):
+            page.route("**/answer", failure)
+            page.locator("li").nth(2).get_by_label(words, exact=True).click()
+            page.locator("li").nth(2).locator("input:checked").wait_for(state="detached")
+            page.get_by_text("That answer was not kept.").wait_for()
+            assert status(page) == "2 of 3 answered"
+            page.unroute("**/answer")
         answer(page, 2, "No")
         page.get_by_role("button", name="Finish").click()
         page.get_by_text("Every answer is kept.").wait_for()

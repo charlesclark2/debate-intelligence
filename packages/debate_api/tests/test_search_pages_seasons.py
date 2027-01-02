@@ -313,7 +313,9 @@ def test_the_functions_container_gives_each_season_its_pointer_its_own_directory
         "build_cognito_self_service_client",
     ):
         monkeypatch.setattr(container, builder, lambda **_named: object())
-    monkeypatch.setattr(container, "build_ssm_client", lambda region: object())
+    asked: list[dict[str, object]] = []
+    monkeypatch.setattr(container, "build_s3_client", lambda **named: asked.append(named) or object())
+    monkeypatch.setattr(container, "build_ssm_client", lambda **_named: object())
     monkeypatch.setattr(
         container,
         "read_secure_parameter",
@@ -325,6 +327,7 @@ def test_the_functions_container_gives_each_season_its_pointer_its_own_directory
     )
     holder = services.seasons._holder_for(SEASON_A)
 
+    assert [one["for_a_request"] for one in asked] == [True], "a page waits for this client (v1-e39-t44)"
     assert services.seasons.offered == (SEASON_A, SEASON_B)
     season_source, current_source = holder._source, services.search_index._source
     assert isinstance(season_source, S3SearchIndexSource)

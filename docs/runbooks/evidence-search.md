@@ -1745,15 +1745,18 @@ itself. The wait is the server's: a Chromebook waits for one HTML response, as a
   2026-12-19, `v1-e39-t33`).
 
 Since `v1-e39-t32` the holder writes a second line after each load,
-`search index <id> load parts: manifest <n> ms, reading the object <n> ms, unzstd <n> ms, object sha256 <n> ms, file writes <n> ms, open <n> ms`.
+`search index <id> load parts: manifest <n> ms, reading the object <n> ms, unzstd <n> ms, object sha256 <n> ms, file writes <n> ms, open <n> ms; the object arrived at <r> MB/s`.
 It says `gunzip` in place of `unzstd` for an index of format 3 or earlier, and a function image from
-before `v1-e39-t33` also times `file sha256`, the hash of the SQLite file. *Reading the object* is the wait for the bucket's chunks; the rest is the function's own work, one
-step after another in one thread, so the parts add up to the load. An image built before that task
-writes no parts line; the round still measures the wait.
+before `v1-e39-t33` also times `file sha256`, the hash of the SQLite file. *Reading the object* is the wait for the bucket's chunks; the rest is the function's own work. **Since
+`v1-e39-t44` the hash and the writes run beside the rest, so the parts no longer add up to the load**, and
+the line ends with the speed the object arrived at, its bytes over the time from asking for it to its last
+chunk. A line from an older image has no speed, and its parts do add up; the script reads both. An image
+built before `v1-e39-t32` writes no parts line; the round still measures the wait.
 
 `scripts/first_search_wait.py` reads one round's events from a file, pairs each environment's first
 load with its own `REPORT` line, and prints, per environment, the case, the cold start, the load and
-its parts, the query, and the first search against (c) 7's 8 s, with its cold start in case (ii),
+its parts, the speed the object arrived at against the one ruled for the function's memory, the query,
+and the first search against (c) 7's 8 s, with its cold start in case (ii),
 then the load per GB of SQLite and both projected to 1,700,000,000 bytes (the weekly warning until
 `v1-e39-t35`, kept so rounds compare), then the size of that SQLite file at which the wait reaches 8 s
 (`8 s reached at about <n> GB of this SQLite file`). For an index of format 5 the file is the search
@@ -1800,6 +1803,43 @@ wait an hour without using the pilot, then run both blocks again. On prod, read
 Record each environment's lines, with the date, the image's digest and tab 1's DevTools figures, in
 [the first-search table](../data/evidence-search-pilot.md#the-first-search-after-a-cold-start). They
 hold no card, school or team.
+
+**What a round should show since `v1-e39-t44`**, at 4,096 MB. The middle column is an estimate from
+2027-01-01, for a search half of 575 MB (a 393 MB object); a larger index takes longer in proportion.
+
+| Figure | Expected | Take it to the PM when |
+|---|---|---|
+| The load | about 2.7 s | |
+| The object's speed | about 150 MB/s | `UNDER the 130 MB/s ruled` is printed |
+| Case (ii), with the cold start | about 5.0 s | It is over 6.0 s in dev's first round, or over 8 s in any |
+| `8 s reached at about` | about 1.2 GB | It is a size the index reaches before June 20, 2027, at the last four weeks' growth |
+
+**When one misses**, read the parts line first:
+
+* **The speed is under 130 MB/s and *reading the object* is the longest part.** The network is slower than
+  AWS's line for this memory ([ADR-0019 (c) 8](../adr/0019-student-search-pilot-stack-sign-in-and-hosting.md#c-the-index-one-sqlite-fts5-file-fetched-at-cold-start)).
+  Check that the function reads back 4,096 MB: at 2,048 MB, 80 to 100 MB/s is right. If it does, run one more
+  round an hour later, and take both to the PM.
+* **The speed is under 130 MB/s and *reading the object* is short.** The function was the slower one, so the
+  speed isn't the network's. Take the parts line to the PM.
+* **The speed is fine and the wait is over.** The time is in the cold start, or the index has grown: the
+  `Init Duration` and the object's bytes say which. Take the round to the PM.
+
+Nothing is broken meanwhile: a first search is slower, and every later one is as fast as before.
+
+**The next step is 5,120 MB**, for an index that grows faster than about 23 MB a week of the search half. It
+needs more than the 1,250 Mbps the account's quota `L-14320ECE` gave on 2027-01-01: about 1,516, so the
+3,000 Mbps requested that day comes first. Check it with the block below. Then a task changes
+`function_memory_mb` in `infrastructure/modules/evidence_search/main.tf`, its test, the module's README and
+ADR-0019 (a) 1, and the operator applies it as `v1-e39-t44`'s report says for 4,096. The script already holds
+5,120 MB's least speed, 160 MB/s. With the quota still at 1,250, 5,120 MB gives no more than 156 MB/s.
+
+**Operator command** (expected runtime seconds; read-only)
+Where: your Mac, anywhere
+```bash
+aws service-quotas get-service-quota --profile debate-admin --region us-east-1 --service-code lambda --quota-code L-14320ECE --query Quota.Value --output text
+```
+Success looks like `3000.0`. `1250.0` means the request is not granted yet.
 
 ## Promoting the pilot to prod
 
@@ -1879,7 +1919,9 @@ real run, in a window with no leftover `DEBATE_*` override.
     `v1-e39-t10`'s report, and tick this item when it reads `APPROVED`. **Granted 2026-11-04**, so
     400,000,000 bytes is no longer the trigger: at 1,250 Mbps the same 5 s is about 800,000,000 bytes,
     where the weekly run now warns, and the concern past it is how long the first search waits
-    (ADR-0019 (c) 7 and 8, `v1-e39-t36`).
+    (ADR-0019 (c) 7 and 8, `v1-e39-t36`). *(Note 2027-01-01, `v1-e39-t44`.)* The quota is a cap: at
+    2,048 MB of memory the function's own share is 625 Mbps, whatever the quota. 3,000 Mbps was requested
+    that day, for [5,120 MB](#the-first-search-after-a-cold-start-v1-e39-t32) if it is needed.
 14. *(PM note 2026-11-13.)* This item may follow the start of the coach's beta: the beta searches an
     index published once by hand (items 7 and 8), and the weekly run's move is the largest single
     piece of the promotion. It is done before Wednesday 2026-11-25's run, never on a Wednesday, and
@@ -2458,7 +2500,8 @@ into its buffer. So the next read often finds its bytes already there, and *read
 only the waits the buffer did not cover. Round two of 2026-12-17 read 500,731,041 bytes with 765 to
 1,006 ms of reading: 498 to 655 MB/s by that time alone, more than the 1,250 Mbps (156 MB/s) quota
 allows. The object's bytes over the **whole load** are a lower bound instead: the whole object arrived
-within the load, so the bucket delivered at least that fast.
+within the load, so the bucket delivered at least that fast. (An image from `v1-e39-t44` on downloads
+otherwise, and its parts line ends with the speed itself.)
 
 Read the round's case (ii) environment this way. The speed is the load line's object bytes ÷ the load's
 seconds ÷ 1,000,000, in MB/s:
@@ -2562,7 +2605,7 @@ load), with synthetic sources the size of the mean disclosed file (236 KB, 3.6 M
 | 1 card from a camp-sized source (1,004 KB) | 4.5 s | |
 | 8 cards from 8 sources at both byte limits (20.6 MB of document XML, 51.2 MB of files) | 3.7 s | |
 
-CloudFront and the function both stop a request at 30 s, and the function has 2,048 MB, so a
+CloudFront and the function both stop a request at 30 s, and the function has 4,096 MB (2,048 until `v1-e39-t44`), so a
 download has three limits (the PM's ruling of 2026-10-22):
 
 | Limit | Value | What it bounds |
@@ -3570,7 +3613,7 @@ loaded for a download*), and never a search (`v1-e39-t35`).
 | App log line (`WARNING` unless marked) | What happened | What to do |
 |---|---|---|
 | `search index <id> loaded in <s> s: <n> bytes from a <m>-byte object; <t> bytes in its directory` (`INFO`) | An environment fetched and checked an index, in that time, and has `<t>` bytes on `/tmp` (`v1-e39-t10`) | Nothing; [the app log's measurements](#measuring-the-pilot-from-the-app-log-v1-e39-t10) read it |
-| `search index <id> load parts: manifest <n> ms, reading the object <n> ms, unzstd <n> ms, object sha256 <n> ms, file writes <n> ms, open <n> ms` (`INFO`) | Right after each load line: where that load's time went (`v1-e39-t32`); `gunzip` for an index of format 3 or earlier | Nothing; [the first search after a cold start](#the-first-search-after-a-cold-start-v1-e39-t32) reads it |
+| `search index <id> load parts: manifest <n> ms, reading the object <n> ms, unzstd <n> ms, object sha256 <n> ms, file writes <n> ms, open <n> ms; the object arrived at <r> MB/s` (`INFO`) | Right after each load line: where that load's time went (`v1-e39-t32`); `gunzip` for an index of format 3 or earlier. The speed is there since `v1-e39-t44`, and since then the parts don't add up to the load | Nothing; [the first search after a cold start](#the-first-search-after-a-cold-start-v1-e39-t32) reads it |
 | `search answered in <n> ms` (`INFO`) | A search was answered in that time | Nothing; the query-time measurement reads it |
 | `search index <id> card half loaded in <s> s: <n> bytes from a <m>-byte object; <t> bytes in its directory` (`INFO`) | A format 5 index's card half was fetched and checked at the environment's first card page, copy or download (`v1-e39-t35`) | Nothing. Not a load of the index: the round's script does not read it |
 | `search index <id> card half was not loaded, so no card is shown: <reason>` | The card half was missing, damaged or another index's (`<reason>` is the refusal's code, such as `OBJECT_DIGEST_MISMATCH`, or an error's type, such as `OSError` for a full `/tmp`). That request's card was refused; searches go on; the next card request a full five minutes later fetches it again | Nothing if it does not repeat. If it does, publish again: `tub index publish` checks both halves before it uploads either |

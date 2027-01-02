@@ -298,7 +298,7 @@ def test_the_app_refuses_to_start_on_the_placeholder_keys(monkeypatch: pytest.Mo
         "/debate-dev-tub/cookie-keys": _keys(placeholder="Not a key."),
         "/debate-dev-tub/client-secret": "synthetic-client-secret",
     }
-    monkeypatch.setattr(container, "build_ssm_client", lambda *, region: object())
+    monkeypatch.setattr(container, "build_ssm_client", lambda **_named: object())
     monkeypatch.setattr(container, "read_secure_parameter", lambda client, name: parameters[name])
     for name, value in {
         "TUB_ENVIRONMENT": "dev",

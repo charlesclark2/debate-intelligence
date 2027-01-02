@@ -1,0 +1,117 @@
+# TASK v1-e04-t13-an-open-article-is-not-refused-as-paywalled - An open article is not refused as paywalled, and the site says why a page was not read
+# Epic: E04 Article Retrieval & Extraction | Release: v1.3 (URL → verified card) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e04-t13-an-open-article-is-not-refused-as-paywalled
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.3
+    debate/epic: v1-e04-article-retrieval
+  annotations:
+    debate/title: "An open article is not refused as paywalled, and the site says why a page was not read"
+spec:
+  # Filed by the PM, 2027-01-02, from the coach's cuts on dev of January 1.
+  description: >-
+    The coach gave dev's site two links that it did not read, and both pages showed their whole
+    text in copies the PM's side fetched. What stopped them is not known. Two faults in the code
+    make it hard to know.
+    **1. The site has one sentence for every page it can't read:** "The article could not be
+    read. It may be behind a paywall, or its site may refuse us. Try another." A bot check, a
+    refused request, a page with too little text and a real paywall all end there. The worker's
+    line of counts has the real stage, and no person on the site sees it. The debater gets a
+    sentence for what happened: the site asks for a subscription or sign-in; the site refused
+    our request, which says nothing about a paywall; or the page had too little text. v1-e04-t12
+    has done the robots cases, and this keeps its words.
+    **2. Some paywall rules read a sign of a seller, not a wall.** `paywall_rules.v1.json`
+    refuses a page for a script from a subscription company, or for any element whose class or
+    id is exactly `paywall` or `regwall`, even when the whole article is there for every reader
+    and the script only draws a newsletter or donation box. The same is true of a phrase such as
+    "subscribe to keep reading" under another article's teaser.
+    **First, a short report, and the PM rules before any rule changes.** (a) Which rule stopped
+    each of the two pages, from the operator's check (platform notes, no address in this
+    repository). (b) Which rules fire on stored and made-up pages, by rule id. (c) For each
+    rule, whether it shows a wall or only a seller, and what else on the page would show that a
+    reader with no account sees the whole article. If neither page was stopped by a paywall
+    rule, part 2 is dropped and the report says so.
+    **What never changes.** A paywall is never worked around. A page that says it is not free
+    (`isAccessibleForFree: false`), a locked or metered content tier, a 401 or 402, and text
+    that a reader without an account does not see all stay refused, also when the whole text is
+    in the page's code behind an overlay. When it is not clear, the page stays refused. No other
+    headers, cookies, archive copies or second address are tried.
+  priority: 3
+  constraints:
+    packages:
+      - debate_core.retrieval
+      - debate_core.integrations
+      - debate_core.application
+      - packages/debate_core/tests
+      - debate_api
+      - packages/debate_api/tests
+      - packages/debate_workers/tests
+      - packages/debate_cli/tests
+    forbidden:
+      - "A paywall, login, robots rule or bot check worked around in any way"
+      - "A paywall rule changed before the PM's ruling on the report"
+      - "A live request in a test, or a real page, its address or its words in the repository"
+      - "A new sentence on the site before the coach has approved it"
+  context:
+    - kind: TaskRef
+      name: v1-e04-t03-access-status
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e04-t12-an-unreachable-robots-file-is-not-a-refusal
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The report says which rule or answer stopped each of the two pages, and which paywall
+        rules show a wall and which only a seller, and the PM rules before any rule changes.
+    - id: ac2
+      description: >-
+        On the site, a paywall, a refused request and a page with too little text each give their
+        own sentence, approved by the coach, by tests shown failing first. None but the first
+        mentions a subscription.
+    - id: ac3
+      description: >-
+        Under a new version of the rules, a made-up page with its whole article open and only a
+        seller's script or box is read, and every page named under "What never changes" is still
+        refused, by tests. If the PM drops part 2, the rules are unchanged.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e04-t13-an-open-article-is-not-refused-as-paywalled-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.3
+    debate/epic: v1-e04-article-retrieval
+spec:
+  description: >-
+    An open article is not refused as paywalled, and the site tells a debater which of its
+    reasons stopped a page.
+  goalRef:
+    name: v1-e04-t13-an-open-article-is-not-refused-as-paywalled
+  graph:
+    nodes:
+      - id: open-article-not-paywalled
+        kind: Task
+        name: Open article not paywalled
+        description: >-
+          An open article is not refused as paywalled, and the site tells a debater which of its
+          reasons stopped a page.
+        estimatedEffort: 5h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Access tests pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests/retrieval, -k, access]
+status:
+  phase: Pending

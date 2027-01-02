@@ -96,7 +96,7 @@ Record the counts only. No title, author, link or card text goes in this reposit
 
 | `cite.choose` | Read by the coach on | Cards | Web cuts among them | Right | Result |
 |---|---|---|---|---|---|
-| 1.1.0 | | | | | Not read yet |
+| 1.1.0 | 2027-01-01 | 10 | 10 | 10 | Passed |
 
 **Two texts also come first.** Before `main` has 1.1.0, the coach has approved the new words of the data-use policy and of the
 Students and AI page, and they are on `dev` (the PM, 2026-12-31).

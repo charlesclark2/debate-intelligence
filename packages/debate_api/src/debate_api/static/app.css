@@ -276,7 +276,7 @@ figure svg { display: block; max-width: 100%; height: auto; }
 
 .card-cite-line, .card-counts, .source-link, .card .provenance { margin: 0.25rem 0; }
 
-/* The card's actions, in one bar directly above its text: Copy card on the first row, v1-e39-t08's
+/* The card's actions, in one bar above its tag (v1-e42-t42): Copy card on the first row, v1-e39-t08's
    Download .docx and Add to cart on the second. A status shares the row with its button; on a narrow
    screen a row wraps. */
 .card-actions {
@@ -292,7 +292,7 @@ figure svg { display: block; max-width: 100%; height: auto; }
 
 .card-text { font-family: Calibri, Carlito, "Segoe UI", Arial, sans-serif; line-height: 1.6; }
 
-.card-whole { margin-top: 1rem; }
+.card > .card-text, .card-whole { margin-top: 1rem; }
 
 .card-whole summary, .counted summary { cursor: pointer; font-weight: 700; color: var(--accent); padding: 0.5rem 0; }
 

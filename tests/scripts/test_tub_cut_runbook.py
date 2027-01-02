@@ -456,8 +456,10 @@ REVIEWS: Given = {
 }
 
 
-def a_plan(*tasks: Given, table: bool, was_there: str = "as it was") -> dict[str, Any]:
-    """A saved plan's JSON: the four changes every one of these tasks makes, with what each adds."""
+def a_plan(*tasks: Given, table: bool, was_there: str = "as it was", memory: int = 2048) -> dict[str, Any]:
+    """A saved plan's JSON: the four changes every one of these tasks makes, with what each adds.
+
+    `memory` is what the function gets, which had 2,048 MB (`v1-e39-t44`)."""
 
     def policy(address: str, given: tuple[Given, ...], what: str) -> str:
         names = [name for task in given for name in task.get(address, [])]
@@ -478,8 +480,8 @@ def a_plan(*tasks: Given, table: bool, was_there: str = "as it was") -> dict[str
     }
     changes[THE_FUNCTION] = {
         "actions": ["update"],
-        "before": {"environment": settings(())},
-        "after": {"environment": settings(tasks)},
+        "before": {"environment": settings(()), "memory_size": 2048},
+        "after": {"environment": settings(tasks), "memory_size": memory},
     }
     changes[f"{THE_ACCOUNTS}.accounts[0]"] = {
         "actions": ["update"],
@@ -576,6 +578,92 @@ def test_only_prods_plan_may_hold_the_read_of_dev(
     assert ("STOP: this is not the plan expected" in said, saved) == (True, False)
 
 
+MEMORY_ALONE: dict[str, Any] = {
+    "resource_changes": [
+        {
+            "address": THE_FUNCTION,
+            "change": {
+                "actions": ["update"],
+                "before": {"memory_size": 2048},
+                "after": {"memory_size": 4096},
+            },
+        }
+    ]
+}
+
+
+@pytest.mark.parametrize("environment", ["dev", "prod"])
+@pytest.mark.parametrize(
+    ("plan", "says"),
+    [
+        (a_plan(REVIEWS, table=False, memory=4096), "v1-e42-t32 and v1-e39-t44."),
+        (
+            a_plan(COUNTS_OF_USE, FEATURE_REQUESTS, REVIEWS, table=True, memory=4096),
+            "v1-e42-t30, v1-e42-t31 and v1-e42-t32 and v1-e39-t44.",
+        ),
+        (MEMORY_ALONE, "v1-e39-t44 alone."),
+    ],
+    ids=["with-reviews", "with-all-three", "alone"],
+)
+def test_the_functions_new_memory_goes_along_and_is_named(
+    main_checkout: Pasted, environment: str, plan: dict[str, Any], says: str
+) -> None:
+    will_be(main_checkout, plan)
+
+    said, saved = run_site_use(main_checkout, "plan", environment)
+
+    assert (f"This plan is for {says}" in said, saved) == (True, True), said
+
+
+def run_cutting_access(pasted: Pasted, later: list[Given], memory: int) -> tuple[str, bool]:
+    """What prod's first plan says when it holds the nine changes, `later` and this much memory."""
+    modules = Path("infrastructure/modules")
+    for path in ("evidence_search/user_pool.tf", "evidence_search/parameters.tf", "tub_cut/parameters.tf"):
+        (pasted.checkout / modules / path).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(REPO_ROOT / modules / path, pasted.checkout / modules / path)
+    shutil.copy(
+        REPO_ROOT / modules / "evidence_search/main.tf", pasted.checkout / modules / "evidence_search/main.tf"
+    )
+    plan = a_plan(READ_OF_DEV, COUNTS_OF_USE, *later, table=True, memory=memory)
+    for address, attribute in (
+        ("module.evidence_search.aws_cognito_user_group.card_cutting", None),
+        ('module.tub_cut.aws_ssm_parameter.provider_key["anthropic-key"]', None),
+        ("module.tub_cut.aws_iam_role_policy.worker", "policy"),
+        ("module.tub_cut.aws_lambda_function.worker[0]", "environment"),
+        ("module.tub_cut.aws_s3_bucket_lifecycle_configuration.results", "rule"),
+    ):
+        change = (
+            {"actions": ["create"], "before": None, "after": {"name": "x"}}
+            if attribute is None
+            else {"actions": ["update"], "before": {attribute: "a"}, "after": {attribute: "b"}}
+        )
+        plan["resource_changes"].append({"address": address, "change": change})
+    will_be(pasted, plan)
+    command = f"{function('cutting_access_plan')}\ncutting_access_plan prod".replace(
+        "/tmp/", f"{pasted.checkout}/"
+    )
+    said = pasted.run(command)
+    return said, (pasted.checkout / "infrastructure/envs/prod/cutting-access.tfplan").exists()
+
+
+@pytest.mark.parametrize(
+    ("memory", "ends"),
+    [(2048, "and v1-e42-t32. Send"), (4096, "and v1-e42-t32. It holds v1-e39-t44's memory too. Send")],
+)
+def test_prods_first_plan_may_hold_the_functions_new_memory(
+    main_checkout: Pasted, memory: int, ends: str
+) -> None:
+    said, saved = run_cutting_access(main_checkout, [FEATURE_REQUESTS, REVIEWS], memory)
+
+    assert ("OK: the ten changes expected" in said, ends in said, saved) == (True, True, True), said
+
+
+def test_prods_first_plan_with_any_other_memory_is_not_kept(main_checkout: Pasted) -> None:
+    said, saved = run_cutting_access(main_checkout, [FEATURE_REQUESTS, REVIEWS], 3008)
+
+    assert ("STOP: this is not the plan expected" in said, saved) == (True, False), said
+
+
 def test_every_name_the_plans_are_told_apart_by_is_in_the_infrastructure() -> None:
     module = REPO_ROOT / "infrastructure" / "modules" / "evidence_search"
     code = "".join(path.read_text(encoding="utf-8") for path in module.glob("*.tf"))
@@ -585,6 +673,10 @@ def test_every_name_the_plans_are_told_apart_by_is_in_the_infrastructure() -> No
             assert re.search(rf"\b{name}\b", code), name
             assert f'"{name}"' in function("site_use_plan")
             assert f'"{name}"' in function("cutting_access_plan")
+    megabytes = re.search(r"^ +function_memory_mb += (\d+)$", code, re.MULTILINE)
+    assert megabytes is not None
+    for name in ("site_use_plan", "cutting_access_plan"):
+        assert f'["memory_size {megabytes[1]}"]' in function(name)
 
 
 HALF: Given = {THE_FUNCTIONS_ROLE: FEATURE_REQUESTS[THE_FUNCTIONS_ROLE]}
@@ -614,6 +706,7 @@ THE_WORKERS_ROLE = {
         a_plan(REVIEWS, A_SCAN, table=False),
         a_plan(REVIEWS, table=False, was_there="*"),
         a_plan(REVIEWS, table=True),
+        a_plan(REVIEWS, table=False, memory=3008),
         a_plan(table=False),
         {"resource_changes": []},
     ],
@@ -628,6 +721,7 @@ THE_WORKERS_ROLE = {
         "reviews-and-a-permission-of-no-task",
         "reviews-and-a-statement-that-was-there-changed",
         "reviews-with-a-new-table",
+        "another-size-of-memory",
         "nothing-given",
         "nothing",
     ],

@@ -80,8 +80,11 @@ spec:
       description: >-
         The coach has approved the words and used the button in dev on a made-up student
         (coach).
+        (Met 2027-01-01: the coach approved the words on 2026-12-30, and on dev stopped a
+        made-up debater and gave cutting back. The next request to cut was refused, and the
+        command line said the same as the page.)
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

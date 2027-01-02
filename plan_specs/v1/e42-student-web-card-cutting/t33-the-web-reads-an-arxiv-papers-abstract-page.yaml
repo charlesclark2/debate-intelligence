@@ -71,8 +71,9 @@ spec:
       description: >-
         The operator cuts one arXiv paper on dev after the deploy and finds its cite verified
         (operator).
+        (Met 2027-01-01: one arXiv paper cut on dev, with its cite complete.)
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

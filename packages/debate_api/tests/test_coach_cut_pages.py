@@ -31,6 +31,7 @@ from debate_core.domain import Card, VerificationStatus
 from debate_core.testing.builders import build_card, build_source_snapshot
 from debate_core.testing.contracts.cut_job_store import ROOMY_CAPS, a_cut_job
 
+from .page_parts import card_parts
 from .test_cut_job_routes import SENTENCE, OpenCutting, as_answered
 
 LIST: Final = "/coach/cuts"
@@ -309,6 +310,13 @@ def test_a_cuts_coach_page_shows_who_asked_for_what_the_article_and_the_card_and
         assert shown in said
     assert card.citation.title.value is not None and card.citation.title.value in said
     assert build_source_snapshot().canonical_url in said
+    assert card_parts(page) == [
+        "card-tag",
+        "card-cite-line",
+        "card-text",
+        "The article it came from",
+        "article-facts",
+    ]
     body = page.split('<div class="card-text">', 1)[1].split("</div>", 1)[0]
     assert html.unescape(re.sub(r"<[^>]+>", "", body.replace("<br>", "\n"))) == card.evidence_text
     assert not re.search(r"data-tub-copy|download>|/copy|\.docx|/delete", page), "it gives nothing away"

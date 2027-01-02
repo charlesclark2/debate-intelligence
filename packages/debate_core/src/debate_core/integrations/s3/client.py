@@ -41,17 +41,24 @@ Both adapters do their blocking S3 work in a worker thread (`asyncio.to_thread`)
 client across those threads, which is supported: a botocore client is safe to *call* from several
 threads once it has been created. Creating one is not thread-safe, which is why it happens once, in
 a constructor, and never inside a request.
+
+## A client a request waits for
+
+`for_a_request` bounds what one call may take (`v1-e39-t44`): five seconds to connect, ten for the next
+byte, three tries, where boto3 would wait a minute and try five times. The pilot's function is stopped after
+30 seconds, and a download that fails has to end its other connections before the request is answered.
 """
 
 from __future__ import annotations
 
 from contextlib import AbstractContextManager
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Final
 
 import boto3
 from boto3.s3.transfer import TransferConfig
 from botocore.config import Config
 
+from debate_core.integrations.aws_session import AwsSession
 from debate_core.integrations.s3.errors import S3Call, mapped_s3_errors
 
 if TYPE_CHECKING:  # pragma: no cover - import for the type checker only
@@ -90,6 +97,10 @@ Checked when an adapter is constructed rather than discovered when an upload fai
 120-gigabyte archive.
 """
 
+_FOR_A_REQUEST: Final = Config(
+    connect_timeout=5, read_timeout=10, retries={"total_max_attempts": 3, "mode": "standard"}
+)
+
 
 def build_s3_client(
     *,
@@ -98,16 +109,19 @@ def build_s3_client(
     profile_setting: str | None = None,
     endpoint_url: str | None = None,
     ignore_configured_endpoints: bool = False,
+    session: AwsSession | None = None,
+    for_a_request: bool = False,
 ) -> S3Client:
     """Return an S3 client for `region`, using `profile` from the shared AWS config when given.
 
     `profile_setting` is the name of the setting `profile` came from (`"storage.s3.aws_profile"`,
     `"DEBATE_REMOVAL_PROFILE"`), which is what the error for a profile the config lacks names.
     `endpoint_url` and `ignore_configured_endpoints` decide where its requests go (module docstring,
-    "Where requests go").
+    "Where requests go"). `session` is one the caller shares between its clients, all of one identity, in
+    place of `region` and `profile`; `for_a_request` bounds each call (module docstring).
 
-    A new :class:`boto3.session.Session` per call rather than the module-level default session, so
-    that two adapters built for two profiles — an everyday one and the takedown one from
+    Without one, a new :class:`boto3.session.Session` per call rather than the module-level default
+    session, so that two adapters built for two profiles — an everyday one and the takedown one from
     `docs/runbooks/caselist-removal.md` — cannot end up sharing credentials because one of them was
     constructed second.
 
@@ -119,14 +133,19 @@ def build_s3_client(
     exception leaves this package — the promise :mod:`debate_core.integrations.s3.errors` exists to
     keep, which a constructor outside the translation would have quietly excepted itself from.
     """
+    config = _endpoint_config(ignore_configured_endpoints)
+    if for_a_request:
+        config = config.merge(_FOR_A_REQUEST)
+    if session is not None:
+        return session.client("s3", endpoint_url=endpoint_url, config=config)
     with _session_errors(profile, profile_setting):
-        session = boto3.session.Session(profile_name=profile, region_name=region)
+        own = boto3.session.Session(profile_name=profile, region_name=region)
         # `Session.client` is overloaded once per AWS service, and boto3-stubs only types the services
         # whose stub package is installed — `s3` here. The overloads for every other service therefore
         # return Unknown, which strict mode reports on the symbol as a whole even though the call this
         # module makes resolves to `S3Client`. Narrowed to this one line rather than turned off.
-        return session.client(  # pyright: ignore[reportUnknownMemberType]
-            "s3", endpoint_url=endpoint_url, config=_endpoint_config(ignore_configured_endpoints)
+        return own.client(  # pyright: ignore[reportUnknownMemberType]
+            "s3", endpoint_url=endpoint_url, config=config
         )
 
 

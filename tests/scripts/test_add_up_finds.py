@@ -72,7 +72,7 @@ def line(
 
 FINDS: Final = [
     line(seconds=60, usd=0.10, paywall=2, not_supporting=(3, 1), verified=3, not_reached=11),
-    line(seconds=90, usd=0.20, paywall=1, verified=2),
+    line(seconds=90, usd=0.20, paywall=1, verified=2, left_out_for_age=4),
     line(seconds=200, usd=None, not_supporting=(4, 0), ended="READ_LIMIT_REACHED", tool="1.10.1"),
     line(seconds=2, usd=0.0, ended="UNEXPECTED_ERROR", articles="not recorded") | {"seconds": "not recorded"},
 ]
@@ -122,6 +122,7 @@ def test_many_finds_are_added_up_with_the_command_line_and_the_web_apart(
         "UNEXPECTED_ERROR 1 0",
         "not recorded 0 1",
         "DONE 0 1",
+        "Left out for age 4, in 1 of 4 finds not recorded",
         "Tried 16 100%, in 3 of 4 finds 2 100%, in 1 of 2 finds",
         "Not reached 11 69%, in 3 of 4 finds 0 0%, in 1 of 2 finds",
         "Opened in full 12 75%, in 3 of 4 finds 1 50%, in 1 of 2 finds",
@@ -166,7 +167,14 @@ def test_an_older_report_is_added_up_and_what_it_lacks_is_not_recorded_and_never
         "card_verified": 1,
     }
     lacking = {name for name, total in added["counts"].items() if total == "not recorded"}
-    assert {"found", "opened_in_full", "no_usable_answer", "model_failed", "card_verified.whole"} <= lacking
+    assert {
+        "left_out_for_age",
+        "found",
+        "opened_in_full",
+        "no_usable_answer",
+        "model_failed",
+        "card_verified.whole",
+    } <= lacking
     assert added["no_usable_answer"] == "not recorded"
     assert set(added["seconds"].values()) == {"not recorded"}
     assert added["usd"]["command"]["total"] == 0.0

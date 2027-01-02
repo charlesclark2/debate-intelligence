@@ -27,6 +27,7 @@ from debate_core.application.find_stages import NOT_RECORDED, READ_STAGES, Artic
 from debate_core.domain import AccessStatus, VerificationStatus
 
 __all__ = [
+    "LEFT_OUT_FOR_AGE",
     "PAGES_READ",
     "AddedUp",
     "Amounts",
@@ -39,6 +40,8 @@ __all__ = [
 
 PAGES_READ: Final = "pages_read"
 """The pages read, whole and short. A report from before v1-e43-t02 does not tell the two apart."""
+LEFT_OUT_FOR_AGE: Final = "left_out_for_age"
+"""The older articles left out for the date a find was given. They were never found, so no share is given."""
 _COMMAND: Final = "command"
 _OPENED: Final = "opened_in_full"
 
@@ -82,6 +85,8 @@ def find_of_line(line: FindLine) -> Find:
             counts[stage.value] = pages.whole + pages.short
             counts[f"{stage.value}.whole"], counts[f"{stage.value}.short"] = pages.whole, pages.short
         reasons = articles.no_usable_answer
+    if line.left_out_for_age != NOT_RECORDED:
+        counts[LEFT_OUT_FOR_AGE] = line.left_out_for_age
     versions: dict[str, tuple[str, ...]] = {
         "tool": (line.tool,),
         "topic": (line.topic,) if line.topic is not None else (),
@@ -201,7 +206,7 @@ class Total(_Figures):
     count: int
     finds: int
     share_of_tried: float | None
-    """Of the articles those finds tried. None when they tried none."""
+    """Of the articles those finds tried. None when they tried none, and for :data:`LEFT_OUT_FOR_AGE`."""
 
 
 class Amounts(_Figures):
@@ -240,6 +245,7 @@ _STAGE_COUNTS: Final = tuple(
     )
 )
 COUNTS: Final = (
+    LEFT_OUT_FOR_AGE,
     "found",
     "tried",
     "not_reached",
@@ -284,7 +290,10 @@ def _total(finds: Sequence[Find], name: str) -> Total | Literal["not recorded"]:
     known = [find.counts for find in finds if name in find.counts]
     if not known:
         return NOT_RECORDED
-    count, tried = sum(counts[name] for counts in known), sum(counts["tried"] for counts in known)
+    count = sum(counts[name] for counts in known)
+    if name == LEFT_OUT_FOR_AGE:
+        return Total(count=count, finds=len(known), share_of_tried=None)
+    tried = sum(counts["tried"] for counts in known)
     return Total(count=count, finds=len(known), share_of_tried=count / tried if tried else None)
 
 

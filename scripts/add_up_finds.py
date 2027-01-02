@@ -13,7 +13,8 @@ Each FILE is one of these, told apart by what is in it:
 
 Command line and web are two columns. Each count has its share of the articles tried, and how many finds it
 rests on when that is not all of them. "Opened in full" is the whole articles alone, and a page too short to
-be one is counted beside it. `--since` leaves out finds that ended before DATE (UTC), and older reports, which
+be one is counted beside it. "Left out for age" is the older articles a `find --since` left out, which are
+in no other count. `--since` leaves out finds that ended before DATE (UTC), and older reports, which
 have no date. `--json` prints the same figures as data.
 
 **Nothing printed is a find's own words.** A report holds its sentence, links and titles, and a file is often
@@ -39,6 +40,7 @@ from typing import Any, Final, cast
 from debate_core.application.find_meter import Work
 from debate_core.application.find_stages import NOT_RECORDED, READ_STAGES, ArticleStage, FindLine
 from debate_core.application.finds_added_up import (
+    LEFT_OUT_FOR_AGE,
     PAGES_READ,
     AddedUp,
     Amounts,
@@ -177,6 +179,7 @@ def _ordinal(number: int) -> str:
 # ------------------------------------------------------------------------------------------------
 
 _BEFORE_THE_STAGES: Final = {
+    LEFT_OUT_FOR_AGE: "Left out for age",
     "found": "Found",
     "tried": "Tried",
     "not_reached": "Not reached",

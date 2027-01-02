@@ -85,14 +85,19 @@ QUERIES: Final = ("autonomous weapons threshold for war", "military AI escalatio
 READING: Final[dict[str, Any]] = {"queries": list(QUERIES), "argument": "threshold-for-war", "need": "link"}
 """The reading the scripted search router answers: the military AI topic's first DA, its link."""
 
+NO_AGE_LIMIT: Final = (
+    "Age limit: none. If your sentence is about how things stand now, add --since and a date."
+)
 READ_LINES: Final = [
     "Argument: threshold-for-war (Lowers the threshold for war)",
     "Need: link (Link)",
+    NO_AGE_LIMIT,
     "Queries: autonomous weapons threshold for war | military AI escalation risk",
 ]
 UNREAD_LINES: Final = [
     "Argument: none",
     "Need: none",
+    NO_AGE_LIMIT,
     f"Queries: {SENTENCE}",
     "Warning: the model could not be asked; searched the sentence alone (PROVIDER_UNAVAILABLE)",
 ]
@@ -165,8 +170,8 @@ def test_find_prints_how_it_read_the_sentence_before_it_searches_and_asks_the_re
 
     assert result.exit_code == ExitCode.OK, result.output
     stderr = result.stderr.splitlines()
-    assert stderr[:3] == READ_LINES
-    assert stderr[3].startswith("Searching every enabled provider for"), stderr
+    assert stderr[:4] == READ_LINES
+    assert stderr[4].startswith("Searching every enabled provider for"), stderr
     assert finding.providers.openalex_queries() == [joined(*QUERIES)]
     (call,) = finding.router.calls
     assert (call.prompt.prompt_id, call.task_class) == (CLAIM_PROMPT_ID, TaskClass.HIGH_VOLUME)
@@ -190,7 +195,7 @@ def test_a_reading_the_model_cannot_give_searches_the_sentence_alone_says_so_and
     result = find_into(out)
 
     assert result.exit_code == ExitCode.OK, result.output
-    assert result.stderr.splitlines()[:4] == UNREAD_LINES
+    assert result.stderr.splitlines()[:5] == UNREAD_LINES
     assert finding.providers.openalex_queries() == [SENTENCE]
     claim = report_of(out)["claim"]
     assert (claim["queries"], claim["argument"], claim["need"], claim["fell_open"]) == (
@@ -210,7 +215,7 @@ def test_a_sentence_no_argument_fits_prints_none_and_searches_the_readings_queri
     result = find_into(tmp_path / "bundle.docx")
 
     assert result.exit_code == ExitCode.OK, result.output
-    assert result.stderr.splitlines()[:3] == ["Argument: none", "Need: none", READ_LINES[2]]
+    assert result.stderr.splitlines()[:4] == [*UNREAD_LINES[:3], READ_LINES[3]]
     assert finding.providers.openalex_queries() == [joined(*QUERIES)]
 
 
@@ -391,6 +396,10 @@ def test_a_find_no_provider_answered_ends_as_search_does_with_its_reading_and_cu
         ),
         pytest.param([SENTENCE, "--topic", MILITARY_AI, "--cards", "0"], "0", id="no cards"),
         pytest.param([SENTENCE], "--topic", id="no topic"),
+        pytest.param(
+            [SENTENCE, "--topic", MILITARY_AI, "--since", "2026-10-22"], "is in the future", id="future date"
+        ),
+        pytest.param([SENTENCE, "--topic", MILITARY_AI, "--since", "last year"], "--since", id="no date"),
     ],
 )
 def test_a_wrong_command_line_exits_2_before_any_model_call_or_search(
@@ -424,6 +433,7 @@ def test_find_help_documents_its_options_and_exit_codes() -> None:
         "--cards",
         "--output",
         "--card-format",
+        "--since",
         "--max-cost",
         "0  N cards are VERIFIED",
         "8  short",
@@ -490,7 +500,7 @@ def test_a_live_find_with_no_room_for_the_reading_searches_the_sentence_and_spen
 
     assert result.exit_code == ExitCode.BUDGET_EXCEEDED, result.output
     assert usage_records(tmp_path / "data") == []
-    warning = result.stderr.splitlines()[3]
+    warning = result.stderr.splitlines()[4]
     assert warning == (
         "Warning: the budget guard refused the reading; searched the sentence alone (BUDGET_EXCEEDED_ERROR)"
     )
@@ -535,9 +545,10 @@ def test_a_find_replays_the_whole_command_from_what_record_mode_recorded(
     replayed = find_into(tmp_path / "replayed.docx")
 
     assert replayed.exit_code == ExitCode.OK, replayed.output
-    assert replayed.stderr.splitlines()[:3] == [
+    assert replayed.stderr.splitlines()[:4] == [
         "Argument: threshold-for-war (Lowers the threshold for war)",
         "Need: link (Link)",
+        NO_AGE_LIMIT,
         "Queries: " + " | ".join(MODEL_CLAIM["queries"]),
     ]
     first, second = report_of(tmp_path / "recorded.docx"), report_of(tmp_path / "replayed.docx")

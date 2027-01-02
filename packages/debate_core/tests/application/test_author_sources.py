@@ -153,6 +153,46 @@ def test_an_author_the_article_says_nothing_about_is_read_on_the_page_it_links(t
     assert resolution.authors_without_credentials == ()
 
 
+INSTITUTION_TAG: Final = (
+    '<meta name="citation_author" content="Mara Quell">'
+    '<meta name="citation_author_institution" content="Harbor News">'
+)
+IN_HER_WORDS: Final = (
+    b"<html><body><h1>Mara Quell</h1><p>I am a tides editor at Harbor News.</p></body></html>"
+)
+
+
+@pytest.mark.parametrize(
+    ("head", "pages", "linked", "quals", "origin"),
+    [
+        pytest.param(INSTITUTION_TAG, {}, True, "Harbor News", "region 1", id="the page's author tags"),
+        pytest.param(INSTITUTION_TAG, {}, False, "Harbor News", "region 1", id="the same in a web cut"),
+        pytest.param(
+            "",
+            {HERS: IN_HER_WORDS},
+            True,
+            "tides editor at Harbor News",
+            f"region 1 of {HERS}",
+            id="her own page",
+        ),
+        pytest.param(
+            "", {HERS: IN_HER_WORDS}, False, "tides editor at Harbor News", None, id="her page in a web cut"
+        ),
+    ],
+)
+def test_a_credential_nothing_on_the_article_shows_is_cited_to_where_it_stands(
+    tmp_path: Path, head: str, pages: dict[str, bytes], linked: bool, quals: str, origin: str | None
+) -> None:
+    """v1-e09-t103. Neither is ever verified. A web cut reads no linked page, so it offers nothing there."""
+    answer = {"quals": [{"author": 1, "quals": quals, "regions": [1]}]}
+    resolution, _ = cite(tmp_path, Fetcher(pages), article(head=head), answer, linked_pages=linked)
+
+    credentials = resolution.citation.author_credentials
+    assert (credentials.value, credentials.verified) == (quals if origin else None, False)
+    if origin:
+        assert credentials.raw == f"cite.choose@1.1.0: quals from {origin}"
+
+
 def test_a_page_read_once_is_kept_and_not_asked_for_again(tmp_path: Path) -> None:
     fetcher = Fetcher({HERS: HER_PAGE})
     _, first = cite(tmp_path, fetcher, article())

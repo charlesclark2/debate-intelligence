@@ -60,6 +60,7 @@ __all__ = [
     "PrintedNames",
     "PrintedPerson",
     "PrintedRow",
+    "credential_in",
     "credentials_on",
     "gives_a_credential",
     "gives_a_degree",
@@ -67,6 +68,7 @@ __all__ = [
     "is_a_legend_of_authors",
     "only_their_own",
     "opens_a_thesis_statement",
+    "opens_with_somebody",
     "page_rows",
     "read_printed_names",
 ]
@@ -555,6 +557,12 @@ def credentials_on(rows: Sequence[PrintedRow]) -> tuple[tuple[PrintedPerson, str
     return (*_sender(rows), *_by_mark(rows), *_under(rows), *_thesis(rows))
 
 
+def credential_in(text: str, *, of_one: bool = True) -> str:
+    """The credential `text` is, without an address or a place's number after it; "" when it is none. Only
+    with more than one person may it speak of several: "J.D. Candidates"."""
+    return _credential(text, of_one=of_one)
+
+
 def gives_a_credential(text: str) -> bool:
     """Whether `text` opens as a post, an institution or a degree: "Harbor Institute for Tides"."""
     return _credential(text) != ""
@@ -689,7 +697,7 @@ def _under(rows: Sequence[PrintedRow]) -> Iterator[tuple[PrintedPerson, str]]:
             if not _ADDRESS.sub("", under.text).strip() or _LABEL_OF_AN_ADDRESS.match(under.text):
                 continue
             if (
-                _opens_with_somebody(under.text)
+                opens_with_somebody(under.text)
                 or under.size > 1.15 * row.size
                 or len(kept) == _LINES_UNDER_A_NAME
             ):
@@ -708,7 +716,7 @@ def _under(rows: Sequence[PrintedRow]) -> Iterator[tuple[PrintedPerson, str]]:
                 yield person, ", ".join(kept)
 
 
-def _opens_with_somebody(line: str) -> bool:
+def opens_with_somebody(line: str) -> bool:
     """Whether a full name may stand before the role that `line` gives: "Dana Pike Professor of Law". It is
     the next person's line or the name of a chair, and the page does not say which."""
     role = _A_ROLE.match(line)

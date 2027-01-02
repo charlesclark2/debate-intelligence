@@ -541,6 +541,9 @@ class PageFacts:
     them all (`v1-e09-t101`)."""
     canonical: str | None = None
     """The page's own `rel="canonical"` address, as it writes it."""
+    tagged_institutions: tuple[tuple[str, str], ...] = ()
+    """Each author its `citation_author` tags name, with an institution the tags after the name give
+    (`v1-e09-t103`)."""
 
 
 def page_facts(raw: bytes, *, content_type: str | None) -> PageFacts | None:
@@ -581,7 +584,26 @@ def page_facts(raw: bytes, *, content_type: str | None) -> PageFacts | None:
             if element.tag in HEADINGS or element.tag in ("dt", "th")
         ),
         canonical=page.canonical_link(),
+        tagged_institutions=_tagged_institutions(elements),
     )
+
+
+def _tagged_institutions(elements: Iterable[Element]) -> tuple[tuple[str, str], ...]:
+    """Each tagged author with each institution in the tags between that name and the next. None at all where
+    the tags list the names first and the institutions after them: they then say nobody's."""
+    authors: list[tuple[str, list[str]]] = []
+    for element in elements:
+        if element.tag != "meta":
+            continue
+        kind, content = element.get("name").lower(), " ".join(element.get("content").split())
+        if kind.endswith("citation_author") and content:
+            authors.append((content, []))
+        elif kind.endswith("citation_author_institution") and content and authors:
+            authors[-1][1].append(content)
+    with_one = [name for name, institutions in authors if institutions]
+    if len(authors) > 1 and with_one == [authors[-1][0]]:
+        return ()
+    return tuple(dict.fromkeys((name, one) for name, institutions in authors for one in institutions))
 
 
 _A_FIELD: Final = 7

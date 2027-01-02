@@ -78,7 +78,7 @@ RAISED: Final = {
     "of ten, a price": ("a loss of $10<sup>9</sup> a year", "a loss of $10^9 a year"),
     "with a note after it": (
         'grew by 1.05<sup>8</sup><sup><a href="#fn5">5</a></sup> over that time',
-        "grew by 1.05^8 5 over that time",
+        "grew by 1.05^8 over that time",
     ),
     "below zero": ("a chance of 10<sup>-4</sup> a year", "a chance of 10^-4 a year"),
     "after a sum in brackets": ("a chance of (0.99)<sup>1000</sup> now", "a chance of (0.99)^1000 now"),
@@ -100,7 +100,7 @@ RAISED: Final = {
     ),
     "a mixed fraction with a note after it": (
         'rose 5<sup>1</sup>/<sub>2</sub><sup><a href="#n7">7</a></sup> feet',
-        "rose 5 1/2 7 feet",
+        "rose 5 1/2 feet",
     ),
     "a fraction alone": ("rose <sup>3</sup>/<sub>4</sub> of a foot", "rose 3/4 of a foot"),
     # What is not a power, or may not be one, stays as it was.
@@ -279,8 +279,8 @@ SILENT: Final = {
         f"a note with {name}": (f'90<sup {name}="4">4</sup>', "904")
         for name in ("data-ref", "data-cite", "data-fn")
     },
-    "a linked note after brackets": ('half (45%)<sup><a href="#n7">7</a></sup>', "half (45%)7"),
-    "a linked note after a day": ('on September 11<sup><a href="#n4">4</a></sup>', "on September 114"),
+    "a linked note after brackets": ('half (45%)<sup><a href="#n7">7</a></sup>', "half (45%)"),
+    "a linked note after a day": ('on September 11<sup><a href="#n4">4</a></sup>', "on September 11"),
     "a fraction with a space before it": ("5&nbsp;<sup>3</sup>/<sub>4</sub>", "5 3/4"),
     "square metres": ("1,200 m<sup>2</sup>", "1,200 m2"),
     "a weight for each square metre": ("9 kg/m<sup>2</sup>", "9 kg/m2"),

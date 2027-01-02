@@ -9,6 +9,7 @@ text, those lacking the most first, then the ones that could not be checked. To 
 
 It also extracts each web page anew, from the stored bytes, and lists the cards that a new cut would set right
 though they lack nothing: a footnote's number in a sentence, or a heading run into one (`v1-e09-t21`).
+A card with a footnote's whole text in a sentence is listed too. That text stays, so a new cut has it again.
 
 It asks no site and no model, and changes nothing in the store: the database is opened read-only, and
 each snapshot is loaded by the platform's own reader, which checks its hashes. The list holds the team's
@@ -21,6 +22,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import os
+import re
 import sys
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -38,6 +40,8 @@ from debate_core.domain import Card, ProvenanceMode
 from debate_core.integrations.html_extractor import TrafilaturaExtractor
 from debate_core.integrations.local import SqliteArticleRepository, SqliteDatabase
 from debate_core.integrations.page_blocks import PageTextPassageCheck
+from debate_core.integrations.page_markup import decode_page, parse_page
+from debate_core.integrations.page_notes import whole_notes_in_sentences
 from debate_core.retrieval.extraction import DocumentKind, ExtractedContent, ExtractionError, document_kind_of
 from debate_core.retrieval.fetch_types import FetchResult
 from debate_core.retrieval.passage_check import PassageCheck, Uncheckable
@@ -56,6 +60,8 @@ class CheckedCard:
     check: PassageCheck
     better: ReadsBetter = ReadsBetter()
     """What a new cut would set right in the text it has."""
+    whole_notes: int = 0
+    """How many footnotes have their whole text in its sentences, where the page sets it."""
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -87,7 +93,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     better = [
         one for one in checked if one.better and not one.check.missing and one.check.uncheckable is None
     ]
-    _write_privately(output, _listed(lacking, better, unchecked))
+    with_notes = [one for one in checked if one.whole_notes]
+    _write_privately(output, _listed(lacking, better, with_notes, unchecked))
     whole = len(checked) - len(lacking) - len(unchecked)
     print(
         f"{len(checked)} cards: {len(lacking)} lack text or may show it wrongly, "
@@ -98,6 +105,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         f"a footnote's mark or a heading run into a sentence: {_count(to_set_right, 'card')}, "
         f"{len(better)} of them {'lacks' if len(better) == 1 else 'lack'} nothing"
     )
+    print(f"a footnote's whole text in a sentence: {_count(len(with_notes), 'card')}")
     print(f"list: {output}")
     return 0
 
@@ -131,7 +139,21 @@ async def _checked(card: Card, articles: SqliteArticleRepository, snapshots: Sna
     if newer is None:
         return CheckedCard(card, link, check)
     passage = (card.evidence_start_offset, card.evidence_end_offset)
-    return CheckedCard(card, link, check, reads_better(loaded.normalized.text, *passage, newer))
+    better = reads_better(loaded.normalized.text, *passage, newer)
+    notes = _whole_notes_in(card, loaded.raw_bytes, snapshot.content_type)
+    return CheckedCard(card, link, check, better, notes)
+
+
+def _whole_notes_in(card: Card, raw: bytes, content_type: str | None) -> int:
+    """How many of the notes that a page sets in its sentences a card has."""
+    passage = _letters(card.evidence_text or "")
+    notes = whole_notes_in_sentences(parse_page(decode_page(raw, content_type)))
+    return sum(_letters(note) in passage for note in notes)
+
+
+def _letters(text: str) -> str:
+    """A text without its numbers: not every version of the extractor gives a note's own."""
+    return re.sub(r"[\W\d_]+", "", text).casefold()
 
 
 def _extracted_anew(raw: bytes, content_type: str | None, link: str) -> ExtractedContent | None:
@@ -153,7 +175,10 @@ def _extracted_anew(raw: bytes, content_type: str | None, link: str) -> Extracte
 
 
 def _listed(
-    lacking: Sequence[CheckedCard], better: Sequence[CheckedCard], unchecked: Sequence[CheckedCard]
+    lacking: Sequence[CheckedCard],
+    better: Sequence[CheckedCard],
+    with_notes: Sequence[CheckedCard],
+    unchecked: Sequence[CheckedCard],
 ) -> str:
     lines = [
         "# Cards that leave out part of their article",
@@ -186,6 +211,21 @@ def _listed(
     ]
     for one in better:
         lines += ["", f"## {one.card.tag}", "", _set_right(one.better), *_where(one)]
+    lines += [
+        "",
+        "# Cards with a footnote's whole text in a sentence",
+        "",
+        "The page shows the note where its number stands, so the card has it too, and a new cut keeps it.",
+        "Know where the note is before you read one. A card here may be in another part of the list too.",
+    ]
+    for one in with_notes:
+        lines += [
+            "",
+            f"## {one.card.tag}",
+            "",
+            f"* Has {_count(one.whole_notes, 'note')} in it",
+            *_where(one),
+        ]
     lines += ["", "# Cards that could not be checked", "", "Nothing is known against these, or for them."]
     for one in unchecked:
         assert one.check.uncheckable is not None

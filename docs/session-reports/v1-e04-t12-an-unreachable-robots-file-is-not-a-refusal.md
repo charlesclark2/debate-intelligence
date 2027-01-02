@@ -6,7 +6,7 @@
 | Spec | [`plan_specs/v1/e04-article-retrieval/t12-an-unreachable-robots-file-is-not-a-refusal.yaml`](../../plan_specs/v1/e04-article-retrieval/t12-an-unreachable-robots-file-is-not-a-refusal.yaml) |
 | Epic / release | `v1-e04-article-retrieval` / `v1.3` |
 | Branch | `task/v1-e04-t12-an-unreachable-robots-file-is-not-a-refusal` |
-| Session status | PARTIAL |
+| Session status | COMPLETE for the command line. The web cut's message is `v1-e04-t13`'s (PM, 2027-01-01) |
 
 ## Summary
 
@@ -14,7 +14,7 @@
 a page from being fetched. Only the first says that the site's rules forbid it. What is fetched, the access
 status, the exit codes, the stored records and a find's counted stages are unchanged.
 
-**The web cut is not changed, so `ac1` is open and the task stays `InProgress`.** The reason never reaches the
+**The web cut is not changed. The PM gave its message to `v1-e04-t13` on 2027-01-01, and closed this task for the command line.** The reason never reaches the
 job's record, and every way to put it there is one the brief rules out: a new stored field or a new failure
 code. Question 1 below asks for the PM's decision.
 
@@ -65,13 +65,13 @@ No message names a time, because there is none to name.
 
 | Node | Status | Notes |
 |---|---|---|
-| `an-unreachable-robots-file-is-not-a-ref` | PARTIAL | Its command passes. The web's message is left for the PM. |
+| `an-unreachable-robots-file-is-not-a-ref` | Done for the command line | Its command passes. The web's message is `v1-e04-t13`'s |
 
 ## Acceptance criteria
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| ac1 | FAIL | Met for `cut`, `fetch` and the lists: 5 of the 6 rows failed first (`test_cut_command.py`, `test_find_command.py`), and all pass now. The sixth is `cut` for a forbidden page, whose sentence is unchanged. **Not met for the web cut**, which the brief said to leave and stop for. |
+| ac1, as the PM narrowed it on 2027-01-01 | PASS | Met for `cut`, `fetch` and the lists: 5 of the 6 rows failed first (`test_cut_command.py`, `test_find_command.py`), and all pass now. The sixth is `cut` for a forbidden page, whose sentence is unchanged. The web cut's message is now `v1-e04-t13`'s. |
 | ac2 | PASS | The same rows check, for each case, that only robots.txt was requested, that the status is ROBOTS_DISALLOWED and that `cut` and `fetch` exit 3. The recorded reason is not changed, and `test_http_fetcher.py`'s existing tests of it pass. |
 | Node: `uv run pytest packages/debate_core/tests packages/debate_cli/tests -k robots` | PASS | Run as two halves, because the whole command passed its 110-second limit on a busy machine: `packages/debate_core/tests` → 104 passed; `packages/debate_cli/tests` → 12 passed. |
 

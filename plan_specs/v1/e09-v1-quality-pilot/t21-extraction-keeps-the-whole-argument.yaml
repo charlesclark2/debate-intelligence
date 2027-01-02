@@ -86,6 +86,11 @@ spec:
     cards itself.** `scripts/list_cards_missing_text.py` finds each dev card that has a note's
     whole text inside a sentence and lists it under a heading of its own. In the first part, two
     were added by hand, so writing the list again leaves them out.
+    (PM rulings 2027-01-02, from the review of the second part, for the rest of this task.) The
+    stored pages are counted again first. **Raised letters** with no link come out by the same
+    conditions as raised numbers: they rise in order from a with none left out, the page's list
+    has a note for each, and something on the page calls that list notes. **A first line that
+    the library drops** is put back also when it is shorter than the text after it.
   priority: 2
   constraints:
     packages:

@@ -28,7 +28,8 @@
    "1.05^8", where a browser raises the 8, and none lost
    (:func:`~debate_core.integrations.page_formulas.write_plainly`). The marks of the page's notes, the
    "157" after "by law.", are out of it (`html-5`, v1-e09-t21), by what
-   :mod:`~debate_core.integrations.page_notes` says is one, and each is recorded in `removed_notes`.
+   :mod:`~debate_core.integrations.page_notes` says is one, and each is recorded in `removed_notes`. Since
+   `html-6` they include marks that lead to no note on the page.
 5. **What the library dropped is put back** (`html-2`, v1-e09-t44): boxed stories, sidebars, epigraphs,
    pull quotes, tables, headings, posts and list items that stand among the article's own paragraphs, by
    :func:`~debate_core.integrations.page_blocks.put_back`. The library's paragraphs are neither changed
@@ -101,7 +102,7 @@ silence("trafilatura", "readability", "htmldate", "courlan")
 
 PRIMARY_NAME: Final = "trafilatura"
 FALLBACK_NAME: Final = "readability-lxml"
-HTML_RULES_VERSION: Final = "html-5"
+HTML_RULES_VERSION: Final = "html-6"
 """Bumped whenever this module changes what text a page produces with the same libraries.
 
 A recently fetched page stored under a lower number is extracted again from its stored bytes, as a new

@@ -25,6 +25,8 @@ in the text, if the page has it, and nothing of ours takes its place.
 what the page says about it (:mod:`~debate_core.integrations.raised_numbers`):
 
 * one the page marks as a note is a note: a link of its own, or a note's name or role;
+* so is one on the count of a list of notes that the page ends in
+  (:mod:`~debate_core.integrations.page_note_lists`);
 * one after a word, a full stop or a comma is a note, or a unit's power, and is left alone;
 * one after a number, a bracket around a sum, or a symbol is a power, unless it may go on the count of the
   page's unmarked notes or stands after a year. Then nobody can tell: it is left alone, and it is named.
@@ -64,12 +66,15 @@ from debate_core.integrations.page_markup import (
     tag_of,
     take_out,
 )
+from debate_core.integrations.page_note_lists import RaisedNumber, marks_a_list_explains, numbers_in
 from debate_core.integrations.page_notes import find_notes, is_marked_as_a_note
 from debate_core.integrations.page_places import Places
 from debate_core.integrations.raised_numbers import (
     RAISED_BEFORE,
     SLASH,
+    After,
     RaisedReading,
+    is_a_unit,
     needs_a_space_after,
 )
 
@@ -143,12 +148,17 @@ def _find(tree: HtmlElement) -> list[_Found]:
     _wrap_typed_tex(tree)
     formulas = list(_formulas(tree))
     inside = {element for one in formulas for element in one.elements}
-    raised = list(_raised_numbers(tree, inside))
-    return [*formulas, *raised, *_notes(tree, inside)]
+    lines = _Lines(inside)
+    lines.walk(tree)
+    counted = marks_a_list_explains(tree, list(_may_be_notes(lines.raised)))
+    for one in lines.raised:
+        one.is_marked = one.is_marked or one.elements[0] in counted
+    raised = list(_read(lines.raised))
+    return [*formulas, *raised, *_notes(tree, inside, counted)]
 
 
-def _notes(tree: HtmlElement, formulas: set[HtmlElement]) -> Iterator[_Found]:
-    for element in find_notes(tree, formulas):
+def _notes(tree: HtmlElement, formulas: set[HtmlElement], counted: set[HtmlElement]) -> Iterator[_Found]:
+    for element in find_notes(tree, formulas, counted):
         said = shown_text(element)
         yield _Found(Mark(MarkKind.NOTE, "", (), len(said), also=(said,), on_page=said), (element,))
 
@@ -524,6 +534,34 @@ def _is_lowered(element: HtmlElement, tag: str) -> bool:
     )
 
 
+_A_UNIT_OR_A_LETTER_OF_A_SUM: Final = re.compile(
+    r"(?:\d\s*|/\s?|\bper\s)(?:[kcdm\u00b5\u03bcn]?m|ft|in|mi|yds?|s|sec|hr?|miles?|feet|met(?:er|re)s?)\Z|"
+    r"[=+*\u00d7\u00b7]\s*[A-Za-z]{1,3}\Z"
+)
+"""What a 2 after it is a power of, though a word may end so: "90 km", "E = mc"."""
+
+
+def _may_be_notes(raised: Sequence[_Raised]) -> Iterator[RaisedNumber]:
+    """The raised numbers that no rule reads as powers, and whether one may still be one."""
+    reading = RaisedReading(raised)
+    for at, one in enumerate(raised):
+        after, numbers = reading.after[at], numbers_in(one.text)
+        if not numbers or one.has_a_lowered_number or reading.is_a_power(at):
+            continue
+        if not one.is_marked and (
+            after in {After.NUMBER, After.TEN, After.SUM, After.SYMBOL}
+            or is_a_unit(one)
+            or _A_UNIT_OR_A_LETTER_OF_A_SUM.search(one.line) is not None
+        ):
+            continue
+        yield RaisedNumber(
+            one.elements[0],
+            numbers,
+            has_a_link=one.is_marked,
+            may_be_a_power=not one.is_marked and after not in {After.WORDS, After.NOTHING},
+        )
+
+
 def _read(raised: Sequence[_Raised]) -> Iterator[_Found]:
     reading = RaisedReading(raised)
     for at, one in enumerate(raised):
@@ -568,9 +606,3 @@ def _blank_between(first: HtmlElement, last: HtmlElement) -> None:
             if inside is not following:
                 inside.tail = None
         element = following
-
-
-def _raised_numbers(tree: HtmlElement, formulas: set[HtmlElement]) -> Iterator[_Found]:
-    lines = _Lines(formulas)
-    lines.walk(tree)
-    return _read(lines.raised)

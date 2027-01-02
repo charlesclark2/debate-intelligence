@@ -12,6 +12,14 @@ A mark says nothing but numbers, letters, symbols or labels such as "Footnote 10
 comes out when each link in it leads to a note on the same page, or when the page's markup names it: a class,
 an id or a role such as `footnote-ref`. A numbered entry of the page's reference list is a note too.
 
+Two kinds lead to no note on the page (the PM's rulings of 2026-12-29):
+
+* a raised or bracketed mark whose link names a note the page does not have: "#fn88", or the
+  "notes.html#note-4" of a book's own page of notes. Another address shows nothing by itself, since an article
+  may send its reader to another's note; it is this article's when the page's marks count its notes up from 1;
+* a raised number with no link, where the page ends in a list of notes that it counts
+  (:mod:`~debate_core.integrations.page_note_lists`).
+
 ## What stays
 
 * what leads to a figure, a table, a section or a page of a book, whatever its class;
@@ -20,7 +28,7 @@ an id or a role such as `footnote-ref`. A numbered entry of the page's reference
 * one that is written like any other number, neither raised nor in brackets nor a label, and stands as a word
   of its own: "killed 157 people". It comes out only when it touches what is before it, "by law.157 The next",
   or stands between two sentences, "by law. 3 The next";
-* one whose link leads to a note the page does not have, or to another page, when nothing else names it;
+* one whose link leads to another article, or to a place that is no note, when nothing else names it;
 * one with its note's whole text beside it in the sentence: with no number there, that text would read as the
   article's own;
 * everything in a note itself, its own number and the way back among it.
@@ -172,6 +180,8 @@ def _says_a_mark(text: str) -> bool:
 
 class _LeadsTo(Enum):
     A_NOTE = auto()
+    A_NOTE_IT_LACKS = auto()
+    """This article's, by its address, at a place the page does not have."""
     SOMETHING_ELSE = auto()
     """On the same page."""
     UNKNOWN = auto()
@@ -194,6 +204,7 @@ class _Page:
                     self._at.setdefault(name, element)
             if tag == "a" and "#" in (element.get("href") or ""):
                 links.append(element)
+        self._other_pages_of_notes = _other_pages_of_notes(links)
         self.notes: set[HtmlElement] = set()
         """The page's notes, each with everything in it."""
         for link in links:
@@ -222,11 +233,13 @@ class _Page:
     def leads_to(self, link: HtmlElement) -> _LeadsTo:
         target = self._target(link)
         place = self._place(link)
-        if target is None or place is None:
-            return _LeadsTo.UNKNOWN
-        is_a_note = target.get("role") in {"doc-footnote", "doc-endnote"} or (
-            _A_NOTES_ADDRESS.search(place) is not None and _A_MARKS_ADDRESS.search(place) is None
-        )
+        if place is None:
+            address, _, place = (link.get("href") or "").strip().partition("#")
+            is_its_own = address in self._other_pages_of_notes and _names_a_note(unquote(place))
+            return _LeadsTo.A_NOTE_IT_LACKS if is_its_own else _LeadsTo.UNKNOWN
+        if target is None:
+            return _LeadsTo.A_NOTE_IT_LACKS if _names_a_note(place) else _LeadsTo.UNKNOWN
+        is_a_note = target.get("role") in {"doc-footnote", "doc-endnote"} or _names_a_note(place)
         return _LeadsTo.A_NOTE if is_a_note else _LeadsTo.SOMETHING_ELSE
 
     def is_a_mark(self, element: HtmlElement, text: str) -> bool:
@@ -246,6 +259,54 @@ class _Page:
         return any(one.get("role") == "doc-noteref" for one in inside) or (
             any(map(_A_MARKS_NAME.search, names)) and not any(map(_THE_WAY_BACK.search, names))
         )
+
+    def leads_to_a_note_it_lacks(self, element: HtmlElement, text: str) -> bool:
+        """Whether all that shows an element to be a mark is the address of a note that is not on the page."""
+        links = [one for one in element.iter() if tag_of(one) == "a" and one.get("href")]
+        return (
+            _says_a_mark(text)
+            and bool(links)
+            and {self.leads_to(link) for link in links} <= {_LeadsTo.A_NOTE, _LeadsTo.A_NOTE_IT_LACKS}
+            and sum(len(kinds_of(shown_text(link))) for link in links) == len(kinds_of(text))
+        )
+
+
+def _names_a_note(place: str) -> bool:
+    return _A_NOTES_ADDRESS.search(place) is not None and _A_MARKS_ADDRESS.search(place) is None
+
+
+_A_PAGE_OF_NOTES: Final = re.compile(r"(?:\A|[\W_])(?:(?:foot|end)[\W_]?)?notes(?:[\W_]|\Z)", re.IGNORECASE)
+_FEWEST_THAT_COUNT_UP: Final = 3
+
+
+def _other_pages_of_notes(links: Sequence[HtmlElement]) -> set[str]:
+    """The addresses, but for the place on them, of other pages that hold this article's notes.
+
+    One beside it is called "notes.html". Any other is known by the marks that lead there, which count its
+    notes from 1 with none left out, as the links of a page do that is an article's second home.
+    """
+    leading_to: dict[str, list[str]] = {}
+    for link in links:
+        address, _, place = (link.get("href") or "").strip().partition("#")
+        said = shown_text(link)
+        if address and _says_a_mark(said) and _names_a_note(unquote(place)):
+            leading_to.setdefault(address, []).append(said)
+    return {address for address, marks in leading_to.items() if _holds_its_notes(address, marks)}
+
+
+def _holds_its_notes(address: str, marks: Sequence[str]) -> bool:
+    try:
+        parts = urlsplit(address)
+    except ValueError:
+        return False
+    if not parts.netloc and _A_PAGE_OF_NOTES.search(parts.path.rpartition("/")[2]) is not None:
+        return True
+    counted = 0
+    for number in (int(digits) for said in marks for digits in re.findall(r"\d+", said)):
+        if number > counted + 1:
+            return False
+        counted = max(counted, number)
+    return counted >= _FEWEST_THAT_COUNT_UP
 
 
 def _stands_inside_a_sentence(target: HtmlElement) -> bool:
@@ -303,6 +364,8 @@ class _Piece:
     """The mark, or the element that holds the text."""
     is_tail: bool = False
     is_mark: bool = False
+    must_stand_out: bool = False
+    """Whether it is a mark only when it is raised or in brackets."""
 
     def keep(self, text: str) -> None:
         self.text = text
@@ -318,9 +381,10 @@ _A_FORMULA: Final = "\ufffb"
 class _Lines:
     """Walks a page once and collects its lines."""
 
-    def __init__(self, page: _Page, formulas: set[HtmlElement]) -> None:
+    def __init__(self, page: _Page, formulas: set[HtmlElement], counted: set[HtmlElement]) -> None:
         self._page = page
         self._formulas = formulas
+        self._counted = counted
         self.lines: list[list[_Piece]] = [[]]
 
     def walk(self, element: HtmlElement, *, in_a_note: bool = False) -> None:
@@ -336,8 +400,11 @@ class _Lines:
             self.lines.append([])
         elif not in_a_note:
             text = _short_text(element)
-            if text is not None and self._page.is_a_mark(element, text):
+            if text is not None and (element in self._counted or self._page.is_a_mark(element, text)):
                 line.append(_Piece(text, element, is_mark=True))
+                return
+            if text is not None and self._page.leads_to_a_note_it_lacks(element, text):
+                line.append(_Piece(text, element, is_mark=True, must_stand_out=True))
                 return
         self._add(element.text, element, is_tail=False)
         for child in element:
@@ -477,6 +544,9 @@ class _Group:
             return False  # other words share its brackets
         if not raised and _A_YEAR_BEFORE.search(before) and NoteKind.LETTER in self.kinds:
             return False
+        stands_out = raised or self.in_brackets or all(map(_is_in_its_own_brackets, self.marks))
+        if not stands_out and any(piece.must_stand_out for piece in self.line[self.first : self.last + 1]):
+            return False
         plain = not raised and not self.in_brackets and any(map(_is_plain, self.marks))
         return not _is_a_word_of_its_sentence(before, after, raised=raised, plain=plain) and not any(
             map(_has_its_note_beside_it, self.marks)
@@ -513,12 +583,15 @@ def _is_raised_in_its_line(mark: HtmlElement) -> bool:
     return any(map(is_raised, (*mark.iter(), *_inline_around(mark))))
 
 
+def _is_in_its_own_brackets(mark: HtmlElement) -> bool:
+    return _IN_BRACKETS.fullmatch(shown_text(mark)) is not None
+
+
 def _is_plain(mark: HtmlElement) -> bool:
     """Whether a mark is written like any other number. The brackets around it, if any, are not its own."""
-    text = shown_text(mark)
     return (
-        _IN_BRACKETS.fullmatch(text) is None
-        and NoteKind.LABEL not in kinds_of(text)
+        not _is_in_its_own_brackets(mark)
+        and NoteKind.LABEL not in kinds_of(shown_text(mark))
         and not _is_raised_in_its_line(mark)
     )
 
@@ -553,13 +626,14 @@ def _groups(line: list[_Piece]) -> Iterator[_Group]:
         at = last + 1
 
 
-def find_notes(tree: HtmlElement, formulas: set[HtmlElement]) -> list[HtmlElement]:
+def find_notes(tree: HtmlElement, formulas: set[HtmlElement], counted: set[HtmlElement]) -> list[HtmlElement]:
     """The marks that come out of `tree`'s text, in order, each set apart in an element of its own.
 
     Such an element holds the whole of what a reader sees as one mark: "157", or "[7, 9]" with its
-    brackets. Nothing else about `tree` changes. `formulas` are elements that hold no mark.
+    brackets. Nothing else about `tree` changes. `formulas` are elements that hold no mark, and `counted` are
+    marks that nothing about them shows to be one.
     """
-    lines = _Lines(_Page(tree), formulas)
+    lines = _Lines(_Page(tree), formulas, counted)
     lines.walk(tree)
     found: list[HtmlElement] = []
     for line in lines.lines:

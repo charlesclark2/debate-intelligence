@@ -89,7 +89,7 @@ spec:
         The run on the test sentences and the hand check are recorded in docs/data as counts,
         with the middle and the slowest tenth of the times (operator).
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

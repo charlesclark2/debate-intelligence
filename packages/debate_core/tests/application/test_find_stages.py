@@ -18,8 +18,8 @@ from types import SimpleNamespace
 from typing import Any, Final, cast
 
 import pytest
-from pydantic import BaseModel
-from tests.fixtures.card.card_world import CardWorld
+from pydantic import BaseModel, ValidationError
+from tests.fixtures.card.card_world import CardWorld, news_request
 from tests.fixtures.card.every_page_router import EveryPageRouter
 
 from debate_core.application.article_fetch import FetchReport, SnapshotSummary
@@ -57,6 +57,7 @@ from debate_core.application.find_stages import (
     READ_STAGES,
     ArticleCounts,
     ArticleStage,
+    FindLine,
     ReadCount,
     count_articles,
     find_line,
@@ -317,6 +318,22 @@ def line_of(measured: Measured | None, command_usd: float | None) -> Any:
     return line
 
 
+@pytest.mark.parametrize("words", ["a made up sentence", "https://made-up.example/1"], ids=["spaces", "link"])
+def test_a_line_takes_no_code_with_a_space_or_a_link(words: str) -> None:
+    """Every field that takes a code, so that no sentence, title or link ever reaches a line."""
+    line = line_of(measured_find([0.25, 0.5]), 0.75).model_dump()
+    FindLine.model_validate(line)
+    for planted in (
+        {"topic": words},
+        {"tool": words},
+        {"prompts": {words: ("1.0.0",)}},
+        {"prompts": {"card.select": (words,)}},
+        {"models": (words,)},
+    ):
+        with pytest.raises(ValidationError):
+            FindLine.model_validate(line | planted)
+
+
 # ------------------------------------------------------------------------------------------------
 # The seconds and the dollars
 # ------------------------------------------------------------------------------------------------
@@ -395,6 +412,34 @@ def test_a_call_with_no_known_price_makes_its_part_and_the_total_unknown_and_nev
     usd = line_of(measured, 0.5).usd
     assert (usd.command, usd.parts[Work.CHOOSING], usd.parts[Work.MARKING]) == (None, None, 0.5)
     assert line_of(measured_find([0.25, 0.5]), 0.8).usd == "not recorded", "the parts are not the command's"
+
+
+def test_the_time_a_cite_takes_is_the_cites_and_not_the_checkings() -> None:
+    """The real card service, as the walk runs it: only the cite takes time here."""
+
+    async def cut() -> Measured | None:
+        world = CardWorld(EveryPageRouter())
+        snapshot = (await world.add_page("news-article")).snapshot
+        resolve = world.service.resolve
+
+        async def slowly(*args: Any) -> Any:
+            await asyncio.sleep(7)
+            return await resolve(*args)
+
+        request = news_request(snapshot.snapshot_id)
+        with (
+            pytest.MonkeyPatch.context() as patch,
+            measuring(FindMeter(asyncio.get_running_loop().time)) as meter,
+            working_on(Work.CHECKING),
+        ):
+            patch.setattr(world.service, "resolve", slowly)
+            await world.card_service.cut_card(request)
+            return meter.finished()
+
+    measured = run_in_virtual_time(cut())
+
+    assert measured is not None
+    assert (measured.seconds[Work.CITE], measured.seconds[Work.CHECKING]) == (7, 0)
 
 
 # ------------------------------------------------------------------------------------------------

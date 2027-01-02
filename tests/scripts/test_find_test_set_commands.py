@@ -18,8 +18,13 @@ from pathlib import Path
 from typing import Any, Final
 
 import pytest
+from tests.evals.find_set.grades import latest_grades
 from tests.evals.find_set.invented_set import MARKS, saved_search, sentences_file
+from tests.evals.find_set.private_folder import PrivateFolder
+from tests.evals.find_set.saved_search import search_name
 from tests.evals.find_set.stopping import Stop, run_without_private_words
+
+from debate_core.application.query_expansion import ARGUMENT_TAXONOMY_PATH, load_argument_taxonomy
 
 REPO_ROOT: Final = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
@@ -54,7 +59,10 @@ def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capfd: pytest.Capture
     monkeypatch.setattr(script, "REPO_ROOT", repository)
 
     def run(command: str, *options: str) -> tuple[int, str]:
-        code = script.main([command, "--set", str(folder), *options])
+        try:
+            code = script.main([command, "--set", str(folder), *options])
+        except SystemExit as refused:  # argparse's own way out
+            code = int(refused.code or 0)
         printed = "".join(capfd.readouterr())
         assert not [mark for mark in MARKS if mark in printed.casefold()], f"{command} printed a private word"
         return code, printed
@@ -158,6 +166,110 @@ def test_the_private_folder_is_never_inside_a_git_folder(world: World) -> None:
     )
     assert code == 2 and "inside a git folder" in printed
     assert not inside.exists()
+
+
+READINGS: Final = {
+    1: ("flash-war", "link"),
+    2: ("flash-war", "impact"),
+    3: ("util", "framework-good"),
+    11: ("politics-da", "link"),
+    12: ("cap-k", "link"),
+}
+"""What the model read, for the invented sentences it read anything for. LD is offered no kritik."""
+COACH: Final = {"1": "link", "2": "link", "3": "impact", "4": "impact", "11": "link", "12": "kritik"}
+"""The coach's card types for the sentences that have one; the others are "None of these"."""
+
+
+def read_as(world: World, number: int, argument: str | None, need: str | None) -> None:
+    saved = saved_search(number)
+    reading = saved.reading.model_copy(update={"argument": argument, "need": need})
+    path = world.folder / search_name(number)
+    path.parent.mkdir(exist_ok=True)
+    path.write_text(saved.model_copy(update={"reading": reading}).model_dump_json())
+
+
+@pytest.fixture
+def typed(world: World) -> World:
+    """Fifteen sentences, each searched and given a card type, with the split and the taxonomy committed."""
+    shutil.copy(REPO_ROOT / "config/argument_taxonomy.yaml", world.repository / "config")
+    take(world)
+    world.commit("The split")
+    for number in range(1, 16):
+        read_as(world, number, *READINGS.get(number, (None, None)))
+    types = {str(number): COACH.get(str(number), "none") for number in range(1, 16)}
+    grades = {"grades": {}, "card_types": types, "reason": None}
+    (world.folder / "grades").mkdir()
+    (world.folder / "grades/version-1.json").write_text(json.dumps(grades))
+    return world
+
+
+def test_the_count_of_card_types_prints_counts_alone_and_writes_nothing(typed: World) -> None:
+    before = {path: path.read_bytes() for path in typed.folder.rglob("*") if path.is_file()}
+
+    code, printed = typed.run("count-card-types", "--read-at", "HEAD")
+
+    kept = latest_grades(PrivateFolder(typed.folder))
+    assert kept is not None
+    lines = [
+        "Card types, 15 sentences",
+        f"Grades version 1, digest {kept.digest}",
+        f"Taxonomy {load_argument_taxonomy(REPO_ROOT / ARGUMENT_TAXONOMY_PATH).taxonomy_version}",
+        "",
+        "          right  wrong  missing   of",
+        "LD            7      1        2   10",
+        "Policy        5      0        0    5",
+        "All          12      1        2   15",
+        "",
+        "Told a type: 3 sentences, 1 of them wrong",
+        "The first way needs 13 right: not passed",
+        "The second way needs 9 told a type and at most 1 of them wrong: not passed",
+        "NEITHER WAY PASSED",
+        "Not right: the coach impact, the rule none (2); the coach link, the rule impact (1)",
+    ]
+    assert (code, printed.splitlines()) == (0, lines)
+    assert {path: path.read_bytes() for path in typed.folder.rglob("*") if path.is_file()} == before
+
+    grouped = typed.run("count-card-types", "--read-at", "HEAD", "--group", "1", "2", "3", "11", "12")
+    asked = "The group, 5 sentences: told a type 3 (impact 1, link 2), told none 2"
+    assert (grouped[0], grouped[1].splitlines()) == (0, [*lines[:-1], asked, lines[-1]])
+
+
+def test_the_count_of_card_types_stops_and_says_how_many_sentences_and_never_which(typed: World) -> None:
+    def stopped(*options: str) -> str:
+        code, printed = typed.run("count-card-types", "--read-at", "HEAD", *options)
+        assert code == 2
+        return printed
+
+    assert stopped("--group", "1", "977", "Zqsentence") == (
+        "STOP: 2 entries of the group are not a sentence's number; nothing was counted\n"
+    )
+    for mistyped in (("--gruop", "977"), ("--group=977", "--wrong=978")):
+        printed = stopped(*mistyped)
+        assert "the command line can't be read" in printed and "97" not in printed
+
+    read_as(typed, 7, "a-da-since-renamed", "link")
+    assert stopped() == (
+        "STOP: sentences read with an argument or need not in today's taxonomy: 1; nothing was counted\n"
+    )
+
+    unusable = (
+        "STOP: sentences with no saved search that can be read: {}; with no card type from the coach: 1; "
+        "nothing was counted\n"
+    )
+    grades = json.loads((typed.folder / "grades/version-1.json").read_text())
+    del grades["card_types"]["9"]
+    (typed.folder / "grades/version-1.json").write_text(json.dumps(grades))
+    assert stopped() == unusable.format(0)
+    (typed.folder / search_name(13)).unlink()
+    (typed.folder / search_name(14)).write_text("{}")
+    assert stopped() == unusable.format(2)
+
+    with (typed.repository / "config/argument_taxonomy.yaml").open("a") as taxonomy:
+        taxonomy.write("# changed\n")
+    assert stopped() == (
+        "STOP: the rule, the taxonomy or the count is not as it was at the commit given; "
+        "nothing was counted\n"
+    )
 
 
 def test_an_error_nobody_expected_is_said_without_its_message(capfd: pytest.CaptureFixture[str]) -> None:

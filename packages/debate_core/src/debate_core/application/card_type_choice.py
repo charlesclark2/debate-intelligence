@@ -10,6 +10,9 @@ debater, never from the model (the spec forbids the model guessing it). The PM's
 * `cut` (:func:`cut_card_type`): `--need` is free text and gives none. `--type` gives the type, and an
   `--argument` the taxonomy resolves to a kritik-family argument, by id or alias, gives kritik. A `--type`
   that contradicts a kritik `--argument` is refused rather than either being chosen.
+* A find's reading (:func:`find_card_type`, v1-e43-t09): the same rule as a search's, for the argument and
+  need the model read in the sentence, and none when it read none. So far only the count of the find test set
+  asks it (`scripts/find_test_set.py count-card-types`): `find` itself still cuts untyped.
 * `daily --auto-cut` stays untyped: its digest's needs come from
   :func:`~debate_core.application.batch_cut_service.batch_need`, which gives no type.
 
@@ -24,7 +27,7 @@ from debate_core.domain.argument_taxonomy import Argument, ArgumentKind, Argumen
 from debate_core.domain.search import SearchExpansion
 from debate_core.evidence.card_types import CardType
 
-__all__ = ["CardTypeContradiction", "cut_card_type", "search_card_type"]
+__all__ = ["CardTypeContradiction", "cut_card_type", "find_card_type", "search_card_type"]
 
 _NEED_CARD_TYPES: dict[str, CardType] = {
     card_type.value: card_type for card_type in CardType if card_type is not CardType.KRITIK
@@ -50,10 +53,15 @@ class CardTypeContradiction(ValueError):
 def search_card_type(taxonomy: ArgumentTaxonomy, expansion: SearchExpansion) -> CardType | None:
     """The type `search --auto-cut` cuts every card for: kritik for a kritik-family argument, else the
     type its need is named for, else None."""
-    argument = taxonomy.find_argument(expansion.argument)
-    if argument is not None and _is_kritik(argument):
-        return CardType.KRITIK
-    return _NEED_CARD_TYPES.get(expansion.need)
+    return _card_type_of(taxonomy, expansion.argument, expansion.need)
+
+
+def find_card_type(taxonomy: ArgumentTaxonomy, argument: str | None, need: str | None) -> CardType | None:
+    """The type a find's reading gives: :func:`search_card_type`'s for the same argument and need, and None
+    when either is missing, as when the reading fell open or named no argument."""
+    if argument is None or need is None:
+        return None
+    return _card_type_of(taxonomy, argument, need)
 
 
 def cut_card_type(
@@ -69,6 +77,13 @@ def cut_card_type(
     if given is not None and given is not CardType.KRITIK:
         raise CardTypeContradiction(given, found)
     return CardType.KRITIK
+
+
+def _card_type_of(taxonomy: ArgumentTaxonomy, argument: str, need: str) -> CardType | None:
+    found = taxonomy.find_argument(argument)
+    if found is not None and _is_kritik(found):
+        return CardType.KRITIK
+    return _NEED_CARD_TYPES.get(need)
 
 
 def _is_kritik(argument: Argument) -> bool:

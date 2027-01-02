@@ -6,7 +6,7 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t103-credentials-on-web-pages-are-read.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t103-credentials-on-web-pages-are-read.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t103-credentials-on-web-pages-are-read` |
-| Session status | PARTIAL: built and checked, and the recording is the operator's |
+| Session status | COMPLETE: recorded, and mended after the PM's first review ([note of 2027-01-01](#note-of-2027-01-01-the-pms-review-the-recording-and-three-fixes)) |
 
 ## Summary
 
@@ -16,14 +16,79 @@ work is no longer a post. `cite.choose` 1.2.0 exists as a draft that asks for th
 **No eval card's request changes, so the 43 cards score as they did.** Of 272 stored dev sources, 26 web pages and one PDF change, and I read each by hand. None gains
 another person's credential, and no stored PDF's author changes.
 
-**The Goal stays InProgress: ac5, the recording, is the operator's.** Its rule is in [docs/data/cite-accuracy.md](../data/cite-accuracy.md#the-rule-for-recording-citechoose-120-v1-e09-t103),
-and its block is [below](#operator-follow-ups), for the PM to read first. Three questions for the PM are [below](#questions-for-the-pm).
+**The recording is in, and it passes every line of its rule.** The PM's first review found three faults in the new readers, and all three are fixed. Both are in the
+[note of 2027-01-01](#note-of-2027-01-01-the-pms-review-the-recording-and-three-fixes). Where the sections below it differ, the note is the later one. The recording's rule is in [docs/data/cite-accuracy.md](../data/cite-accuracy.md#the-rule-for-recording-citechoose-120-v1-e09-t103),
+and its block is [below](#operator-follow-ups). The PM has answered the three questions [below](#questions-for-the-pm).
+
+## Note of 2027-01-01: the PM's review, the recording, and three fixes
+
+### The PM's rulings
+
+* **Not accepted at `f8395ee`:** three of the new shapes could give an author what is somebody else's, or no credential at all.
+* **The three questions:** the coach reads the file of changed credentials and sends back only case ids and yes or no. $0.30 was the right cap. An article whose only role is inside a book's title
+  may still open the author's linked page, on the command line only.
+
+### What the recording gave
+
+48 calls, $0.1860. The reports were committed by themselves before any code changed.
+
+| Line of the rule | Golden, 30 cards | Second set, 13 cards | The web's way |
+|---|---|---|---|
+| 1. No card gains another person's credentials | 6 changed, all read by the coach, none does | 3 changed, all read by the coach, none does | Replays the golden answers |
+| 2. Integrity counts are 0 | 0 | 0 | 0 |
+| 3. No other field falls by more than 0.02 | None moves | None moves | None moves |
+| 4. The quals score doesn't fall | 0.7308 → 0.7308 | 0.7692 → 0.7692 | |
+| 5. The web's way is at least 0.538 | | | 0.5385 |
+
+**Every line holds.** No card's score moved at all, so 1.2.0 is shown to be no worse, and not to be better. It stays a draft and is pinned nowhere.
+
+### The three fixes
+
+* **A headline, and a labelled line, under the name.** A line is now a credential only when every word of it has a place in a post or in an institution's name ([`credential_lines.py`](../../packages/debate_core/src/debate_core/retrieval/credential_lines.py)).
+  A word the rule doesn't know may be a name, and a name stands first: "Harbor University". A second one refuses the whole line, and so does one right after a post or an institution. There is no list of verbs.
+  A label before a colon passes only when it speaks of the author, such as "Affiliation:".
+* **A co-author's star.** Who shares a star is read from the byline. When anybody the cite doesn't list stands between the author and the star, nothing is given. When another line of the page ends with the same star, the note must speak of several people.
+* **On the name's own line,** only a post, or a "University of ...", is read after a name with no mark between. Its first word must be a known word of a post, since an unknown one may be the rest of a longer name.
+
+All 15 pages of the review failed first and now give nothing. The same rule covers ages, an unmarked "Photo", "at Risk", "to Resign", and a name after a comma.
+
+**41 rules were taken out one at a time,** and each now fails a test row. The first round let 26 through, so I dropped one rule and gave the others a row.
+
+### What changed in the stored sources
+
+274 sources were read before and after (two more are stored than last time, and the same 16 held-out ones were left out).
+
+* **No eval card changes:** not its request, its credentials or its score, for all 43 cards at 1.1.0 and at 1.2.0, and for the web's way at both.
+* **One source changes, `8BG3ME`.** I read it by hand. Its authors' institutions now come from the page's author tags, where they came from the lines with the names. The words are the same for each author, and the cite says that they come from a tag.
+* **No true credential is lost.** As many sources get one as at `f8395ee`: 162 on the command line and 115 the web's way.
+
+**What the rule will refuse though it is true,** since it can't be told from a headline: a firm joined by "&", an institution with two unknown names before its kind, a place after its name with no comma or "of",
+and a chair named after somebody without an initial. No stored source has one that is lost.
+
+### One fault of the same kind that dev already has
+
+**An older reader on dev takes some headlines under a name for the author's post:** "Tide College Hires Dean" and "Tide College Professor of Law Wins Prize". It reads any line that opens like a post, and it predates this task.
+I tried the new rule on it and took it back. No stored dev source would change, but the request of one eval card, `ld-015`, would, and that card would lose its recorded credential. It is a held-out card, so I didn't open it.
+
+**Question for the PM:** should that reader follow the new rule as well? I recommend yes, in a small task of its own, with its one or two cards recorded again. I left it as dev has it.
+
+### Tests and checks of this round
+
+| | |
+|---|---|
+| Tests added and removed | 57 rows added to the same file, 0 removed, less than 1 second |
+| The node's check | 2,132 passed, 2 expected failures that were there before |
+| Affected set, `--run --slow` | 19,379 passed and 1 failed: a test of speed (100 cards in 5 seconds), on a busy machine. It passes by itself. The 600 seconds ended during the slow tests, so I ran those again by themselves: 120 passed |
+| `ruff`, `pyright` (whole project), `lint-imports`, `validate_specs.py`, document checks | pass |
+| Left to the pull request's CI | `tests/smoke` and `packages/debate_cli/tests/bucket_mode` |
+
+`origin/dev` was merged first, at `643bc08`. Nothing is pinned, and no live request or model call was made by me.
 
 ## Plan nodes
 
 | Node | Status | Notes |
 |---|---|---|
-| credentials-on-web-pages | Built; its check passes | The recording (ac5) is open |
+| credentials-on-web-pages | Succeeded | The recording (ac5) is in |
 
 ## Acceptance criteria
 
@@ -33,7 +98,7 @@ and its block is [below](#operator-follow-ups), for the PM to read first. Three 
 | ac2: a neighbor's, an editor's and a captioned person's post, and initials that fit two people | PASS | The same file: `test_a_line_that_may_be_somebody_elses_is_nobodys` and `test_a_full_first_name_is_the_initials_only_where_one_person_fits` |
 | ac3: the request asks for the higher or fuller title, in a new version | PASS | `test_from_1_2_0_the_model_is_told_to_write_the_higher_of_two_titles`, which failed before the file existed. It also holds every other line to 1.1.0's words |
 | ac4: 43 eval cards and the stored dev sources, before and after | PASS | 43 cards: none changes. 272 sources: 27 change, [listed below](#the-stored-sources-that-change) |
-| ac5: the recording | NOT RUN | The operator's, once the PM has read the block |
+| ac5: the recording | PASS | 48 calls, $0.1860. Every line of the rule holds, and the coach read the nine changed credentials: [the note](#what-the-recording-gave) |
 | Node: `uv run pytest packages/debate_core/tests -k "author_notes or cite_regions or credential or cite"` | PASS | 2,074 passed, 2 expected failures that were there before |
 
 ## The ruling on titles, by itself
@@ -99,7 +164,7 @@ On `XQ2J4F`, `QYQXKD` and `80ADXY` only the model can name the author. Their req
 
 **Still possible:**
 
-* **A linked headline right under a name,** not marked as a heading, that reads like a post would be taken for one. No stored source has it.
+* **A headline right under a name** that is made only of a post's words is taken for one, as on dev: [the note](#one-fault-of-the-same-kind-that-dev-already-has). No stored source has it.
 * **"Student of Professor Dana Pike"** with a capital on the role is an old limit of the check, and it stands.
 
 ## Files changed
@@ -189,7 +254,8 @@ Rehearsed with the network off, on copies of the recorded answers and with a sta
 
 ## Follow-up work
 
-* After the recording: its result in `docs/data/cite-accuracy.md`, the two new reports in `tests/evals/baselines/cites`, and dev's setting if it passes.
+* Dev's setting to 1.2.0, if the PM wants it. The recording allows it and shows no gain.
+* The older reader of a role line under a name, [as asked in the note](#one-fault-of-the-same-kind-that-dev-already-has).
 * I suggest no task for the shapes left out.
 
 ## PM review

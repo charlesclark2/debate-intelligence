@@ -883,3 +883,19 @@ an answer.
 ```sh
 uv run --frozen python -m tests.evals.cites.record_new_version 1.2.0 --max-cost 0.30
 ```
+
+### What the recording gave
+
+**Every line of the rule holds.** The operator recorded it on 2027-01-01 at `f8395ee`: 48 calls for $0.1860, under the cap of $0.30.
+
+| Cards | Quals | Author | Date | Title | Publication | Quals present | Integrity |
+|---|---|---|---|---|---|---|---|
+| Golden, 30 | 0.7308 → 0.7308 | 0.9667 → 0.9667 | 0.9000 → 0.9000 | 0.9667 → 0.9667 | 0.8333 → 0.8333 | 25 → 25 | 0 |
+| Second set, 13 | 0.7692 → 0.7692 | 1.0000 → 1.0000 | 0.9615 → 0.9615 | 1.0000 → 1.0000 | 0.9231 → 0.9231 | 11 → 11 | 0 |
+| Golden, the web's way | 0.5385 → 0.5385 | 0.8667 → 0.8667 | 0.9000 → 0.9000 | 0.9667 → 0.9667 | 0.8333 → 0.8333 | 18 → 18 | 0 |
+
+* **Nine cards have other credentials than at 1.1.0,** six golden and three of the second set. The coach read all nine, and none gives the author what belongs to somebody else.
+* **No card's score moved,** up or down. So 1.2.0 is no worse than 1.1.0 by this rule, and these cards don't show that it is better.
+* **The readers were mended after the recording** (the PM's review of `f8395ee`). No card's request, credentials or score changed by that, at either version, so the recording stands.
+
+1.2.0 stays a draft and is pinned nowhere until the PM moves it.

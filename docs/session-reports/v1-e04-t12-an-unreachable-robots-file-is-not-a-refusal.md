@@ -6,62 +6,140 @@
 | Spec | [`plan_specs/v1/e04-article-retrieval/t12-an-unreachable-robots-file-is-not-a-refusal.yaml`](../../plan_specs/v1/e04-article-retrieval/t12-an-unreachable-robots-file-is-not-a-refusal.yaml) |
 | Epic / release | `v1-e04-article-retrieval` / `v1.3` |
 | Branch | `task/v1-e04-t12-an-unreachable-robots-file-is-not-a-refusal` |
-| Session status | IN PROGRESS <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | PARTIAL |
 
 ## Summary
 
-<!-- 3-6 sentences: what was built, how it fits the epic, anything the PM should look at first. -->
+`cut`, `fetch` and the lists of `find` and `search --auto-cut` now say which of the three robots.txt cases kept
+a page from being fetched. Only the first says that the site's rules forbid it. What is fetched, the access
+status, the exit codes, the stored records and a find's counted stages are unchanged.
+
+**The web cut is not changed, so `ac1` is open and the task stays `InProgress`.** The reason never reaches the
+job's record, and every way to put it there is one the brief rules out: a new stored field or a new failure
+code. Question 1 below asks for the PM's decision.
+
+**A find never asks an unreachable site again.** This was already so, and the spec doesn't mention it. The
+article is recorded as ROBOTS_DISALLOWED, and every later search skips it. "Try again later" alone would be
+wrong there, so the list says how to ask again. Question 2 asks whether that should change.
+
+## Where a person is told
+
+| Place | Did the reason reach it before? | Now |
+|---|---|---|
+| `cut` | Only as a code in brackets at the end, after the sentence that the rules do not allow it. | Its own sentence for each case. |
+| `fetch` | The same, after "robots.txt keeps the platform from this URL". | Its own sentence for each case. |
+| `find`, `search --auto-cut`, `daily --auto-cut` | The code was in the report file's and the JSON's `details`. The list on screen had only ROBOTS_DISALLOWED. | `details` has the sentence, and the list has a line for each such result. |
+| The same commands, for a page an earlier run recorded | No. The article's record keeps the status alone. | A sentence that is true of all three cases, and how to ask again. |
+| The web cut's page, for the student and for the coach | No. `WatchedArticles` passes on the status and the error's kind (`robots_disallowed`), the runner ends the job `ARTICLE_NOT_READABLE`, and the record holds that code alone. Both pages print `failure_message` of it. | Unchanged. |
+
+The columns that show an access status in `search` and `daily` have the status and no sentence. They are unchanged.
+
+## Every new or changed sentence, for the coach
+
+HOST is the site's name, which the same messages already showed.
+
+| Case | Where | Sentence |
+|---|---|---|
+| Forbidden | `cut` | Unchanged: "the site's robots rules do not allow this URL to be fetched. robots.txt keeps the platform from this URL: robots.txt on HOST refuses this URL (disallowed)" |
+| Forbidden | `fetch` | Unchanged: "robots.txt keeps the platform from this URL: robots.txt on HOST refuses this URL (disallowed)" |
+| Denied | `cut`, `fetch`, the lists | "The site refused to show its robots rules, so the page was not fetched. robots.txt on HOST could not be read (robots_access_denied)" |
+| Unreachable | `cut`, `fetch`, the lists | "The site could not be reached to read its robots rules, so nothing was fetched. Try again later. robots.txt on HOST could not be read (robots_unreachable)" |
+| Unreachable | `cut`'s hint | "No card was cut and nothing was written to FILE. The same command asks the site again." It was: "... Paywalls and robots rules are never worked around; cut from a source the platform may read." |
+| Unreachable | The lists, after the sentence above | "Searches skip this page from now on. To ask the site again, give the page's link to `debate-research cut`" |
+| Not known which | The lists, for a page recorded earlier | "The site's robots rules forbid this page, or they could not be read, so it was not fetched", then the "Searches skip this page" sentence. Both follow today's "an earlier retrieval recorded this source as ROBOTS_DISALLOWED, so it was not fetched again". |
+| All | The lists on screen | A new line for each such result: "Result 3: " and the sentences above. |
+
+`cut` and `fetch` still start each message with the status, `ROBOTS_DISALLOWED:`, because the status may not change.
+
+## When a new try reads robots.txt again
+
+No message names a time, because there is none to name.
+
+* **On the Mac:** the fetcher remembers a failed read only while it runs, and every command makes its own. A new
+  `cut` or `fetch` asks at once.
+* **The cut worker:** each job builds its own fetcher and its own empty database (`open_pipeline` in
+  `debate_workers/container.py`), also when Lambda reuses the process. A new cut asks at once, and no page is
+  skipped because of an earlier job.
 
 ## Plan nodes
 
-<!-- One row per Plan graph node, in the order they were completed. -->
-
 | Node | Status | Notes |
 |---|---|---|
-| | | |
+| `an-unreachable-robots-file-is-not-a-ref` | PARTIAL | Its command passes. The web's message is left for the PM. |
 
 ## Acceptance criteria
 
-<!-- Goal criteria (ac1…) and every node criterion. Status: PASS / FAIL / NOT RUN. -->
-
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| | | |
+| ac1 | FAIL | Met for `cut`, `fetch` and the lists: 5 of the 6 rows failed first (`test_cut_command.py`, `test_find_command.py`), and all pass now. The sixth is `cut` for a forbidden page, whose sentence is unchanged. **Not met for the web cut**, which the brief said to leave and stop for. |
+| ac2 | PASS | The same rows check, for each case, that only robots.txt was requested, that the status is ROBOTS_DISALLOWED and that `cut` and `fetch` exit 3. The recorded reason is not changed, and `test_http_fetcher.py`'s existing tests of it pass. |
+| Node: `uv run pytest packages/debate_core/tests packages/debate_cli/tests -k robots` | PASS | Run as two halves, because the whole command passed its 110-second limit on a busy machine: `packages/debate_core/tests` → 104 passed; `packages/debate_cli/tests` → 12 passed. |
+
+**Checks:** ruff check and format are clean, pyright has 0 errors, lint-imports keeps 24 contracts, and
+`validate_specs.py`, `check_links.py`, `check_thin_handlers.py` and `check_command_blocks.py` pass.
+
+**The affected set:** `scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` → 285 files, 8961 passed in 559.59 s. The 600-second limit then stopped the slow tests as they ended, with 12 of 12 done and no summary. The same four files' slow tests, run again alone: 12 passed, 1 skipped (LibreOffice is not installed here). Left to the pull request's CI: 64 files, 607 tests, in `tests/smoke/` and `packages/debate_cli/tests/bucket_mode/`.
+
+**Planted breaks:** eight, all caught, in copies outside the worktree. Seven fail at an assertion. The eighth,
+a recorded page with no sentence, fails as an `IndexError` on the line that reads the sentence. They are:
+the fetcher's words, the classifier's words, the reason lost on the way to `cut`, each of the two sentences in the
+lists, the line under the table, an unknown reason read as a refusal, and a page fetched while robots.txt is down.
 
 ## Files changed
 
-<!-- Group by package or directory; one line on why each group changed. -->
+* `debate_core/retrieval/robots_words.py` (new): the sentences, in one place.
+* `debate_core`: `http_fetcher.py` and `access.py` say them. `article_service.py` and `article_fetch.py` carry the
+  reason to `cut` in a field that is never in the JSON. `batch_cut_service.py` adds them to `details`.
+* `debate_cli/presenters`: `cut`'s message and hint, and the line under the lists.
+* `packages/debate_cli/README.md`: the three cases, and that later searches skip the page.
 
 ## Tests added and removed
 
-<!-- Working agreement 12. More than 25 added tests, or more than 10 seconds, needs a sentence saying
-why. Evidence text, removals, access control and spending limits keep their thorough tests. -->
-
 | Tests added | Tests removed | Seconds added |
 |---|---|---|
-| | | |
+| 8: three rows for `cut` and `fetch`, three for `find` then `search --auto-cut`, two for a reason that is missing or not known | 0 | About 3 |
 
 ## Deviations from the spec
 
-None.
+* **The web cut's message is unchanged** (question 1).
+* **No message says from when a new try reads the file.** The spec asks for it while a failed read is remembered.
+  No new command and no new job ever meets a remembered read.
 
 ## Decisions and assumptions
 
-<!-- Choices the spec left open, with the reasoning. -->
+* `fetch` keeps its own words for a forbidden page, and doesn't take `cut`'s.
+* The report file's `details` changes in its words only. `reasons`, which programs read, does not.
+
+## Questions for the PM
+
+**1. May the web cut's record hold the reason?** I recommend yes, as a follow-up or an addition to this task:
+
+* one optional attribute on the job's record, written only for a cut from a link that ended
+  `ARTICLE_NOT_READABLE` because of robots.txt. A cut from a sentence tries several articles, so no one reason is
+  the job's;
+* the failure code stays. An older site reads the attributes it knows by name, so it would show today's sentence,
+  and so would a new site for an older record;
+* a new failure code would be worse: an older site shows "Something went wrong on our side" for one it doesn't know.
+
+Draft sentences: "We could not reach this site to check its rules for tools like ours, so the article was not
+read. Try again later, or try another article." and "This site would not show us its rules for tools like ours,
+so the article was not read. Try another."
+
+If the answer is no, `ac1` should stop naming the web cut. Today's web sentence doesn't say that the rules forbid
+the page: "It may be behind a paywall, or its site may refuse us."
+
+**2. Should a find ask an unreachable site again?** I recommend yes, as its own task: a later search should not skip
+a page whose robots.txt was only unreachable, as it doesn't skip one that ended in ERROR. It changes what is
+fetched, needs the reason on the article's record, and moves some articles out of the `known_closed` stage that
+`v1-e43-t02` counts. So it is not in this task.
 
 ## Operator follow-ups
-
-<!-- Commands the operator must run (anything over ~2 minutes), with where to run them, the exact
-command, expected runtime and what success looks like. Also GitHub/AWS settings to change. -->
 
 None.
 
 ## Follow-up work
 
-<!-- Bugs, gaps or ideas outside this task's scope, each with the task or epic it belongs to.
-The PM decides whether they become spec changes or new tasks. -->
-
-None.
+The two questions above.
 
 ## PM review
 

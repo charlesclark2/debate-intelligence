@@ -63,7 +63,7 @@ spec:
         The page is still not fetched in any of the three, and the status, exit code and
         stored reason are unchanged, by tests.
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

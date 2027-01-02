@@ -796,9 +796,18 @@ doesn't know "No card found:" or the marked Framework row, and would read them w
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2027-01-01
 
-**Notes:**
+**Notes:** Accepted, partial, at 9d3ba5e with one commit by the PM on top that adds two tests and changes no code. What was asked for in the fourteen rulings is built, and both events are off. ac1's measured cost, ac5 and ac6 wait for the recording, the coach's picks and a report by hand, so the Goal stays `InProgress`.
+
+- **With both events off, every report is as it was.** The stage returns before it reads anything, and a test compares every file byte for byte. The summaries of positions read the report without sorted roles, as decided.
+- **ac3's gap is accepted for the merge.** A debater's own name typed in a tag is sent unless a team code holds it, because no list of debaters exists. `v1-e32-t70` has the same gap. But condition 4 of the data-use policy says that debater names are never part of a prompt, so the policy has to say this plainly. The PM drafts one sentence for the coach, and **neither this recording nor v1-e32-t70's runs before the coach approves it.** Schools, team codes and tournaments are taken out, and one that is missed stops the stage.
+- **Tests.** Joined with dev 0fc915b4, 2,456 tests in and around what changed pass. The PM took out 24 rules one at a time, and a test failed for 17. Two of the other seven guard what the policy promises: the limit of 300 labelled cards, and counting a labelled framework card toward it. The PM's commit tests both, and that the coach's cards stay out of the free test.
+- **Four are left without a test of their own,** and the code is right in each. The recording's second look for names repeats the draw's. An unfinished recording can't be scored without the check either, since a card has no answer. At most three cards a position, and the summaries reading the unsorted report, go to the PM's batch.
+- **The operator's blocks are right, with two changes.** They run from the `dev-deploy` worktree, since this one goes after the merge, and on the same restored copy as v1-e32-t70's test, which saves about 9 GB and the second restore. The PM's own file has them in order. The draw's lines come to the PM before the recording.
+- **The three choices hold:** a framework fault fails a model at once, page 1 needs 45 answers by itself, and all 120 cards are asked about at once.
+- **Before a report with sorted roles is published, the site must run this code.** An older one reads the new lines wrongly.
+- The affected set hit its time limit near the end. Pull request CI covers the rest and must be green before the merge.

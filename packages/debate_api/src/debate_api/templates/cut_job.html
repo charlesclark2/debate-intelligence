@@ -8,16 +8,7 @@
 {% if card %}<article class="card" aria-labelledby="card-tag">
 {% if gap_card %}<p>{{ gap_card }}</p>
 {% else %}<p>An AI model chose this passage and wrote the tag. The card's words were checked against the article. Check the cite yourself before you use this card. Its author and date were read from the article's page and may be wrong.</p>
-{% endif %}<h1 id="card-tag" class="card-tag">{{ card.tag }}</h1>
-<p class="card-cite-line">{{ card.cite }}</p>
-{% if cite_check %}<p class="cut-warning" data-tub-cite-check>{{ cite_check }}</p>
-{% endif %}{% if no_credentials %}<p class="cut-warning" data-tub-no-credentials>{{ no_credentials }}</p>
-{% endif %}<h2>The article it came from</h2>
-<dl class="article-facts">
-{% for name, value, said in article %}<div><dt>{{ name }}</dt><dd>{{ value or "Not found on the article's page" }}{% if said %} <strong class="fact-mark">{{ said }}</strong>{% endif %}</dd></div>
-{% endfor %}<div><dt>Link</dt><dd><a href="{{ card.link }}" target="_blank" rel="noopener noreferrer">{{ card.link }}<span class="new-tab"> (opens in a new tab)</span></a></dd></div>
-</dl>
-{% if short_text %}<p class="cut-warning" data-tub-short-text>{{ short_text }}</p>
+{% endif %}{% if short_text %}<p class="cut-warning" data-tub-short-text>{{ short_text }}</p>
 {% endif %}{% if missing_text %}<div class="cut-warning" data-tub-missing-text>
 {% for said in missing_text %}<p>{{ said }}</p>
 {% endfor %}<p>Compare the card with the article before you use it. <a href="{{ card.link }}" target="_blank" rel="noopener noreferrer">Open the article<span class="new-tab"> (opens in a new tab)</span></a></p>
@@ -29,7 +20,7 @@
 {% endif %}{% if long_card %}<p class="cut-warning" data-tub-long-card>{{ long_card }}</p>
 {% endif %}{% if cite_form and not cite_form.is_change %}<h2>Finish the cite</h2>
 {% include "cite_form.html" %}
-{% elif not job.kept_back %}<div class="card-actions">
+{% elif not job.kept_back %}<div class="card-actions" role="group" aria-labelledby="card-tag">
 <button type="button" data-tub-copy="{{ path }}/copy" aria-describedby="copy-help">Copy card</button>
 <span id="copy-help" class="copy-help">Keeps its formatting.</span>
 <span class="copy-status" data-tub-copy-message role="status"></span>
@@ -39,7 +30,16 @@
 <summary>Change what you added</summary>
 {% include "cite_form.html" %}
 </details>
-{% endif %}{% endif %}<div class="card-text">{{ card_html | safe }}</div>
+{% endif %}{% endif %}<h1 id="card-tag" class="card-tag">{{ card.tag }}</h1>
+<p class="card-cite-line">{{ card.cite }}</p>
+{% if cite_check %}<p class="cut-warning" data-tub-cite-check>{{ cite_check }}</p>
+{% endif %}{% if no_credentials %}<p class="cut-warning" data-tub-no-credentials>{{ no_credentials }}</p>
+{% endif %}<div class="card-text">{{ card_html | safe }}</div>
+<h2>The article it came from</h2>
+<dl class="article-facts">
+{% for name, value, said in article %}<div><dt>{{ name }}</dt><dd>{{ value or "Not found on the article's page" }}{% if said %} <strong class="fact-mark">{{ said }}</strong>{% endif %}</dd></div>
+{% endfor %}<div><dt>Link</dt><dd><a href="{{ card.link }}" target="_blank" rel="noopener noreferrer">{{ card.link }}<span class="new-tab"> (opens in a new tab)</span></a></dd></div>
+</dl>
 </article>
 {% elif progress %}<h1>Your cut is running</h1>
 <p class="notice" role="status" data-tub-cut-status="{{ path }}/status">{{ progress }}</p>

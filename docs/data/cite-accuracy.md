@@ -842,4 +842,6 @@ With `--compare`, `--rule web` applies the PM's rule for a later version to the 
 **What guards prod in its place:** the coach reads ten new cards with credentials a model wrote, at least five of them web cuts. All ten must give the cite's own author a role the article states. One that doesn't takes the
 pin out before `dev` is promoted to `main`. This was set before anyone had read a card. It is [the promotion's first step](../runbooks/dev-to-main-promotion.md#the-coachs-sample-before-main-pins-a-new-citechoose).
 
+**The sample passed on 2027-01-01.** The coach read ten new cards with credentials that a model wrote, all cut on dev's site, and all ten give the right role.
+
 **A later version must score at least 0.538 the web's way,** which is what `--rule web` now asks for. The rule's other lines stay.

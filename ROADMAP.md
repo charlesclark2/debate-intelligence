@@ -70,7 +70,7 @@ v2.3's extension work.
 | [v1.7](plan_specs/releases/v1.7.yaml) | Team evidence search pilot | 1 | 45 | 36 | 167 |
 | [v1.8](plan_specs/releases/v1.8.yaml) | Weekly caselist run in the cloud | 2 | 107 | 69 | 232 |
 | [v1.9](plan_specs/releases/v1.9.yaml) | Students cut a card on the tub | 1 | 45 | 25 | 254 |
-| [v1.10](plan_specs/releases/v1.10.yaml) | Finds measured from sentence to card | 1 | 18 | 1 | 112 |
+| [v1.10](plan_specs/releases/v1.10.yaml) | Finds measured from sentence to card | 1 | 19 | 3 | 115 |
 | [v2.0](plan_specs/releases/v2.0.yaml) | Cloud platform foundation | 3 | 17 | 0 | 164 |
 | [v2.1](plan_specs/releases/v2.1.yaml) | Web app, debate tub & async jobs | 3 | 18 | 0 | 198 |
 | [v2.2](plan_specs/releases/v2.2.yaml) | Research workspace | 2 | 12 | 0 | 117 |
@@ -680,7 +680,7 @@ Golden-card and LLM evaluations gate prompt/model changes; the CLI is packaged a
 | [A card's tag never starts with an author's name and never holds an example](plan_specs/v1/e09-v1-quality-pilot/t76-a-tag-starts-with-its-claim-and-holds-no-example.yaml) `v1-e09-t76-a-tag-starts-with-its-claim-and-holds-no-example` | Pending | 2 | 4.0 |
 | [A power or a formula in a PDF is never lost or changed without a word](plan_specs/v1/e09-v1-quality-pilot/t77-a-power-or-formula-in-a-pdf-is-never-changed-unsaid.yaml) `v1-e09-t77-a-power-or-formula-in-a-pdf-is-never-changed-unsaid` | Succeeded | 1 | 5.0 |
 | [The next candidate for students' cuts passes the promotion gate, under a rule of its own](plan_specs/v1/e09-v1-quality-pilot/t78-the-next-candidate-passes-for-students.yaml) `v1-e09-t78-the-next-candidate-passes-for-students` | Pending | 3 | 6.0 |
-| [When a journal's page declares its article's PDF, the tool reads that PDF and takes the cite from the page](plan_specs/v1/e09-v1-quality-pilot/t79-a-journal-pages-own-pdf-is-read-and-cited-from-the-page.yaml) `v1-e09-t79-a-journal-pages-own-pdf-is-read-and-cited-from-the-page` | Blocked | 3 | 6.0 |
+| [When a journal's page declares its article's PDF, the tool reads that PDF and takes the cite from the page](plan_specs/v1/e09-v1-quality-pilot/t79-a-journal-pages-own-pdf-is-read-and-cited-from-the-page.yaml) `v1-e09-t79-a-journal-pages-own-pdf-is-read-and-cited-from-the-page` | Cancelled | 3 | 6.0 |
 | [An interview's author is whoever speaks the words read aloud, and is never called verified](plan_specs/v1/e09-v1-quality-pilot/t80-an-interviews-author-is-whoever-is-speaking.yaml) `v1-e09-t80-an-interviews-author-is-whoever-is-speaking` | Pending | 1 | 6.0 |
 | [Whether underlining can still get better is measured on the longer cuts, starting with a free count](plan_specs/v1/e09-v1-quality-pilot/t81-whether-underlining-can-get-better-is-measured.yaml) `v1-e09-t81-whether-underlining-can-get-better-is-measured` | InProgress | 2 | 6.0 |
 | [An encyclopedia entry's cite names its encyclopedia, and a garbled title gives way to the page's heading](plan_specs/v1/e09-v1-quality-pilot/t82-an-encyclopedia-entry-names-its-encyclopedia.yaml) `v1-e09-t82-an-encyclopedia-entry-names-its-encyclopedia` | Succeeded | 2 | 6.0 |
@@ -1001,23 +1001,24 @@ The path from a sentence to a card is measured: whether the right article is fou
 | Task | Status | Prereqs | Est. hours |
 |---|---|---|---|
 | [A test set of real finds says how well a sentence finds its articles](plan_specs/v1/e43-finds-measured-from-sentence-to-card/t01-a-test-set-of-real-finds.yaml) `v1-e43-t01-a-test-set-of-real-finds` | Succeeded | 1 | 6.0 |
-| [Each find reports how many articles it found, opened, was refused and cut, with time and cost](plan_specs/v1/e43-finds-measured-from-sentence-to-card/t02-each-find-reports-its-stages.yaml) `v1-e43-t02-each-find-reports-its-stages` | InProgress | 3 | 6.0 |
+| [Each find reports how many articles it found, opened, was refused and cut, with time and cost](plan_specs/v1/e43-finds-measured-from-sentence-to-card/t02-each-find-reports-its-stages.yaml) `v1-e43-t02-each-find-reports-its-stages` | Succeeded | 3 | 6.0 |
 | [A test set says whether a cut supports its tag](plan_specs/v1/e43-finds-measured-from-sentence-to-card/t03-a-test-set-for-support.yaml) `v1-e43-t03-a-test-set-for-support` | Pending | 1 | 6.0 |
 | [The coach's yes or no on each card is counted, and one command prints the scorecard](plan_specs/v1/e43-finds-measured-from-sentence-to-card/t04-the-coachs-yes-or-no-and-one-scorecard.yaml) `v1-e43-t04-the-coachs-yes-or-no-and-one-scorecard` | Pending | 3 | 6.0 |
 | [When an article's page is closed, a free copy the search already knows is tried](plan_specs/v1/e43-finds-measured-from-sentence-to-card/t05-a-closed-pages-free-copy-is-tried.yaml) `v1-e43-t05-a-closed-pages-free-copy-is-tried` | Cancelled | 2 | 6.0 |
 | [Ways to sort search results again are compared once with today's ranking](plan_specs/v1/e43-finds-measured-from-sentence-to-card/t06-ways-to-sort-the-results-again-are-compared.yaml) `v1-e43-t06-ways-to-sort-the-results-again-are-compared` | Pending | 1 | 6.0 |
 | [A find reads several articles and cuts the strongest, not the first that passes](plan_specs/v1/e43-finds-measured-from-sentence-to-card/t07-several-articles-are-read-before-one-is-cut.yaml) `v1-e43-t07-several-articles-are-read-before-one-is-cut` | Pending | 2 | 6.0 |
 | [A second reader is tested on whether a cut supports its tag](plan_specs/v1/e43-finds-measured-from-sentence-to-card/t08-a-second-reader-checks-support.yaml) `v1-e43-t08-a-second-reader-checks-support` | Pending | 2 | 6.0 |
-| [A find tells the cutter which type of card the sentence wants](plan_specs/v1/e43-finds-measured-from-sentence-to-card/t09-a-find-says-which-card-type-it-wants.yaml) `v1-e43-t09-a-find-says-which-card-type-it-wants` | Pending | 2 | 6.0 |
+| [A find tells the cutter which type of card the sentence wants](plan_specs/v1/e43-finds-measured-from-sentence-to-card/t09-a-find-says-which-card-type-it-wants.yaml) `v1-e43-t09-a-find-says-which-card-type-it-wants` | Succeeded | 2 | 6.0 |
 | [A student's cut can find news](plan_specs/v1/e43-finds-measured-from-sentence-to-card/t10-students-cuts-can-find-news.yaml) `v1-e43-t10-students-cuts-can-find-news` | Pending | 2 | 6.0 |
 | [A find's sentence is read into its claim, warrants and conditions](plan_specs/v1/e43-finds-measured-from-sentence-to-card/t11-the-sentence-is-read-into-its-parts.yaml) `v1-e43-t11-the-sentence-is-read-into-its-parts` | Pending | 2 | 6.0 |
 | [Why Semantic Scholar and Crossref fail over half their calls in a find is found and stopped](plan_specs/v1/e43-finds-measured-from-sentence-to-card/t12-two-sources-fail-over-half-their-calls-in-a-find.yaml) `v1-e43-t12-two-sources-fail-over-half-their-calls-in-a-find` | InProgress | 1 | 6.0 |
 | [An article that can't be read takes no place in a find](plan_specs/v1/e43-finds-measured-from-sentence-to-card/t13-an-article-that-cant-be-read-takes-no-place-in-a-find.yaml) `v1-e43-t13-an-article-that-cant-be-read-takes-no-place-in-a-find` | InProgress | 1 | 6.0 |
 | [A pasted link to a draft is cited as a draft](plan_specs/v1/e43-finds-measured-from-sentence-to-card/t14-a-pasted-link-to-a-draft-is-cited-as-a-draft.yaml) `v1-e43-t14-a-pasted-link-to-a-draft-is-cited-as-a-draft` | Pending | 1 | 6.0 |
 | [Two out-of-date sentences and two missing tests of the search's second try are put right](plan_specs/v1/e43-finds-measured-from-sentence-to-card/t15-what-the-second-try-left-is-put-right.yaml) `v1-e43-t15-what-the-second-try-left-is-put-right` | Pending | 1 | 6.0 |
-| [A find for a sentence about now leaves out articles too old to support it](plan_specs/v1/e43-finds-measured-from-sentence-to-card/t16-a-find-about-now-leaves-out-old-articles.yaml) `v1-e43-t16-a-find-about-now-leaves-out-old-articles` | Pending | 1 | 10.0 |
+| [A find can be asked to leave out old articles](plan_specs/v1/e43-finds-measured-from-sentence-to-card/t16-a-find-about-now-leaves-out-old-articles.yaml) `v1-e43-t16-a-find-about-now-leaves-out-old-articles` | InProgress | 1 | 10.0 |
 | [A find asks again for a page whose site could not be reached](plan_specs/v1/e43-finds-measured-from-sentence-to-card/t17-a-site-that-could-not-be-reached-is-asked-again.yaml) `v1-e43-t17-a-site-that-could-not-be-reached-is-asked-again` | Pending | 2 | 6.0 |
 | [Solvency is a kind of card in a find, in a cut and on the students' form](plan_specs/v1/e43-finds-measured-from-sentence-to-card/t18-solvency-is-a-kind-of-card.yaml) `v1-e43-t18-solvency-is-a-kind-of-card` | Pending | 2 | 6.0 |
+| [A find takes the card type the coach gives it](plan_specs/v1/e43-finds-measured-from-sentence-to-card/t19-a-find-takes-the-card-type-the-coach-gives.yaml) `v1-e43-t19-a-find-takes-the-card-type-the-coach-gives` | Pending | 2 | 3.0 |
 
 
 ## V2

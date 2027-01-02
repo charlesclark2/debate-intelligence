@@ -411,6 +411,29 @@ def answers(count: int) -> tuple[str, ...]:
     return tuple(choose.choice(("Yes, it is.", "No, not yet.", "Yes, in part.")) for _ in range(count))
 
 
+LOOSE_TEXT: Final = {
+    "two lines": ("<div>{0} <br>{1}</div>", ("{0}", "{1}")),
+    "three lines": ("<div>{0} <br><br>{1}<br>{2}</div>", ("{0} {1}", "{2}")),
+    "a quotation in the last": ("<div>{0} <br>\u201c{1}\u201d</div>", ("{0}", "\u201c{1}\u201d")),
+}
+
+
+@pytest.mark.parametrize("lines", LOOSE_TEXT)
+def test_extract_gives_the_last_line_of_loose_text_once(lines: str) -> None:
+    """The library keeps only what follows the last line break, so what stands before it is put back alone."""
+    block, kept = LOOSE_TEXT[lines]
+    texts = (
+        "Quell wrote both of the reports on the older levee by hand, and sent them to the ward in May.",
+        "The ward read neither of them.",
+        "It paid in full.",
+    )
+    assert extracted(article_with(block.format(*texts))) == (
+        *OPENING,
+        *(text.format(*texts) for text in kept),
+        *CLOSING,
+    )
+
+
 def test_extract_does_not_repeat_a_long_list_whose_items_are_alike() -> None:
     items = answers(900)
     listed = "".join(f"<li>{item}</li>" for item in items)

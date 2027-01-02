@@ -1,8 +1,9 @@
 """`scripts/list_cards_missing_text.py` over a made-up store (v1-e09-t44).
 
-Eight cards: one goes past a boxed story, one past a heading, one has a power joined to its number, one from
+Nine cards: one goes past a boxed story, one past a heading, one has a power joined to its number, one from
 a PDF does too, one lacks nothing, one was cut from pasted text, and one is on a page whose bytes are gone.
-One more lacks nothing, and still has a footnote's number and a heading run into a sentence (v1-e09-t21).
+One more lacks nothing, and still has a footnote's number and a heading run into a sentence, and
+one has a note's whole text inside a sentence, which stays (v1-e09-t21).
 Every page and tag is invented; the characters are counted by hand from the pages below
 (working agreement 6).
 """
@@ -46,6 +47,12 @@ NOTED = (
     f"<p><strong>Who pays first</strong><br>{RUN_IN}</p>"
 )
 
+ITS_NOTE = "The act of 1931 set the second of the two rates."
+NOTE_INSIDE = (
+    f'<p>The second act<sup class="footnote-ref">3</sup><span class="footnote__note">{ITS_NOTE}</span> '
+    "was used for years.</p>"
+)
+
 PDF = pdf_bytes(
     [
         [
@@ -62,6 +69,7 @@ CARDS = {
     "The cost doubles": ("https://site.example/power", "<p>It costs 1.05<sup>8</sup> times more.</p>"),
     "The grains add up": ("https://site.example/report.pdf", ""),
     "The act was set aside": ("https://site.example/noted", NOTED),
+    "The second act worked": ("https://site.example/note-inside", NOTE_INSIDE),
     "Rebuilding starts in March": ("https://site.example/whole", ""),
     "The state reviews every plan": (None, ""),
     "The study was long": ("https://site.example/gone", "<p>Its bytes are lost.</p>"),
@@ -96,6 +104,7 @@ def store(tmp_path: Path) -> Path:
             kept = {
                 "The cost doubles": ["It costs 1.058 times more."],
                 "The act was set aside": [f"{NUMBERED}7 It was never used.", f"Who pays first {RUN_IN}"],
+                "The second act worked": [f"The second act3{ITS_NOTE} was used for years."],
             }
             text = (
                 f"{FIRST} It took 108 bags. {LAST}"
@@ -154,6 +163,7 @@ def test_the_list_has_each_card_that_lacks_text_largest_first_and_the_ones_not_c
         "The cost doubles",
         "The grains add up",
         "The act was set aside",
+        "The second act worked",
         "The state reviews every plan",
         "The study was long",
     ]
@@ -165,16 +175,21 @@ def test_the_list_has_each_card_that_lacks_text_largest_first_and_the_ones_not_c
     # A PDF's card is listed once, by its number, and says that no one could compare the rest.
     assert text.count("The rest could not be checked: it was cut from a PDF") == 1
     assert text.count("A new cut takes out or sets right: 1 mark of a footnote, 1 heading run into") == 1
+    (inside,) = re.findall(r"# Cards with a footnote's whole text in a sentence\n(.*?)\n# ", text, re.DOTALL)
+    assert re.findall("|".join(CARDS), inside) == ["The second act worked"]
+    assert "1 note" in inside
     # The list says what is missing, and leaves the page's words on the page.
     assert STORY not in text
+    assert ITS_NOTE not in text
     assert listed.stat().st_mode & 0o077 == 0
     printed = capsys.readouterr()
     assert (
-        "8 cards: 4 lack text or may show it wrongly, 2 could not be checked, 2 lack nothing" in printed.out
+        "9 cards: 4 lack text or may show it wrongly, 2 could not be checked, 3 lack nothing" in printed.out
     )
     assert (
         "a footnote's mark or a heading run into a sentence: 1 card, 1 of them lacks nothing" in printed.out
     )
+    assert "a footnote's whole text in a sentence: 1 card" in printed.out
     assert [tag for tag in CARDS if tag in printed.out + printed.err] == []
     assert "site.example" not in printed.out + printed.err
     assert tree_of(store) == before

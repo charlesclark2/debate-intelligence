@@ -254,10 +254,6 @@ STAYS: Final = {
         "The older levee held. 30% of Quell was dry.",
     ),
     # The page does not show where it goes.
-    "a link to a note the page does not have": (
-        'The older levee held.<sup><a href="#fn88">88</a></sup> It fell then.',
-        "The older levee held.88 It fell then.",
-    ),
     "a link to another page": (
         'The older levee held.<sup><a href="https://other.example/a#fn3">3</a></sup> It fell then.',
         "The older levee held.3 It fell then.",

@@ -146,9 +146,15 @@ The two questions above.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2027-01-01
 
-**Notes:**
+**Notes:** Accepted, complete for the command line. `cut`, `fetch` and the lists of `find`, `search --auto-cut` and `daily --auto-cut` now say which of the three cases it was, and only the first blames the site's rules. Read at cf0dc50 and joined with today's dev.
+
+- **What doesn't change:** the page is still not fetched in any of the three, and the access status, the exit code, the JSON's fields and the stored records are as they were.
+- **Run by the PM:** the retrieval, worker, `cut`, `find`, `fetch`, docs and spec tests (2,100 passed). Eight planted faults: five were caught, among them a page fetched while its robots.txt was down. Two, in `cut`'s hint, got past the tests, so a commit by the PM adds that check, which catches both. The last only gave other unread pages a line in the list too, which does no harm.
+- **Question 1, the web cut: yes, but in `v1-e04-t13`.** That task already gives each reason on the site its own sentence, so the coach approves one set of words and the page changes once. The record may hold one optional field with the reason's code, for a cut from a link only. The failure code stays. A commit by the PM narrows ac1 to the command line, says so in the spec and sets the Goal to Succeeded. Until then the site's sentence says that the page may be behind a paywall or its site may refuse us, which claims nothing about the rules.
+- **Question 2, later searches: yes, as a task of its own.** A page whose robots.txt was only unreachable should be asked for again, as a page that ended in ERROR is. It comes after the paid run of `v1-e43-t02`, whose figures it moves.
+- **The words:** the coach approves the new sentences before the merge.

@@ -6,12 +6,24 @@
 | Spec | [`plan_specs/v1/e43-finds-measured-from-sentence-to-card/t02-each-find-reports-its-stages.yaml`](../../plan_specs/v1/e43-finds-measured-from-sentence-to-card/t02-each-find-reports-its-stages.yaml) |
 | Epic / release | `v1-e43-finds-measured-from-sentence-to-card` / `v1.10` |
 | Branch | `task/v1-e43-t02-each-find-reports-its-stages` |
-| Session status | PARTIAL: part 1 is built, part 2 waits for v1-e43-t01 <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | PARTIAL: both parts are built, and the run and the hand check (ac4) are the coach's <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
-**Part 1 of the PM's two parts is built. Part 2 is not started,** as ruled: the run on the test sentences, the hand check
-and ac4 wait for v1-e43-t01. So this merges as partial, and the Goal stays `InProgress`.
+**Both parts are built, and nothing of part 2 has been run.** Part 1 merged in #1324. This branch now holds part 2: the
+one run over the test sentences, the hand check and the page of counts. ac4 waits for the coach, so this merges as partial
+and the Goal stays `InProgress`.
+
+**Part 2, 2027-01-01** ([below](#part-2-the-one-run-and-the-hand-check-2027-01-01)):
+
+- **The run** hands each saved search's ranking today to `find`'s own cutting code, and stops each find where the web stops. It
+  searches nothing. It can't cost more than $3.00 over every paste, and never pays twice for a finished sentence.
+- **It isn't likely to stop early:** about $2.20 for all 20 sentences, and all 20 finish in at least 94 of 100 tries (estimated).
+- **The hand check** asks one question a page in a Chrome Incognito window. Closing the window loses no answer.
+- **Five blocks** are ready for the PM to read. They were rehearsed offline with invented sentences.
+- **One question for the PM:** the coach's approval of the [few other words on the page](#the-hand-checks-words-for-the-coach-to-approve).
+
+**Part 1, 2026-12-30:**
 
 - **`find` and `search --auto-cut`** put a `stages` block in their report and add the same line to a file in the data
   folder. The line says where each article ended, the seconds and dollars of each part, and why the find ended.
@@ -20,9 +32,192 @@ and ac4 wait for v1-e43-t01. So this merges as partial, and the Goal stays `InPr
 - **`scripts/add_up_finds.py`** adds many finds up, with the command line and the web in two columns.
 - **No find changes.** Measured or not, and with the measuring broken, the same made-up finds give the same entries,
   cards and model calls.
-- **Two questions for the PM** are [below](#questions-after-the-build). Neither stops the merge.
+- **The two questions** were answered in the PM's review: both as built.
 
 I made no live request or model call, and opened none of the coach's reports or sentences.
+
+## Part 2: the one run and the hand check, 2027-01-01
+
+Built, and nothing has been run. The PM's rulings 6 to 9 hold, with a limit of $3.00 for the whole run.
+
+| Where | What |
+|---|---|
+| `scripts/run_find_test_set.py` | The commands: `run --dry-run`, `run --execute`, `hand-check`, `import-answers`, `write-page` |
+| `tests/evals/find_set/find_run.py` | The run. It hands each saved search's ranking today to `find`'s own cutting code, and puts the web's stop (10 asked for, 3 cut) around it |
+| `tests/evals/find_set/hand_check.py`, `hand_check.html` | The hand check's page |
+| `tests/evals/find_set/find_run_page.py` | The page of counts, `docs/data/find-stages.md`. Only the command writes it, so it isn't in this branch |
+
+No file of `find`, `search`, the web, v1-e43-t01's commands or the grading page is changed. The three tests from part 1's review
+are in `232d532`. Each fails when its code is broken in the way the review named.
+
+### The blocks
+
+One at a time, in this order, from this worktree. Keep the worktree until the page is written. Only block 2 costs anything.
+
+**If the branch is synced before the run,** and dev brought a change to the cutting code, block 2 stops. The PM then reads the change
+and names the new commit in the block.
+
+#### Block 1: the dry run
+
+```bash
+cd ~/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e43-t02-each-find-reports-its-stages && .venv/bin/python scripts/run_find_test_set.py run --dry-run
+```
+
+- **Time and cost:** seconds, $0.
+- **Last line on success:** `DRY RUN: nobody was asked anything`
+- **Above it:** the sentences still to do by number, the limits, the pins, and what the run has cost so far.
+- **A stop leaves** everything as it was.
+
+#### Block 2: the paid run
+
+It stops if the script or the cutting code differs from `dca100c`. Then it does the dry run again, signs in to AWS if needed, and
+keeps the Mac awake while it runs.
+
+```bash
+if ! cd ~/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e43-t02-each-find-reports-its-stages; then echo "STOP: the worktree is not there; nothing was asked"
+elif ! git diff --quiet dca100c -- scripts/run_find_test_set.py tests/evals/find_set packages/debate_core/src packages/debate_cli/src config prompts uv.lock; then echo "STOP: the script or the cutting code is not what the PM read; nothing was asked"
+elif ! .venv/bin/python scripts/run_find_test_set.py run --dry-run; then echo "STOP: the dry run failed; nothing was asked"
+elif ! aws sts get-caller-identity --profile debate-dev-bedrock > /dev/null 2>&1 && ! aws sso login --profile debate-dev-bedrock; then echo "STOP: the AWS sign-in failed; nothing was asked"
+else caffeinate -i .venv/bin/python scripts/run_find_test_set.py run --execute --max-cost 3
+fi
+```
+
+- **Time:** 20 to 40 minutes (estimated). Ctrl-C is safe.
+- **Most it can cost:** $3.00 for the whole run, every earlier paste counted. About $2.20 is likely (estimated).
+- **Last line on success:** `FINISHED: 20 of 20 finds`
+- **If the last line starts with `NOT DONE`,** a model didn't answer, no site answered, or dev's daily limit refused a call. The line
+  that starts with `stopped:` says which. Paste the block again.
+- **If it starts with `STOPPED AT THE LIMIT`,** don't paste it again, and tell the PM. Blocks 3 to 5 work on the finds that finished.
+- **If it starts with `STOP`,** it says why. If the same `STOP` comes twice, tell the PM.
+- **It refuses:** a Wednesday in Chicago (checked again before each sentence), any `DEBATE_` variable, a second copy of itself, a
+  missing or changed saved search, a split that isn't the committed one, grades that aren't imported, a limit above $3.00, a checkout
+  without the four tasks, a missing key, and other prompts or models than the finished finds had.
+- **A stop leaves** every finished find, which is never paid for again. The find under way is cut again next time, and what it had
+  cost still counts.
+
+#### Block 3: the hand check
+
+It opens the page in a Chrome Incognito window.
+
+```bash
+cd ~/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e43-t02-each-find-reports-its-stages && .venv/bin/python scripts/run_find_test_set.py hand-check
+```
+
+- **Time and cost:** 10 to 20 minutes for 20 to 35 pages (estimated), $0.
+- **Last line on success:** `ANSWERED: N of N pages`, with the same number twice. It comes after **Finish** is pressed on the page.
+- **A stop leaves** every answer given so far. To go on after closing the window, press Ctrl-C and paste the block again.
+
+#### Block 4: the import
+
+```bash
+cd ~/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e43-t02-each-find-reports-its-stages && .venv/bin/python scripts/run_find_test_set.py import-answers
+```
+
+- **Time and cost:** seconds, $0.
+- **Last line on success:** `IMPORTED: the answers are kept`. The lines above it count the answers for each class, and say that the second copy
+  of the private folder was made.
+- **A stop leaves** the answers as they were. It refuses while a page has no answer.
+
+#### Block 5: the page, and the check for private words
+
+```bash
+cd ~/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e43-t02-each-find-reports-its-stages && .venv/bin/python scripts/run_find_test_set.py write-page && .venv/bin/python scripts/find_test_set.py check-private-words
+```
+
+- **Time and cost:** under a minute, $0.
+- **Last line on success:** `CLEAN: 0 private words in the branch`. The line `WRITTEN: docs/data/find-stages.md, counts alone` comes first.
+- **A stop leaves** the page written or not. Nothing may be committed or pushed until the last line is `CLEAN`.
+
+### The cost, again
+
+**It is not likely that $3.00 stops the run early.** All 20 sentences finish in at least 94 of 100 tries (estimated). I recommend
+keeping $3.00. If the run does stop there, count the finds that finished and say how many on the page. It already does.
+
+| | Figure | |
+|---|---|---|
+| Choosing the passage, `card.select` 1.2.0 on Sonnet 5.5 | $0.034 a call, 292 calls. In finds $0.031, 32 calls | Counted |
+| Underlining, `card.markup` 2.2.0 on Sonnet 5.6 | $0.032 a call, 179 calls | Counted |
+| The cite, `cite.choose` 1.1.0 on Haiku 4.5 | $0.0035 a call, 122 calls | Counted |
+| The cite's second call | In 44 of the 122, at $0.0050. So about $0.005 a card in all | Counted |
+| All 20 sentences | $1.70 to $2.30 likely, over $2.04 to $2.59 one time in ten | Estimated |
+| What the guard sets aside before a choosing call | $0.20 usually, $0.44 one time in ten, $0.75 at most | Estimated |
+
+- **The working.** I drew each of 18 cases 4,000 times from the counted calls, with the run's own stops. The cases differ in how many
+  articles open (30%, 50% or 80%), how many of those support the sentence (20%, 50% or 70%), and whether the choosing calls are
+  those of finds or of all work. I assumed that 70% of cards verify and that one underlining in ten is asked for again.
+- **`cite.choose` 1.1.0 changes little.** It adds about a tenth of a cent a card. Dev had it from 2026-12-25, and the first estimate already
+  held one cite call at $0.004. What that estimate lacked is the second call.
+- **Why the range is wide.** The two saved finds that say so opened 7 of 13 and 12 of 40 articles (counted). That is too few to know the share.
+
+### The hand check's words, for the coach to approve
+
+The page asks the PM's question for each article, with its three answers. The article's own title is its link. Nothing says which
+class the tool gave. These are the only other words:
+
+| Where | Words |
+|---|---|
+| Tab and heading | Hand check |
+| Count | 2 of 3 answered |
+| When an answer can't be kept | That answer was not kept. Paste the block again in Terminal. |
+| Button, once every page is answered | Finish |
+| After Finish | Every answer is kept. You can close this window. |
+| In Terminal | If no window opens, open an Incognito window in Chrome and go to (the address) |
+
+**The page is served by the command, and isn't opened as a file.** Chrome forgets what an Incognito page stored when its last window
+closes, so a file's answers would be lost. Each answer is written to the private folder before the page counts it. The address works
+only on this Mac, has a random part, and ends with the command.
+
+### What the figures mean
+
+- **Ten articles and three cuts stop a find, and the web's clock and its $0.75 limit for a job don't.** A time limit would make the counts
+  depend on the day.
+- **A sentence isn't finished, and is cut again, when a model doesn't answer, no site answers, or a limit refuses a call.** So
+  "a model call failed" on the page counts only refused requests and unusable answers.
+- **A card's cite may ask Crossref or arXiv,** as `find` does. That isn't one of the ten articles.
+- **The seconds of reading and searching come from the recording,** and the page says so. The searching's are its slowest source's. The
+  reading's seconds and dollars can't be split by event.
+- **v1-e09-t21's second part isn't in this checkout** (counted from the commits). The dry run and the page both say so. The page names it
+  from the checkout as it was when the run began.
+- **Held-out results** are in the totals by event, and in the one count of sentences with nothing to find.
+- **Nothing is added to dev's own file of finds.** The usage log does get the run's calls, as for any paid command.
+
+### What the tests show
+
+Eight tests of the run and its page (17 cases), one browser test, and the three first tests. None asks a network or a model.
+
+| Behavior | Shown by |
+|---|---|
+| Order, the web's stop, a second paste, private files, the throwaway store, the page's figures | `test_the_run_cuts_each_sentence_once_with_the_webs_stop_and_its_page_holds_counts_alone` |
+| The limit over every paste, and no finished sentence paid for twice | `test_the_limit_holds_over_every_paste_…`, and the two tests after it |
+| A sentence stopped by the moment is cut again | `test_a_sentence_stopped_by_something_of_the_moment_…` |
+| The refusals, in the dry run too | `test_the_run_refuses_to_start`, 9 cases |
+| A second copy, and a Wednesday that begins during the run | `test_a_second_copy_is_refused_…` |
+| No sentence, title, link, outlet or query printed, however a command ends | Every test of the run looks for them |
+| Each page once, its class hidden, and no answer lost | `test_the_hand_checks_page_…` and `test_find_hand_check_in_chromium.py` |
+
+**Each was shown failing.** I broke the code in 37 ways, one at a time. 31 made a test fail at once. Six showed a gap in a test, and
+each of the six now makes a test fail:
+- a refusal at the limit that isn't remembered;
+- a higher limit that doesn't let a refused run go on;
+- the cost of a call whose price never came;
+- the refusals in the dry run;
+- a run that writes in dev's own data folder;
+- an answer that the program refuses while the page says it was kept.
+
+**One fault was found and fixed this way.** A run refused under a lower `--max-cost` stayed refused under a higher one.
+
+**The blocks were rehearsed offline,** as written, in a scratch home folder with a copy of the branch. The 20 sentences, the sites and the
+models' answers were made up, and every connection off the Mac was refused. In the rehearsal, `aws`, `open` and `caffeinate` were stand-ins.
+- All five went from the dry run to `CLEAN`. Each was pasted twice and gave the same result, and block 2 made no second call.
+- Ctrl-C in block 2's second find kept the first one, and the next paste went on.
+- Calls made dearer stopped block 2 at $2.88, with 7 of 20 finished. Blocks 3 to 5 then worked on the 7.
+- A changed script, a failed sign-in and a set variable each stopped block 2 before anything was asked.
+- No private word was printed.
+- **Not rehearsed:** the real sign-in and the real Chrome window.
+
+### Question for the PM
+
+**The coach's approval of the page's extra words** is the one thing open. *Recommendation: as they stand.*
 
 ## The PM's rulings, 2026-12-30
 
@@ -299,6 +494,9 @@ an error after adding up the others.
 
 ## 6. The one run
 
+**Built since. [Part 2](#part-2-the-one-run-and-the-hand-check-2027-01-01) has the blocks and the newer estimate, and holds where
+this section differs.**
+
 **It can use v1-e43-t01's saved searches.** Each one holds every source's whole answer, and its code gives back today's
 top 20 with no request. So this run doesn't read the sentences or search again. Two things follow:
 
@@ -431,7 +629,7 @@ them, except where it says counted.
 
 | Node | Status | Notes |
 |---|---|---|
-| `each-find-reports-its-stages` | Part 1 done, part 2 open | The run and the hand check wait for v1-e43-t01 |
+| `each-find-reports-its-stages` | Built, ac4 open | The run and the hand check are the coach's, once the PM has read the blocks |
 
 ## Acceptance criteria
 
@@ -440,10 +638,15 @@ them, except where it says counted.
 | ac1: the proposal, and the PM's ruling before any code | PASS | Proposal at `30a8eb2`, ruled on 2026-12-30. The first code is `ddca221` |
 | ac2: made-up finds that cover every ending add up, by tests shown failing first | PASS | `pytest test_find_stages.py test_find_counts_its_articles.py test_cut_job_runner.py test_cut_job_worker.py` → all pass. The breaks are [above](#what-the-tests-show) |
 | ac3: no private words in a log or the figures, and an older record opens | PASS | `pytest test_find_counts_its_articles.py test_cut_job_worker.py test_add_up_finds.py` → all pass |
-| ac4: the run and the hand check in `docs/data` | NOT RUN | Part 2. The operator's and the coach's, after v1-e43-t01 is on dev |
+| ac4: the run and the hand check in `docs/data` | NOT RUN | It needs the paid run and the coach's answers. Blocks 1 to 5 are [above](#the-blocks), rehearsed offline |
 | Node: find stages checks pass (`uv run pytest packages/debate_core/tests packages/debate_cli/tests -k "batch or find"`) | NOT RUN | It collects two whole test folders. The files that test a find, a batch cut or a web job were run by name instead, [below](#tests-added-and-removed) |
 
 ## Files changed
+
+**Part 2:** six new files, listed [above](#part-2-the-one-run-and-the-hand-check-2027-01-01) with their two test files, and new tests in
+`test_find_stages.py` and `test_cut_job_limits.py`. No existing code is changed.
+
+**Part 1:**
 
 - **New:** `find_stages.py`, `find_meter.py` and `finds_added_up.py` in `debate_core.application`; `debate_cli/find_count.py`;
   `scripts/add_up_finds.py`.
@@ -454,6 +657,28 @@ them, except where it says counted.
 - **Documents:** `docs/runbooks/cut-worker.md` and this report.
 
 ## Tests added and removed
+
+**Part 2:**
+
+| Tests added | Tests removed | Seconds added |
+|---|---|---|
+| 11 tests, 21 cases, one of them a slow browser test. One more test checks one more thing | 0 | About 13 in one process, and 3 in the slow job |
+
+No behavior was replaced, so no test was removed.
+
+| Check | Result |
+|---|---|
+| `scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow`, once, at `dca100c` | 25 test files chosen. 954 tests and the slow one passed |
+| `ruff check .`, `ruff format --check .` | OK |
+| `pyright`, whole project | 0 errors |
+| `lint-imports` | 24 kept, 0 broken |
+| `scripts/check_thin_handlers.py`, `scripts/export_schemas.py --check` | OK |
+| `scripts/validate_specs.py`, `scripts/check_links.py`, `scripts/check_command_blocks.py --base origin/dev` | OK |
+
+**Left to the pull request's CI, which must be green before the merge:** `tests/smoke` and the CLI's `bucket_mode` tests. I
+changed no file in either.
+
+**Part 1:**
 
 | Tests added | Tests removed | Seconds added |
 |---|---|---|
@@ -476,7 +701,7 @@ No behavior was replaced, so no test was removed. Three tests that list a report
 
 ## Deviations from the spec
 
-- **v1-e43-t01 isn't on dev,** and the spec depends on it. The PM split the work so that part 1 needs nothing of it.
+- **v1-e43-t01 wasn't on dev for part 1,** and the spec depends on it. The PM split the work so that part 1 needs nothing of it.
 - **`card_service.py` has one changed statement.** The proposal said the code that cuts a card wouldn't be touched. The cite
   is looked up inside it, and nothing outside can tell that time from the rest of the cut. The change only says "this is the
   cite" to the meter.
@@ -494,6 +719,11 @@ No behavior was replaced, so no test was removed. Three tests that list a report
 
 ## Operator follow-ups
 
+**For part 2,** once the PM has read [the blocks](#the-blocks): the coach runs them, 1 to 5. `docs/data/find-stages.md` is then committed on a
+branch, and ac4 and the Goal are closed there.
+
+**For part 1:**
+
 After the merge, on the PM's word:
 
 1. Deploy dev's worker, in [the usual order](../runbooks/cut-worker.md#the-order-of-the-deploys).
@@ -501,8 +731,6 @@ After the merge, on the PM's word:
 
 ## Follow-up work
 
-- **Part 2 of this task,** after v1-e43-t01: `scripts/run_find_test_set.py`, the hand-check page and the baseline in
-  `docs/data`.
 - **v1-e42-t34, v1-e43-t05 and v1-e43-t07** each add their ending to `ArticleStage` in `find_stages.py`.
 
 ## PM review

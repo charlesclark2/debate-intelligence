@@ -6,13 +6,13 @@
 | Spec | [`plan_specs/v1/e43-finds-measured-from-sentence-to-card/t02-each-find-reports-its-stages.yaml`](../../plan_specs/v1/e43-finds-measured-from-sentence-to-card/t02-each-find-reports-its-stages.yaml) |
 | Epic / release | `v1-e43-finds-measured-from-sentence-to-card` / `v1.10` |
 | Branch | `task/v1-e43-t02-each-find-reports-its-stages` |
-| Session status | PARTIAL: both parts are built, and the run and the hand check (ac4) are the coach's <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | COMPLETE: both parts are built, and the run and the hand check (ac4) were made on 2027-01-02 <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
-**Both parts are built, and nothing of part 2 has been run.** Part 1 merged in #1324. This branch now holds part 2: the
-one run over the test sentences, the hand check and the page of counts. ac4 waits for the coach, so this merges as partial
-and the Goal stays `InProgress`.
+**Both parts are built, and the one run is done (PM's note, 2027-01-02).** Part 1 merged in #1324. This branch holds part 2: the
+one run over the test sentences, the hand check and [the page of counts](../data/find-stages.md). All 20 finds finished for $1.81. What the
+session wrote below, before the run, is unchanged. The result is in the [last PM review](#pm-review-2).
 
 **Part 2, 2027-01-01** ([below](#part-2-the-one-run-and-the-hand-check-2027-01-01)):
 
@@ -638,7 +638,7 @@ them, except where it says counted.
 | ac1: the proposal, and the PM's ruling before any code | PASS | Proposal at `30a8eb2`, ruled on 2026-12-30. The first code is `ddca221` |
 | ac2: made-up finds that cover every ending add up, by tests shown failing first | PASS | `pytest test_find_stages.py test_find_counts_its_articles.py test_cut_job_runner.py test_cut_job_worker.py` → all pass. The breaks are [above](#what-the-tests-show) |
 | ac3: no private words in a log or the figures, and an older record opens | PASS | `pytest test_find_counts_its_articles.py test_cut_job_worker.py test_add_up_finds.py` → all pass |
-| ac4: the run and the hand check in `docs/data` | NOT RUN | It needs the paid run and the coach's answers. Blocks 1 to 5 are [above](#the-blocks), rehearsed offline |
+| ac4: the run and the hand check in `docs/data` | PASS | The coach ran blocks 1 to 5 on 2027-01-02: `FINISHED: 20 of 20 finds`, $1.81; `ANSWERED: 22 of 22 pages`; `IMPORTED`; `CLEAN: 0 private words in the branch`. The counts, with the middle and the slowest tenth of the times, are in [find-stages.md](../data/find-stages.md) |
 | Node: find stages checks pass (`uv run pytest packages/debate_core/tests packages/debate_cli/tests -k "batch or find"`) | NOT RUN | It collects two whole test folders. The files that test a find, a batch cut or a web job were run by name instead, [below](#tests-added-and-removed) |
 
 ## Files changed
@@ -757,3 +757,33 @@ this report is ACCEPTED. A later review is appended after this one; this one is 
 2. "Tried past the 20th" means the 21st place and later, whatever `--max-results` says: yes, as built.
 
 **After the merge.** Only the cut worker needs a deploy, with the next usual one.
+
+## PM review 2
+
+<!-- Completed by the PM only. This one covers part 2. -->
+
+**Verdict:** ACCEPTED
+<!-- ACCEPTED / CHANGES_REQUESTED -->
+
+**Reviewed by / date:** PM (Claude), 2027-01-02
+
+**Notes:** Accepted, complete. ac4 passes, and the Goal is `Succeeded`.
+
+**What I checked.** I read the run, the hand check, the page's writer and the blocks. Joined with dev at `7eef9315`, 67 tests of the closest files pass. I planted 19 faults, and those tests catch 16. One of the other three is covered by the browser test, which I read and did not run. I added up the page's counts: each column's stages make its articles tried, and the pages read make the same total in both tables. Before the run, `7eef9315` was merged so that v1-e09-t21's second part was in it. The coach approved the hand check's words on 2027-01-02.
+
+**Two small gaps in the tests, neither a fault in the code.** Nothing fails when the "Class wrong" column differs from the Yes column, or when the page is written before the run is over. The page is written once, so no task follows.
+
+**What the run shows,** over 20 finds stopped as the web stops them:
+- 82 articles were tried. 46 were read. 31 were closed to the tool: 23 refused by the site and 8 by robots rules. The other 5 gave no usable text.
+- **Most of the loss comes after the reading:** 34 of the 46 pages read did not support the sentence.
+- 12 cards were made. 9 are verified, and the other 3 lack only a confirmed cite.
+- Of the 13 sentences with something to find, 8 ended with a verified card. Of the 7 with nothing to find, 1 did.
+- A find took 38 seconds in the middle and cost about 8 cents. A verified card cost about 20 cents.
+- One run of 20 finds is a small sample. A few articles either way would move the shares.
+
+**One answer of the hand check.** The coach answered No for one page whose article is free to read as a PDF, one more click away. The answers are kept as they were given, so the table says 6 of 22. By the question's meaning it is 7 of 22. A note under the table says so, added by the PM after the script wrote the page.
+
+**What follows:**
+1. **The pages a person can open and the tool can't:** no new task. These sites refuse programs, and the tool doesn't disguise itself as a browser. For the command line, `fetch --paste` with `--source-url` and then `cut --from-paste` already cuts text that the coach copies from a page they may lawfully read. Such a card stays UNVERIFIED, for its cite alone.
+2. **v1-e09-t79 closes.** Its bar, set before the run, was 1 in 20 of the articles tried ending at a page that shows its article only as a PDF. The count is 0 of 82. The PDF one click away would not change that, because its page refused the tool first.
+3. **Sorting comes next.** v1-e43-t06, then v1-e43-t07, work on the largest loss.

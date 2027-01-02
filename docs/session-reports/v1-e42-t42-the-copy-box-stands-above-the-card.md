@@ -208,9 +208,17 @@ The link to the article in the form that finishes a cite, if the PM agrees with 
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2027-01-01
 
-**Notes:**
+**Notes:** Accepted, complete. On a card's page the box with Copy card now stands above the tag, and the tag, the cite and the text follow it with no button between them, as the coach asked. Read at 9acb808 and joined with today's dev.
+
+- **Read:** the three templates, the style rule and the new tests. On a cut's page the sentence on the AI model and the warnings about the card come before the box. The two lines about the cite's credentials come right under the cite, after the box, as the spec asks. A card that can't be saved still has neither box nor Download. No word on a page changed, and nothing that writes the copy or the Word file did.
+- **Run by the PM:** every test of `debate_api`, the docs and the specs (2,772 passed), and the three browser files (56 of 59; the other three stop at the same place on dev in the PM's container, and passed on the session's Mac). Seven planted faults were all caught: a warning after the box, the box under the cite, the article above the text on both pages, the box on a student's joined card, the box's name taken away, and a line about the credentials dropped. CI covers the rest.
+- **ac5 is closed.** The coach confirmed on 2027-01-01 that they looked at the pictures, before and after, and approved them. A commit by the PM sets ac5 to PASS and the Goal to Succeeded.
+- **The form that finishes a cite** comes after every warning, where the box will be: accepted. A student hears a warning that may mean cutting again before filling anything in.
+- **The box as a group named by the tag:** accepted. It adds no word to the page.
+- **The link to the article in that form:** yes, as a small follow-up in E42. The form tells the student to open the article, and its link is now below the card. The coach approves the words first.
+- **When debaters see it:** with the site's next deploy. It needs no plan and no apply.
